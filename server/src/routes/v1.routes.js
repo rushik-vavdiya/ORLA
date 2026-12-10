@@ -1,0 +1,37 @@
+import { Router } from 'express'
+
+import userRoutes from '../modules/user/user.routes.js'
+import sellerRoutes from '../modules/seller/seller.routes.js'
+import authRoutes from '../modules/auth/auth.routes.js'
+import categoryRoutes from '../modules/category/category.routes.js'
+import productRoutes from "../modules/product/product.routes.js";
+import productReviewRoutes from '../modules/product-reviews/product-review.routes.js'
+import cartRoutes from "../modules/cart/cart.routes.js";
+import orderRoutes from '../modules/order/order.routes.js'
+import reviewRoutes from '../modules/review/review.routes.js'
+import wishlistRoutes from '../modules/wishlist/wishlist.routes.js'
+import variantRoutes from '../modules/variants/variant.routes.js'
+import addressRoutes from '../modules/address/address.routes.js'
+import adminRoutes from '../modules/admin/admin.routes.js'
+import contactRoutes from '../modules/contact/contact.routes.js'
+import newsletterRoutes from '../modules/newsletter/newsletter.routes.js'
+
+const router = Router()
+
+router.use('/auth', authRoutes)
+router.use('/users', userRoutes)
+router.use('/sellers', sellerRoutes)
+router.use("/products", productRoutes);
+router.use('/product-reviews', productReviewRoutes)
+router.use('/categories', categoryRoutes);
+router.use("/cart", cartRoutes);
+router.use('/orders', orderRoutes)
+router.use('/reviews', reviewRoutes)
+router.use('/wishlist', wishlistRoutes)
+router.use('/variants', variantRoutes)
+router.use('/addresses', addressRoutes)
+router.use('/admin', adminRoutes)
+router.use('/contacts', contactRoutes)
+router.use('/newsletter', newsletterRoutes)
+
+export default router

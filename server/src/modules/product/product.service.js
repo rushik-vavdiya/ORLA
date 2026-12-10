@@ -1,0 +1,344 @@
+import mongoose from 'mongoose'
+import Product from './product.model.js'
+import Category from '../category/category.model.js'
+import { checkActiveCategories } from '../category/category.service.js'
+import { attachVariants } from '../variants/variant.service.js'
+import Seller from '../seller/seller.model.js'
+import { ApiError } from '../../utils/ApiError.js'
+
+const PRICE_RATE = 8500
+const PRODUCT_STATUSES = ['draft', 'active', 'archived']
+const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
+const PUBLIC_SELLER_PROFILE_FIELDS =
+  'storeName storeSlug description sellerType storeAddress.city logo.url'
+const CATEGORY_FIELDS = 'name slug'
+
+const SELLER_PRODUCT_FIELDS = 'title slug status categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
+
+// Fields returned by the public product list
+const LIST_FIELDS =
+  'seller title slug description categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
+
+// A product is out of stock when its stock is tracked and nothing is left
+const OUT_OF_STOCK = { trackInventory: true, stockQuantity: 0 }
+
+// Mongoose removes query operators ($in, $gte ...) unless they are marked as
+// trusted. We only use it for operators we build ourselves.
+const inList = values => mongoose.trusted({ $in: values })
+
+// Escapes special characters so the text is matched literally
+const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const buildPagination = (page, limit, totalProducts) => ({
+  page,
+  limit,
+  totalProducts,
+  totalPages: Math.ceil(totalProducts / limit),
+  hasNextPage: page * limit < totalProducts,
+  hasPrevPage: page > 1
+})
+
+
+// CREATE PRODUCT
+export const createProduct = async ({ sellerId, productData }) => {
+  await checkActiveCategories(productData.categories)
+
+  const product = await Product.create({
+    ...productData,
+    seller: sellerId,
+    status: 'draft'
+  })
+
+  return product
+}
+
+export const getSellerProducts = async ({ sellerId, page = 1, limit = 10 }) => {
+  const filter = { seller: sellerId }
+
+  const [products, totalProducts] = await Promise.all([
+    Product.find(filter)
+      .select(SELLER_PRODUCT_FIELDS)
+      .populate('categories', CATEGORY_FIELDS)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Product.countDocuments(filter)
+  ])
+
+  return {
+    products: await attachVariants(products),
+    pagination: buildPagination(page, limit, totalProducts)
+  }
+}
+
+export const getSellerProductById = async ({ productId, sellerId }) => {
+  const product = await Product.findOne({ _id: productId, seller: sellerId })
+    .populate('categories', CATEGORY_FIELDS)
+    .lean()
+
+  if (!product) {
+    throw new ApiError(404, 'Product not found')
+  }
+
+  const [productWithVariants] = await attachVariants([product])
+
+  return productWithVariants
+}
+
+export const getPublicProductBySlug = async slug => {
+  const product = await Product.findOne({ slug, status: 'active' })
+    .populate('seller', SELLER_FIELDS)
+    .populate('categories', CATEGORY_FIELDS)
+    .lean()
+
+  if (!product) {
+    throw new ApiError(404, 'Product not found')
+  }
+
+  const [productWithVariants] = await attachVariants([product])
+
+  return productWithVariants
+}
+
+export const updateProduct = async ({ productId, sellerId, updateData }) => {
+  if (updateData.categories) {
+    await checkActiveCategories(updateData.categories)
+  }
+
+  const product = await Product.findOne({ _id: productId, seller: sellerId })
+
+  if (!product) {
+    throw new ApiError(404, 'Product not found')
+  }
+
+  Object.assign(product, updateData)
+  await product.save()
+
+  return product
+}
+
+// Changes the status of a seller's product to 'draft', 'active' or 'archived'
+export const changeProductStatus = async ({ productId, sellerId, status }) => {
+  if (!PRODUCT_STATUSES.includes(status)) {
+    throw new ApiError(400, `Status must be one of: ${PRODUCT_STATUSES.join(', ')}`)
+  }
+
+  const product = await Product.findOne({ _id: productId, seller: sellerId })
+
+  if (!product) {
+    throw new ApiError(404, 'Product not found')
+  }
+
+  if (product.status === status) {
+    throw new ApiError(400, `Product is already ${status}`)
+  }
+
+  // A product can only go live with an image and active categories
+  if (status === 'active') {
+    if (product.images.length === 0) {
+      throw new ApiError(400, 'At least one product image is required')
+    }
+
+    await checkActiveCategories(
+      product.categories,
+      'Product contains inactive categories'
+    )
+
+    product.publishedAt = new Date()
+  }
+
+  product.status = status
+  await product.save({ validateModifiedOnly: true })
+
+  return product
+}
+
+// Sellers that have at least one active product (for the filter list)
+export const getProductSellers = async () => {
+  const sellerIds = await Product.distinct('seller', { status: 'active' })
+
+  return Seller.find({ _id: inList(sellerIds) })
+    .select(PUBLIC_SELLER_PROFILE_FIELDS)
+    .sort({ storeName: 1 })
+    .lean()
+}
+
+// Ids of a top-level category (by slug) and every category below it
+const findCategoryTreeIds = async slug => {
+  const root = await Category.findOne({ slug, parent: null }).select('_id').lean()
+  if (!root) return []
+
+  const ids = [root._id]
+  let level = [root._id]
+  while (level.length) {
+    const children = await Category.find({ parent: inList(level) }).select('_id').lean()
+    level = children.map(child => child._id)
+    ids.push(...level)
+  }
+  return ids
+}
+
+// Newest active product of every seller inside the given categories
+const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
+  if (!categoryIds.length) return []
+
+  return Product.aggregate([
+    {
+      $match: {
+        status: 'active',
+        categories: { $in: categoryIds },
+        _id: { $nin: excludeIds }
+      }
+    },
+    { $sort: { createdAt: -1, _id: -1 } },
+    { $group: { _id: '$seller', productId: { $first: '$_id' }, createdAt: { $first: '$createdAt' } } },
+    { $sort: { createdAt: -1, productId: -1 } }
+  ])
+}
+
+// "The ORLA edit": the newest women's and the newest men's product of every
+// seller, alternating women / men so both show from the first rows
+export const getFeaturedProducts = async () => {
+  const [womenIds, menIds] = await Promise.all([
+    findCategoryTreeIds('women'),
+    findCategoryTreeIds('men')
+  ])
+
+  const women = await findNewestPerSeller(womenIds)
+  const men = await findNewestPerSeller(
+    menIds,
+    women.map(item => item.productId)
+  )
+
+  const picks = []
+  for (let i = 0; i < Math.max(women.length, men.length); i++) {
+    if (women[i]) picks.push({ id: women[i].productId, audience: 'Women' })
+    if (men[i]) picks.push({ id: men[i].productId, audience: 'Men' })
+  }
+
+  const products = await Product.find({ _id: inList(picks.map(pick => pick.id)) })
+    .select(LIST_FIELDS)
+    .populate('seller', SELLER_FIELDS)
+    .populate('categories', CATEGORY_FIELDS)
+    .lean()
+
+  const byId = new Map(products.map(product => [String(product._id), product]))
+  const ordered = picks
+    .map(pick => {
+      const product = byId.get(String(pick.id))
+      return product && { ...product, audience: pick.audience }
+    })
+    .filter(Boolean)
+
+  return attachVariants(ordered)
+}
+
+// ---------- Product list filters ----------
+
+// Finds the category by name or slug. Returns a filter value for `categories`.
+const findCategoryFilter = async category => {
+  const record = await Category.findOne({
+    status: 'active',
+    $or: [{ name: category }, { slug: category.toLowerCase() }]
+  })
+    .select('_id')
+    .lean()
+
+  return record ? record._id : inList([])
+}
+
+// `seller` can hold several stores separated by commas (names or slugs).
+// Returns a filter value for `seller`.
+const findSellerFilter = async seller => {
+  const values = seller.split(',').map(value => value.trim()).filter(Boolean)
+
+  const sellers = await Seller.find({
+    $or: values.flatMap(value => [
+      { storeName: new RegExp(`^${escapeRegex(value)}$`, 'i') },
+      { storeSlug: value.toLowerCase() }
+    ])
+  })
+    .select('_id')
+    .lean()
+
+  return inList(sellers.map(record => record._id))
+}
+
+export const getAllProducts = async ({
+  page = 1,
+  limit = 10,
+  category,
+  categories = [],
+  search,
+  seller,
+  minPrice,
+  maxPrice,
+  inStock,
+  sortBy = 'publishedAt',
+  order = 'desc'
+}) => {
+  const filter = { status: 'active' }
+  const andFilters = []
+
+  if (categories.length) {
+    filter.categories = inList(
+      categories.map(categoryId => new mongoose.Types.ObjectId(categoryId))
+    )
+  }
+
+  // A category name or slug replaces the category id list
+  if (category) {
+    filter.categories = await findCategoryFilter(category)
+  }
+
+  if (seller) {
+    filter.seller = await findSellerFilter(seller)
+  }
+
+  if (minPrice != null || maxPrice != null) {
+    const priceFilter = {}
+    if (minPrice != null) priceFilter.$gte = Math.round(minPrice * PRICE_RATE)
+    if (maxPrice != null) priceFilter.$lte = Math.round(maxPrice * PRICE_RATE)
+
+    filter.pricePaise = mongoose.trusted(priceFilter)
+  }
+
+  if (inStock === 'true') andFilters.push({ $nor: [OUT_OF_STOCK] })
+  if (inStock === 'false') andFilters.push(OUT_OF_STOCK)
+
+  // Every word of the search must appear in the title or the description
+  if (search) {
+    for (const word of search.split(/\s+/)) {
+      const pattern = new RegExp(escapeRegex(word), 'i')
+      andFilters.push({ $or: [{ title: pattern }, { description: pattern }] })
+    }
+  }
+
+  if (andFilters.length) {
+    filter.$and = andFilters
+  }
+
+  const direction = order === 'asc' ? 1 : -1
+  const sort =
+    sortBy === 'price'
+      ? { pricePaise: direction, _id: -1 }
+      : { publishedAt: direction, _id: -1 }
+
+  const [products, totalProducts] = await Promise.all([
+    Product.find(filter)
+      .select(LIST_FIELDS)
+      .populate('seller', SELLER_FIELDS)
+      .populate('categories', CATEGORY_FIELDS)
+      .sort(sort)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Product.countDocuments(filter)
+  ])
+
+  return {
+    products: await attachVariants(products),
+    pagination: buildPagination(page, limit, totalProducts)
+  }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 76" role="img" aria-labelledby="title desc">
+  <title id="title">ORLA</title>
+  <desc id="desc">ORLA independent fashion labels</desc>
+  <g fill="none" stroke="#171614" stroke-width="1.35">
+    <circle cx="35" cy="35" r="29" stroke="#9A4E32"/>
+    <path d="M35 17c-8.5 0-13.5 6.1-13.5 18S26.5 53 35 53s13.5-6.1 13.5-18S43.5 17 35 17Z"/>
+  </g>
+  <path d="m53 49 3.2 3.2L53 55.4l-3.2-3.2Z" fill="#9A4E32"/>
+  <text x="76" y="45" fill="#171614" font-family="Georgia, 'Times New Roman', serif" font-size="43" letter-spacing="7">ORLA</text>
+  <text x="81" y="65" fill="#9A4E32" font-family="Arial, sans-serif" font-size="8.5" letter-spacing="2.65">INDEPENDENT LABELS</text>
+</svg>

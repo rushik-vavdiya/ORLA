@@ -1,0 +1,53 @@
+import { asyncHandler } from '../../utils/asyncHandler.js'
+import { sendResponse } from '../../utils/sendResponse.js'
+import {
+  createProductReview,
+  deleteProductReview,
+  getProductReviewById,
+  getProductReviews,
+  getUserProductReviews,
+  updateProductReview
+} from './product-review.service.js'
+
+export const createProductReviewController = asyncHandler(async (req, res) => {
+  const review = await createProductReview({
+    ...req.validated.body,
+    userId: req.auth.userId
+  })
+
+  return sendResponse(req, res, 201, 'Product review created successfully', review)
+})
+
+export const getProductReviewsController = asyncHandler(async (req, res) => {
+  const reviews = await getProductReviews(req.validated.params.productId)
+
+  return sendResponse(req, res, 200, 'Product reviews fetched successfully', reviews)
+})
+
+export const getUserProductReviewsController = asyncHandler(async (req, res) => {
+  const reviews = await getUserProductReviews(req.auth.userId)
+
+  return sendResponse(req, res, 200, 'Your product reviews fetched successfully', reviews)
+})
+
+export const getProductReviewByIdController = asyncHandler(async (req, res) => {
+  const review = await getProductReviewById(req.validated.params.reviewId)
+
+  return sendResponse(req, res, 200, 'Product review fetched successfully', review)
+})
+
+export const updateProductReviewController = asyncHandler(async (req, res) => {
+  const review = await updateProductReview(
+    req.validated.params.reviewId,
+    req.auth.userId,
+    req.validated.body
+  )
+
+  return sendResponse(req, res, 200, 'Product review updated successfully', review)
+})
+
+export const deleteProductReviewController = asyncHandler(async (req, res) => {
+  await deleteProductReview(req.validated.params.reviewId, req.auth.userId)
+
+  return sendResponse(req, res, 200, 'Product review deleted successfully')
+})

@@ -1,0 +1,69 @@
+import { Router } from 'express'
+import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
+import { validate } from '../../middlewares/validate.middleware.js'
+import {
+  createReviewController,
+  deleteReviewController,
+  getAllReviewsForAdminController,
+  getReviewByIdController,
+  getReviewsController,
+  setReviewVisibilityController,
+  updateReviewController
+} from './review.controller.js'
+import {
+  createReviewSchema,
+  reviewIdSchema,
+  reviewVisibilitySchema,
+  updateReviewSchema
+} from './review.validation.js'
+
+const router = Router()
+
+router.get('/', getReviewsController)
+
+// Admin: see every review and show or hide it (before the /:reviewId routes)
+router.get(
+  '/admin',
+  authenticate,
+  authorizeRoles('admin'),
+  getAllReviewsForAdminController
+)
+
+router.patch(
+  '/admin/:reviewId/visibility',
+  authenticate,
+  authorizeRoles('admin'),
+  validate(reviewIdSchema, 'params'),
+  validate(reviewVisibilitySchema, 'body'),
+  setReviewVisibilityController
+)
+
+router.get(
+  '/:reviewId',
+  validate(reviewIdSchema, 'params'),
+  getReviewByIdController
+)
+
+router.post(
+  '/',
+  authenticate,
+  validate(createReviewSchema, 'body'),
+  createReviewController
+)
+
+router.patch(
+  '/:reviewId',
+  authenticate,
+  validate(reviewIdSchema, 'params'),
+  validate(updateReviewSchema, 'body'),
+  updateReviewController
+)
+
+router.delete(
+  '/:reviewId',
+  authenticate,
+  validate(reviewIdSchema, 'params'),
+  deleteReviewController
+)
+
+export default router

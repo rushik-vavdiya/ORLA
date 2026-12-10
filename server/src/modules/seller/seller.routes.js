@@ -1,0 +1,127 @@
+
+import { Router } from "express";
+import { requireApprovedSeller } from "../../middlewares/seller.middleware.js";
+import {
+  upload as uploadImage,
+  validateImageFile,
+} from "../../middlewares/upload.middleware.js";
+
+import {
+  apply,
+  getMySellerProfile,
+  getPending,
+  getSellersController,
+  approve,
+  reject,
+  getSellerWorkspace,
+  suspend,
+  getSellerDashboardStatsController,
+  updateSellerLogoController,
+  updateSellerProfileImageController,
+} from "./seller.controller.js";
+
+import {
+  applyForSellerSchema,
+  getSellersQuerySchema,
+  sellerIdSchema,
+} from "./seller.validation.js";
+
+import { validate } from "../../middlewares/validate.middleware.js";
+import {
+  authenticate,
+  authorizeRoles,
+} from "../../middlewares/auth.middleware.js";
+
+const router = Router();
+
+// Authenticated user: apply for seller account
+router.post(
+  "/apply",
+  authenticate,
+  validate(applyForSellerSchema),
+  apply
+);
+
+// Authenticated user: get own seller profile
+router.get(
+  "/me",
+  authenticate,
+  getMySellerProfile
+);
+
+// Admin: view pending applications
+router.get(
+  "/admin",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(getSellersQuerySchema, "query"),
+  getSellersController
+);
+
+router.get(
+  "/admin/pending",
+  authenticate,
+  authorizeRoles("admin"),
+  getPending
+);
+
+// Admin: approve seller
+router.patch(
+  "/admin/:sellerId/approve",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(sellerIdSchema, "params"),
+  approve
+);
+
+router.patch(
+  "/admin/:sellerId/reject",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(sellerIdSchema, "params"),
+  reject
+);
+
+router.get(
+  "/workspace",
+  authenticate,
+  requireApprovedSeller,
+  getSellerWorkspace
+);
+
+router.patch(
+  "/admin/:sellerId/suspend",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(sellerIdSchema, "params"),
+  suspend
+);
+
+router.get(
+  "/admin/dashboard",
+  authenticate,
+  authorizeRoles("admin"),
+  getSellerDashboardStatsController
+);
+
+
+
+router.patch(
+  "/logo",
+  authenticate,
+  requireApprovedSeller,
+  uploadImage.single("logo"),
+  validateImageFile,
+  updateSellerLogoController
+);
+
+router.patch(
+  "/profile-image",
+  authenticate,
+  requireApprovedSeller,
+  uploadImage.single("profileImage"),
+  validateImageFile,
+  updateSellerProfileImageController
+);
+
+export default router;
