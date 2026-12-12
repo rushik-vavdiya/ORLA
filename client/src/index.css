@@ -622,9 +622,17 @@ body {
   animation: page-hero-zoom 2200ms var(--ease-orla) both;
 }
 
+.collection-category-banner-image {
+  object-position: center 68%;
+}
+
 @media (max-width: 639px) {
   .page-hero-image {
     object-position: 84% top;
+  }
+
+  .collection-category-banner-image {
+    object-position: 64% center;
   }
 }
 

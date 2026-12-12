@@ -4,6 +4,7 @@ import AnnouncementBar from '../components/home/AnnouncementBar.jsx'
 import Footer from '../components/home/Footer.jsx'
 import Navbar from '../components/home/Navbar.jsx'
 import ProductGrid from '../components/product/ProductGrid.jsx'
+import collectionCategoryBanner from '../assets/hero/collection-category-banner.webp'
 import { getAllCategories } from '../features/category/redux/category.api.js'
 import { getProductSellers } from '../features/products/redux/products.api.js'
 import Container from '../components/ui/Container.jsx'
@@ -52,11 +53,6 @@ const Collection = () => {
       category.slug.toLowerCase() === categoryQuery.toLowerCase()
   )
   const bannerTitle = activeCategory?.name || categoryQuery || 'All collections'
-  const bannerImage =
-    activeCategory?.mainImage ||
-    activeCategory?.bannerImage ||
-    activeCategory?.images?.[0]?.url ||
-    '/images/editorial/boutique-interior.webp'
 
   return (
     <>
@@ -68,13 +64,9 @@ const Collection = () => {
           className='relative isolate overflow-hidden bg-ink text-ivory'
         >
           <img
-            src={bannerImage}
+            src={collectionCategoryBanner}
             alt=''
-            onError={event => {
-              event.currentTarget.src =
-                '/images/editorial/boutique-interior.webp'
-            }}
-            className='absolute inset-0 -z-10 size-full scale-105 object-cover'
+            className='collection-category-banner-image absolute inset-0 -z-10 size-full object-cover'
           />
           <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/55 to-ink/10' />
           <div className='absolute inset-0 -z-10 bg-gradient-to-r from-ink/85 via-ink/30 to-transparent' />
