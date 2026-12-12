@@ -3,6 +3,8 @@ import { Router } from 'express'
 import {
   getAllProductsController,
   getProductSellersController,
+  getFeaturedSellerGroupsController,
+  getFeaturedOffersController,
   getFeaturedProductsController,
   getPublicProductBySlugController,
   createProductController,
@@ -43,6 +45,10 @@ router.get(
 )
 
 router.get('/sellers', getProductSellersController)
+
+router.get('/featured-sellers', getFeaturedSellerGroupsController)
+
+router.get('/offers', getFeaturedOffersController)
 
 // Newest product of every seller
 router.get('/featured', getFeaturedProductsController)

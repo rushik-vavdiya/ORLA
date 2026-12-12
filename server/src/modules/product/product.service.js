@@ -164,6 +164,102 @@ export const getProductSellers = async () => {
     .lean()
 }
 
+export const getFeaturedSellerGroups = async () =>
+  Product.aggregate([
+    { $match: { status: 'active', seller: { $ne: null } } },
+    { $group: { _id: '$seller' } },
+    {
+      $lookup: {
+        from: Product.collection.name,
+        localField: '_id',
+        foreignField: 'seller',
+        pipeline: [
+          { $match: { status: 'active' } },
+          { $sort: { publishedAt: -1, _id: -1 } },
+          { $limit: 3 },
+          {
+            $lookup: {
+              from: Category.collection.name,
+              localField: 'categories',
+              foreignField: '_id',
+              pipeline: [{ $project: { name: 1 } }],
+              as: 'categoryDetails'
+            }
+          },
+          {
+            $project: {
+              title: 1,
+              slug: 1,
+              pricePaise: 1,
+              categories: '$categoryDetails',
+              images: { $slice: ['$images', 1] }
+            }
+          }
+        ],
+        as: 'products'
+      }
+    },
+    {
+      $lookup: {
+        from: Seller.collection.name,
+        localField: '_id',
+        foreignField: '_id',
+        pipeline: [
+          {
+            $project: {
+              storeName: 1,
+              storeSlug: 1,
+              'storeAddress.city': 1
+            }
+          }
+        ],
+        as: 'seller'
+      }
+    },
+    { $unwind: '$seller' },
+    { $sort: { 'seller.storeName': 1 } },
+    { $project: { _id: 0, seller: 1, products: 1 } }
+  ])
+
+export const getFeaturedOffers = async () =>
+  Product.aggregate([
+    {
+      $match: {
+        status: 'active',
+        pricePaise: { $gt: 0 },
+        compareAtPricePaise: { $type: 'number' }
+      }
+    },
+    {
+      $match: {
+        $expr: { $gt: ['$compareAtPricePaise', '$pricePaise'] }
+      }
+    },
+    { $sort: { compareAtPricePaise: -1, _id: -1 } },
+    { $limit: 4 },
+    {
+      $project: {
+        title: 1,
+        slug: 1,
+        description: 1,
+        pricePaise: 1,
+        compareAtPricePaise: 1,
+        seller: 1,
+        images: { $slice: ['$images', 1] }
+      }
+    },
+    {
+      $lookup: {
+        from: Seller.collection.name,
+        localField: 'seller',
+        foreignField: '_id',
+        pipeline: [{ $project: { storeName: 1 } }],
+        as: 'seller'
+      }
+    },
+    { $unwind: '$seller' }
+  ])
+
 // Ids of a top-level category (by slug) and every category below it
 const findCategoryTreeIds = async slug => {
   const root = await Category.findOne({ slug, parent: null }).select('_id').lean()

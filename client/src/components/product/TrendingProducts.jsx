@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { A11y, Keyboard, Mousewheel } from 'swiper/modules'
+import { A11y } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import 'swiper/css'
 import { getFeaturedProducts } from '../../features/products/redux/products.api.js'
@@ -14,14 +14,13 @@ const TrendingProducts = () => {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [hoveredProduct, setHoveredProduct] = useState(null)
   const [activeProductIndex, setActiveProductIndex] = useState(0)
   const swiperRef = useRef(null)
   // Ids of the large photos that have finished loading
   const [loadedImages, setLoadedImages] = useState(() => new Set())
   // The newest women's and men's product of every seller
   const featuredProducts = products
-  const activeProduct = hoveredProduct || featuredProducts[activeProductIndex]
+  const activeProduct = featuredProducts[activeProductIndex]
 
   useEffect(() => {
     let active = true
@@ -53,7 +52,7 @@ const TrendingProducts = () => {
   // Keep the auto-selected product inside the 4 visible slides
   useEffect(() => {
     const swiper = swiperRef.current
-    if (!swiper || swiper.destroyed || hoveredProduct) return
+    if (!swiper || swiper.destroyed) return
 
     const first = swiper.activeIndex
     if (activeProductIndex < first || activeProductIndex >= first + VISIBLE_ROWS) {
@@ -61,10 +60,10 @@ const TrendingProducts = () => {
         Math.min(activeProductIndex, Math.max(featuredProducts.length - VISIBLE_ROWS, 0))
       )
     }
-  }, [activeProductIndex, hoveredProduct, featuredProducts.length])
+  }, [activeProductIndex, featuredProducts.length])
 
   useEffect(() => {
-    if (featuredProducts.length < 2 || hoveredProduct) {
+    if (featuredProducts.length < 2) {
       return undefined
     }
 
@@ -73,7 +72,7 @@ const TrendingProducts = () => {
     }, 3000)
 
     return () => window.clearInterval(intervalId)
-  }, [featuredProducts.length, hoveredProduct])
+  }, [featuredProducts.length])
 
   return (
     <section
@@ -161,13 +160,11 @@ const TrendingProducts = () => {
             </p>
           ) : (
             <Swiper
-              modules={[A11y, Keyboard, Mousewheel]}
+              modules={[A11y]}
               direction='vertical'
               wrapperTag='ul'
               slidesPerView={Math.min(VISIBLE_ROWS, featuredProducts.length)}
               speed={600}
-              mousewheel={{ releaseOnEdges: true, forceToAxis: true }}
-              keyboard={{ enabled: true, onlyInViewport: true }}
               onSwiper={swiper => {
                 swiperRef.current = swiper
               }}
@@ -186,8 +183,6 @@ const TrendingProducts = () => {
                   <SwiperSlide
                     key={product._id || product.id || product.slug}
                     tag='li'
-                    onMouseEnter={() => setHoveredProduct(product)}
-                    onMouseLeave={() => setHoveredProduct(null)}
                     className={`!grid grid-cols-[18px_52px_minmax(0,1fr)_auto] items-center gap-2 border-t border-ink/20 px-1 py-3 transition-[background-color,padding] duration-500 ease-[cubic-bezier(.22,.61,.36,1)] sm:grid-cols-[32px_80px_minmax(0,1fr)_auto] sm:gap-5 sm:py-5 ${
                       activeProduct === product ? 'bg-ivory px-3 sm:px-4' : ''
                     }`}

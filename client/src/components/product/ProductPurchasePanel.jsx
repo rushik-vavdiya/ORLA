@@ -15,12 +15,12 @@ import {
 import { getSwatchColor } from '../../helpers/colorSwatch.js'
 
 const PAYMENT_ICONS = [
-  { Icon: FaCcVisa, label: 'Visa' },
-  { Icon: FaCcMastercard, label: 'Mastercard' },
-  { Icon: FaCcAmex, label: 'American Express' },
-  { Icon: FaCcPaypal, label: 'PayPal' },
-  { Icon: FaCcApplePay, label: 'Apple Pay' },
-  { Icon: FaGooglePay, label: 'Google Pay' }
+  { Icon: FaCcVisa, label: 'Visa', color: '#1A1F71' },
+  { Icon: FaCcMastercard, label: 'Mastercard', color: '#EB001B' },
+  { Icon: FaCcAmex, label: 'American Express', color: '#2E77BC' },
+  { Icon: FaCcPaypal, label: 'PayPal', color: '#003087' },
+  { Icon: FaCcApplePay, label: 'Apple Pay', color: '#111111' },
+  { Icon: FaGooglePay, label: 'Google Pay', color: '#4285F4' }
 ]
 
 const isAvailable = variant => Number(variant.stock) > 0
@@ -364,18 +364,32 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
         </p>
       )}
 
-      <div className='mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
-        <p className='inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>
-          <FaLock aria-hidden='true' size={10} />
-          Secure checkout
-        </p>
+      <div className='mt-5 rounded border border-line bg-white/70 p-4'>
+        <div className='flex items-center gap-3'>
+          <span className='grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700'>
+            <FaLock aria-hidden='true' size={13} />
+          </span>
+          <div>
+            <p className='text-[11px] font-semibold uppercase tracking-[0.12em]'>
+              Secure checkout
+            </p>
+            <p className='mt-0.5 text-[11px] text-ink-soft'>
+              Choose a payment method
+            </p>
+          </div>
+        </div>
         <ul
           aria-label='Accepted payment methods'
-          className='flex items-center gap-2.5 text-ink-soft'
+          className='mt-4 grid grid-cols-6 gap-1.5 border-t border-line pt-3'
         >
-          {PAYMENT_ICONS.map(({ Icon, label }) => (
-            <li key={label} title={label} className='flex'>
-              <Icon aria-label={label} role='img' size={28} />
+          {PAYMENT_ICONS.map(({ Icon, label, color }) => (
+            <li
+              key={label}
+              title={label}
+              aria-label={label}
+              className='grid h-9 min-w-0 place-items-center rounded border border-line/70 bg-ivory'
+            >
+              <Icon aria-hidden='true' size={23} style={{ color }} />
             </li>
           ))}
         </ul>

@@ -5,6 +5,8 @@ import {
   createProduct,
   getAllProducts,
   getProductSellers,
+  getFeaturedSellerGroups,
+  getFeaturedOffers,
   getFeaturedProducts,
   getPublicProductBySlug,
   getSellerProducts,
@@ -38,6 +40,22 @@ export const getProductSellersController = asyncHandler(
     const sellers = await getProductSellers();
 
     return sendResponse(req, res, 200, "Sellers fetched successfully", sellers);
+  }
+);
+
+export const getFeaturedSellerGroupsController = asyncHandler(
+  async (req, res) => {
+    const groups = await getFeaturedSellerGroups();
+
+    return sendResponse(req, res, 200, "Featured sellers fetched successfully", groups);
+  }
+);
+
+export const getFeaturedOffersController = asyncHandler(
+  async (req, res) => {
+    const offers = await getFeaturedOffers();
+
+    return sendResponse(req, res, 200, "Featured offers fetched successfully", offers);
   }
 );
 

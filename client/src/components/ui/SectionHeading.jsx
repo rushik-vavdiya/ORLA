@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { onEnterViewport } from '../../lib/viewport.js'
 
 const TypewriterRun = ({ text, visibleCount, isTyping }) => {
   const characters = Array.from(text)
@@ -40,11 +41,7 @@ const SectionHeading = ({
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const supportsIntersectionObserver =
-    typeof window !== 'undefined' && 'IntersectionObserver' in window
-  const [hasStarted, setHasStarted] = useState(
-    prefersReducedMotion || !supportsIntersectionObserver
-  )
+  const [hasStarted, setHasStarted] = useState(prefersReducedMotion)
   const [titleProgress, setTitleProgress] = useState(
     prefersReducedMotion ? titleLength : 0
   )
@@ -55,26 +52,10 @@ const SectionHeading = ({
 
   useEffect(() => {
     const heading = headingRef.current
-    if (!heading || prefersReducedMotion || !supportsIntersectionObserver) return
+    if (!heading || prefersReducedMotion) return
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setHasStarted(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.35 }
-    )
-
-    observer.observe(heading)
-    return () => observer.disconnect()
-  }, [
-    descriptionLength,
-    prefersReducedMotion,
-    supportsIntersectionObserver,
-    titleLength
-  ])
+    return onEnterViewport(heading, () => setHasStarted(true))
+  }, [descriptionLength, prefersReducedMotion, titleLength])
 
   useEffect(() => {
     if (!hasStarted || prefersReducedMotion) return

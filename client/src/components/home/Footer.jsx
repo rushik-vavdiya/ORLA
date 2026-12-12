@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Input from '../ui/Input.jsx'
 import { createNewsletterSignup } from '../../features/newsletter/redux/newsletter.api.js'
+import { onEnterViewport } from '../../lib/viewport.js'
 
 const shopLinks = [
   { label: 'Women', to: '/#products' },
@@ -55,20 +56,12 @@ const Footer = () => {
 
   useEffect(() => {
     const wordmark = wordmarkRef.current
-    if (!wordmark || !('IntersectionObserver' in window)) {
+    if (!wordmark) {
       setWordmarkVisible(true)
       return
     }
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) setWordmarkVisible(true)
-      },
-      { threshold: 0.1 }
-    )
-    observer.observe(wordmark)
-
-    return () => observer.disconnect()
+    return onEnterViewport(wordmark, () => setWordmarkVisible(true))
   }, [])
 
   const handleNewsletterSubmit = async event => {

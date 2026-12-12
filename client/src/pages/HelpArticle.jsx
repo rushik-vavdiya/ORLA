@@ -5,8 +5,8 @@ import Navbar from '../components/home/Navbar.jsx'
 import Container from '../components/ui/Container.jsx'
 import PageHero from '../components/ui/PageHero.jsx'
 import Reveal from '../components/ui/Reveal.jsx'
-import collectionWomen from '../assets/hero/collection-women.jpg'
-import camelBlazer from '../assets/hero/camel-blazer.jpg'
+import collectionWomen from '../assets/hero/collection-women.webp'
+import camelBlazer from '../assets/hero/camel-blazer.webp'
 
 const helpPages = {
   shipping: {
@@ -91,12 +91,12 @@ const helpPages = {
   }
 }
 
-// Each help page gets its own photograph and crop so the four feel distinct
+// Shared hero, with distinct supporting photography below for each help topic.
 const helpVisuals = {
-  shipping: { image: '/images/editorial/boutique-interior.jpg', position: 'center 60%', side: '/images/editorial/tailoring-flatlay.jpg', sideAlt: 'A considered outfit laid out, ready to be packed' },
-  returns: { image: '/images/editorial/tailoring-flatlay.jpg', position: 'center 35%', side: '/images/editorial/boutique-interior.jpg', sideAlt: 'Folded knitwear on a travertine table' },
-  'size-guide': { image: collectionWomen, position: 'center 30%', side: camelBlazer, sideAlt: 'A man wearing a camel blazer' },
-  'care-repair': { image: '/images/editorial/boutique-interior.jpg', position: 'left 45%', side: collectionWomen, sideAlt: 'A woman in a cream wool coat' }
+  shipping: { side: '/images/editorial/tailoring-flatlay.webp', sideAlt: 'A considered outfit laid out, ready to be packed' },
+  returns: { side: '/images/editorial/boutique-interior.webp', sideAlt: 'Folded knitwear on a travertine table' },
+  'size-guide': { side: camelBlazer, sideAlt: 'A man wearing a camel blazer' },
+  'care-repair': { side: collectionWomen, sideAlt: 'A woman in a cream wool coat' }
 }
 
 const helpLinks = [
@@ -116,14 +116,11 @@ const HelpArticle = ({ pageKey }) => {
       <Navbar />
       <main id='main'>
         <PageHero
-          compact
           eyebrow={page.eyebrow}
           crumb={page.title}
           title={page.title}
           intro={page.intro}
-          image={visual.image}
           imageAlt=''
-          position={visual.position}
         />
 
         <nav aria-label='Help topics' className='border-b border-line bg-white'>

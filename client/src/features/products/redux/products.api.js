@@ -5,6 +5,11 @@ export const getAllProducts = (page = 1, limit = 10, params = {}) =>
 
 export const getProductSellers = () => Api.get('/products/sellers')
 
+export const getFeaturedSellerGroups = () =>
+  Api.get('/products/featured-sellers')
+
+export const getFeaturedOffers = () => Api.get('/products/offers')
+
 // Newest product of every seller
 export const getFeaturedProducts = () => Api.get('/products/featured')
 

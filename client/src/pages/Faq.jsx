@@ -87,7 +87,6 @@ const Faq = () => (
     <Navbar />
     <main id='main'>
       <PageHero
-        compact
         eyebrow='Here to help'
         crumb='FAQ'
         title={
@@ -97,14 +96,11 @@ const Faq = () => (
           </>
         }
         intro='A few helpful details about discovering independent labels, shopping with ORLA and joining our community.'
-        image='/images/editorial/tailoring-flatlay.jpg'
-        imageAlt='A camel blazer, ivory shirt and loafers laid out on travertine'
-        position='center 40%'
       />
 
       <Container className='py-16 sm:py-24'>
         <div className='grid gap-12 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-20'>
-          <aside className='h-fit lg:sticky lg:top-28'>
+          <aside className='h-fit min-w-0 lg:sticky lg:top-28'>
             <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>On this page</p>
             <nav aria-label='FAQ sections' className='mt-5 flex gap-2 overflow-x-auto pb-2 lg:grid lg:gap-0 lg:overflow-visible lg:border-l lg:border-line lg:pb-0'>
               {faqSections.map((section, index) => (
@@ -147,7 +143,7 @@ const Faq = () => (
             ))}
 
             <Reveal className='relative isolate mt-4 overflow-hidden bg-ink p-8 text-ivory sm:p-12'>
-              <img src='/images/editorial/boutique-interior.jpg' alt='' loading='lazy' className='absolute inset-0 -z-20 size-full object-cover opacity-40' />
+              <img src='/images/editorial/boutique-interior.webp' alt='' loading='lazy' className='absolute inset-0 -z-20 size-full object-cover opacity-40' />
               <div className='absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/80 to-ink/30' />
               <div className='flex flex-wrap items-end justify-between gap-6'>
                 <div>

@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { getAllCategoriesThunk } from '../../features/category/redux/category.thunk.js'
 import Container from '../ui/Container.jsx'
 import SectionHeading from '../ui/SectionHeading.jsx'
+import { Skeleton } from '../ui/Skeleton.jsx'
 
 const tileLayouts = [
   'min-[961px]:col-start-1 min-[961px]:row-start-1 min-[961px]:row-span-2 max-[960px]:col-start-1 max-[960px]:row-start-1 max-[960px]:row-span-2',
@@ -24,6 +25,36 @@ const imagePositions = [
 ]
 
 const childCategoryOrder = ['accessories', 'footwear', 'outerwear', 'bags']
+
+const CategoryShowcaseSkeleton = () => (
+  <div
+    role='status'
+    aria-label='Loading categories'
+    className='grid grid-cols-2 auto-rows-[clamp(170px,30vw,260px)] gap-[clamp(12px,1.2vw,18px)] min-[961px]:grid-cols-4 min-[961px]:grid-rows-[repeat(2,clamp(200px,17vw,290px))] max-[600px]:auto-rows-[170px] max-[600px]:gap-[10px]'
+  >
+    {tileLayouts.map((layoutClass, index) => (
+      <div
+        key={layoutClass}
+        aria-hidden='true'
+        className={`relative isolate min-h-[170px] overflow-hidden bg-stone ${layoutClass}`}
+      >
+        <Skeleton dark className='absolute inset-0' />
+        <span className='absolute bottom-[clamp(16px,1.6vw,22px)] left-[clamp(16px,1.6vw,24px)] right-[clamp(14px,1.4vw,20px)] flex items-center justify-between gap-2 max-[600px]:left-3 max-[600px]:right-[10px]'>
+          <span className='flex flex-1 flex-col items-start gap-2'>
+            <Skeleton
+              dark
+              className={`h-6 ${
+                index < 2 ? 'w-2/3 max-w-36' : 'w-1/2 max-w-24'
+              }`}
+            />
+            <Skeleton dark className='h-3 w-16' />
+          </span>
+          <Skeleton dark className='size-10 shrink-0 rounded-full max-[600px]:size-[26px]' />
+        </span>
+      </div>
+    ))}
+  </div>
+)
 
 const mainCategoryRank = (category) => {
   const name = category.name || ''
@@ -130,7 +161,7 @@ const CategoryShowcase = () => {
         emphasis='you need.'
       />
       {loading ? (
-        <p>Loading categories...</p>
+        <CategoryShowcaseSkeleton />
       ) : error ? (
         <p role='alert'>
           {typeof error === 'string'

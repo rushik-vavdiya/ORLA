@@ -9,9 +9,10 @@ import Reveal from '../components/ui/Reveal.jsx'
 import { submitContactMessage } from '../features/contact/redux/contact.api.js'
 
 const fieldClass =
-  'min-h-12 w-full border-0 border-b border-line bg-transparent px-0 py-3 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-soft/60 focus:border-clay'
+  'mt-2 min-h-12 w-full rounded-sm border border-line bg-ivory px-4 py-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-soft/55 focus:border-clay focus:ring-2 focus:ring-clay/15'
 
-const labelClass = 'grid gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft'
+const labelClass =
+  'grid gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'
 
 const emptyForm = { name: '', email: '', about: '', message: '' }
 
@@ -53,7 +54,6 @@ const Contact = () => {
       <Navbar />
       <main id='main'>
         <PageHero
-          compact
           eyebrow='Get in touch'
           crumb='Contact'
           title={
@@ -63,26 +63,42 @@ const Contact = () => {
             </>
           }
           intro='Whether you’re discovering ORLA or building an independent label, find a helpful starting point below.'
-          image='/images/editorial/boutique-interior.jpg'
-          imageAlt='A calm ORLA boutique interior with folded knitwear'
-          position='center 55%'
         />
 
-        <Container className='py-16 sm:py-24'>
-          <div className='grid gap-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)] lg:gap-20'>
-            <Reveal>
-              <section aria-labelledby='contact-form-title'>
-                <p className='mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-clay'>Send us a note</p>
-                <h2 id='contact-form-title' className='font-display text-[clamp(30px,4vw,48px)] font-semibold leading-[1.02] tracking-[-0.045em]'>
-                  How can we{' '}
-                  <em className='font-editorial text-[1.08em] font-normal italic'>help?</em>
-                </h2>
-                <p className='mt-4 max-w-[48ch] text-sm leading-6 text-ink-soft'>
-                  Send us a message and our team will review your enquiry.
-                </p>
+        <Container className='py-14 sm:py-20'>
+          <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)] lg:gap-10'>
+            <Reveal className='h-full'>
+              <section
+                aria-labelledby='contact-form-title'
+                className='relative h-full overflow-hidden border border-line bg-white p-6 shadow-[0_24px_70px_-52px_rgba(23,22,20,0.45)] sm:p-10 lg:p-12'
+              >
+                <span aria-hidden='true' className='absolute left-0 top-0 h-1 w-20 bg-clay' />
+                <div className='mb-8 flex items-start justify-between gap-4 border-b border-line pb-6 sm:mb-10'>
+                  <div>
+                    <p className='mb-3 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>
+                      <span className='h-px w-7 bg-clay' />
+                      Send us a note
+                    </p>
+                    <h2
+                      id='contact-form-title'
+                      className='font-display text-[clamp(30px,4vw,48px)] font-semibold leading-[1.02] tracking-[-0.045em]'
+                    >
+                      Let’s start a{' '}
+                      <em className='font-editorial text-[1.08em] font-normal italic text-clay'>
+                        conversation.
+                      </em>
+                    </h2>
+                    <p className='mt-4 max-w-[48ch] text-sm leading-6 text-ink-soft'>
+                      Tell us what you need a hand with and our team will review your enquiry.
+                    </p>
+                  </div>
+                  <span className='hidden font-editorial text-5xl italic leading-none text-clay/60 sm:block'>
+                    01
+                  </span>
+                </div>
 
-                <form onSubmit={handleSubmit} className='mt-10 grid gap-8'>
-                  <div className='grid gap-8 sm:grid-cols-2'>
+                <form onSubmit={handleSubmit} className='grid gap-6 sm:gap-7'>
+                  <div className='grid gap-5 sm:grid-cols-2 sm:gap-6'>
                     <label className={labelClass}>
                       Your name
                       <input
@@ -140,15 +156,23 @@ const Contact = () => {
                       minLength={5}
                       maxLength={5000}
                       required
-                      className={`${fieldClass} resize-y`}
+                      className={`${fieldClass} min-h-40 resize-y`}
                     />
                   </label>
-                  {error && <p role='alert' className='border-l-2 border-bad bg-bad/10 px-4 py-3 text-sm text-bad'>{error}</p>}
-                  {success && <p role='status' className='border-l-2 border-ok bg-ok/10 px-4 py-3 text-sm text-ok'>{success}</p>}
+                  {error && (
+                    <p role='alert' className='border-l-2 border-bad bg-bad/10 px-4 py-3 text-sm text-bad'>
+                      {error}
+                    </p>
+                  )}
+                  {success && (
+                    <p role='status' className='border-l-2 border-ok bg-ok/10 px-4 py-3 text-sm text-ok'>
+                      {success}
+                    </p>
+                  )}
                   <button
                     type='submit'
                     disabled={submitting}
-                    className='group inline-flex min-h-14 w-fit items-center gap-6 bg-ink px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:bg-clay disabled:cursor-wait disabled:opacity-60'
+                    className='group inline-flex min-h-14 w-full items-center justify-between gap-6 bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:bg-clay disabled:cursor-wait disabled:opacity-60 sm:w-fit sm:justify-start sm:px-8'
                   >
                     {submitting ? 'Sending…' : 'Send message'}
                     <span aria-hidden='true' className='transition-transform duration-300 group-hover:translate-x-1.5'>→</span>
@@ -157,19 +181,24 @@ const Contact = () => {
               </section>
             </Reveal>
 
-            <aside className='space-y-6'>
+            <aside aria-label='Contact resources' className='grid gap-4 sm:grid-cols-2 lg:grid-cols-1'>
               <Reveal delay={120}>
-                <section className='editorial-image group relative isolate overflow-hidden bg-ink p-8 text-ivory'>
-                  <img src='/images/editorial/tailoring-flatlay.jpg' alt='' loading='lazy' className='absolute inset-0 -z-20 size-full object-cover opacity-60' />
-                  <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/60 to-ink/20' />
-                  <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/70'>Shopping with ORLA</p>
-                  <h2 className='mt-24 font-display text-2xl font-semibold tracking-[-0.03em]'>Need a quick answer?</h2>
-                  <p className='mt-2 text-sm leading-6 text-ivory/75'>
+                <section className='editorial-image group relative isolate flex min-h-[300px] flex-col justify-end overflow-hidden bg-ink p-7 text-ivory sm:col-span-2 sm:min-h-[320px] lg:col-span-1'>
+                  <img src='/images/editorial/tailoring-flatlay.webp' alt='' loading='lazy' className='absolute inset-0 -z-20 size-full object-cover opacity-60' />
+                  <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/65 to-ink/10' />
+                  <p className='mb-4 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/75'>
+                    <span className='font-editorial text-xl italic text-clay'>01</span>
+                    Shopping with ORLA
+                  </p>
+                  <h2 className='max-w-[16ch] font-display text-3xl font-semibold leading-tight tracking-[-0.04em]'>
+                    Need a quick <em className='font-editorial font-normal italic text-clay'>answer?</em>
+                  </h2>
+                  <p className='mt-3 max-w-[40ch] text-sm leading-6 text-ivory/75'>
                     Browse common questions about discovering labels, shopping and your account.
                   </p>
                   <Link
                     to='/faq'
-                    className='mt-6 inline-flex min-h-10 items-center border-b border-ivory text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors hover:border-clay hover:text-clay'
+                    className='mt-6 inline-flex min-h-10 w-fit items-center border-b border-ivory text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors hover:border-clay hover:text-clay'
                   >
                     Visit the FAQs <span aria-hidden='true' className='ml-3 transition-transform group-hover:translate-x-1'>→</span>
                   </Link>
@@ -177,9 +206,12 @@ const Contact = () => {
               </Reveal>
 
               <Reveal delay={240}>
-                <section className='group border border-line bg-white p-8 transition-all duration-500 hover:border-clay/50'>
-                  <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>Independent label?</p>
-                  <h2 className='mt-3 font-display text-2xl font-semibold tracking-[-0.03em]'>
+                <section className='group h-full border border-line bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-clay/50 hover:shadow-[0_20px_40px_-32px_rgba(23,22,20,0.4)] sm:p-7'>
+                  <p className='flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>
+                    Independent label?
+                    <span className='font-editorial text-xl italic text-clay/60'>02</span>
+                  </p>
+                  <h2 className='mt-8 font-display text-2xl font-semibold tracking-[-0.03em]'>
                     Join the <em className='font-editorial text-[1.1em] font-normal italic'>ORLA edit</em>
                   </h2>
                   <p className='mt-2 text-sm leading-6 text-ink-soft'>
@@ -191,6 +223,24 @@ const Contact = () => {
                   >
                     Sell on ORLA <span aria-hidden='true' className='ml-3 transition-transform group-hover:translate-x-1'>→</span>
                   </Link>
+                </section>
+              </Reveal>
+
+              <Reveal delay={320}>
+                <section className='border border-line bg-stone/60 p-6 sm:p-7'>
+                  <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-soft'>
+                    Customer care hours
+                  </p>
+                  <div className='mt-5 grid gap-3 text-[13px] sm:grid-cols-2 lg:grid-cols-1'>
+                    <p className='flex items-center justify-between gap-4 border-b border-line/70 pb-3'>
+                      <span className='text-ink-soft'>Monday – Friday</span>
+                      <span className='font-medium tabular-nums'>09:00 – 18:00</span>
+                    </p>
+                    <p className='flex items-center justify-between gap-4 border-b border-line/70 pb-3 lg:border-0 lg:pb-0'>
+                      <span className='text-ink-soft'>Saturday</span>
+                      <span className='font-medium tabular-nums'>10:00 – 16:00</span>
+                    </p>
+                  </div>
                 </section>
               </Reveal>
             </aside>

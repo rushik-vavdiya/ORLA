@@ -5,9 +5,10 @@ import { A11y, Keyboard, Navigation, Scrollbar } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import 'swiper/css'
 import 'swiper/css/scrollbar'
-import { getAllProducts } from '../../features/products/redux/products.api.js'
+import { getFeaturedSellerGroups } from '../../features/products/redux/products.api.js'
 import { formatUsdPrice } from '../../helpers/formatPrice.js'
 import Container from '../ui/Container.jsx'
+import { Skeleton } from '../ui/Skeleton.jsx'
 
 const getProductPrice = product =>
   product.pricePaise == null
@@ -21,58 +22,28 @@ const Sellers = () => {
   const [followedSellers, setFollowedSellers] = useState({})
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        // Get first page
-        const response = await getAllProducts(1, 100)
+    let active = true
 
-        let products = response.data.data.products
-        const totalPages = response.data.data.pagination.totalPages
-
-        // Get remaining pages
-        for (let page = 2; page <= totalPages; page++) {
-          const result = await getAllProducts(page, 100)
-
-          products = products.concat(result.data.data.products)
-        }
-
-        // Group products by seller
-        const groups = []
-
-        for (let i = 0; i < products.length; i++) {
-          const product = products[i]
-          const seller = product.seller
-
-          if (!seller || !seller._id) continue
-
-          let existingGroup = groups.find(
-            group => group.seller._id === seller._id
+    getFeaturedSellerGroups()
+      .then(response => {
+        if (active) setSellerGroups(response.data.data)
+      })
+      .catch(requestError => {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              'Unable to load sellers.'
           )
-
-          if (existingGroup) {
-            existingGroup.products.push(product)
-          } else {
-            groups.push({
-              seller: seller,
-              products: [product]
-            })
-          }
         }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
-        setSellerGroups(groups)
-
-      } catch (err) {
-        setError(
-          err.response?.data?.message ||
-          err.message ||
-          'Unable to load sellers.'
-        )
-      } finally {
-        setLoading(false)
-      }
+    return () => {
+      active = false
     }
-
-    fetchProducts()
   }, [])
 
   return (
@@ -141,9 +112,42 @@ const Sellers = () => {
         </header>
 
         {loading ? (
-          <p className="py-10 text-center text-ink-soft">
-            Loading sellers...
-          </p>
+          <div
+            role="status"
+            aria-label="Loading featured sellers"
+            className="flex gap-6 overflow-hidden"
+          >
+            {Array.from({ length: 4 }, (_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="w-[clamp(250px,24vw,340px)] shrink-0 max-[600px]:w-[72vw]"
+              >
+                <div className="relative aspect-[4/5] overflow-hidden bg-stone">
+                  <Skeleton dark className="absolute inset-0" />
+                  <div className="absolute inset-x-4 bottom-4 flex items-end gap-3">
+                    <Skeleton dark className="size-10 shrink-0 rounded-full" />
+                    <span className="flex-1">
+                      <Skeleton dark className="h-5 w-32 max-w-full" />
+                      <Skeleton dark className="mt-2 h-3 w-24 max-w-full" />
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {Array.from({ length: 3 }, (_, productIndex) => (
+                    <span key={productIndex}>
+                      <Skeleton className="aspect-[4/5] w-full" />
+                      <Skeleton className="mt-2 h-3 w-3/4" />
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+                  <Skeleton className="h-3 w-16" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : error ? (
           <p className="py-10 text-center text-bad">
             {error}

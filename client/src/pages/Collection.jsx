@@ -56,7 +56,7 @@ const Collection = () => {
     activeCategory?.mainImage ||
     activeCategory?.bannerImage ||
     activeCategory?.images?.[0]?.url ||
-    '/images/editorial/boutique-interior.jpg'
+    '/images/editorial/boutique-interior.webp'
 
   return (
     <>
@@ -72,7 +72,7 @@ const Collection = () => {
             alt=''
             onError={event => {
               event.currentTarget.src =
-                '/images/editorial/boutique-interior.jpg'
+                '/images/editorial/boutique-interior.webp'
             }}
             className='absolute inset-0 -z-10 size-full scale-105 object-cover'
           />

@@ -1,8 +1,8 @@
 import Button from "../ui/Button.jsx";
 import Container from "../ui/Container.jsx";
-import desktopHeroImage from "../../assets/hero/orla-campaign-desktop-wide-faces.png";
-import tabletHeroImage from "../../assets/hero/orla-campaign-tablet.png";
-import mobileHeroImage from "../../assets/hero/orla-campaign-mobile-4k.png";
+import desktopHeroImage from "../../assets/hero/orla-campaign-desktop-wide-faces.webp";
+import tabletHeroImage from "../../assets/hero/orla-campaign-tablet.webp";
+import mobileHeroImage from "../../assets/hero/orla-campaign-mobile-4k.webp";
 
 const Hero = () => (
   <section

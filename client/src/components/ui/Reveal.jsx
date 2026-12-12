@@ -1,25 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { onEnterViewport } from '../../lib/viewport.js'
 
 // Fades its children up once they scroll into view. Plays once.
 const Reveal = ({ as: Element = 'div', delay = 0, className = '', children, ...props }) => {
   const ref = useRef(null)
-  const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [visible, setVisible] = useState(false)
 
   useEffect(() => {
     const element = ref.current
     if (visible || !element) return undefined
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return
-        setVisible(true)
-        observer.disconnect()
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -6% 0px' }
-    )
-
-    observer.observe(element)
-    return () => observer.disconnect()
+    return onEnterViewport(element, () => setVisible(true), {
+      rootMargin: '0px 0px -6% 0px'
+    })
   }, [visible])
 
   return (

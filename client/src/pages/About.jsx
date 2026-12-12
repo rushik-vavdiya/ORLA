@@ -5,9 +5,8 @@ import Reveal from '../components/ui/Reveal.jsx'
 import AnnouncementBar from '../components/home/AnnouncementBar.jsx'
 import Footer from '../components/home/Footer.jsx'
 import Navbar from '../components/home/Navbar.jsx'
-import heroImage from '../assets/hero/hero-fashion-duo-desktop.png'
-import womenImage from '../assets/hero/collection-women.jpg'
-import menImage from '../assets/hero/camel-blazer.jpg'
+import womenImage from '../assets/hero/collection-women.webp'
+import menImage from '../assets/hero/camel-blazer.webp'
 
 const principles = [
   {
@@ -33,20 +32,10 @@ const About = () => (
     <Navbar />
     <main id='main'>
       <PageHero
-        eyebrow='A little more about us'
+        eyebrow='Our story'
         crumb='About'
-        title={
-          <>
-            Independent style,{' '}
-            <em className='font-editorial text-[1.1em] font-normal italic tracking-[-0.03em] text-clay'>
-              brought together.
-            </em>
-          </>
-        }
-        intro='ORLA is a considered marketplace for independent fashion labels and the people who want to discover them.'
-        image={heroImage}
-        imageAlt='Models wearing considered contemporary fashion'
-        position='center 38%'
+        title='The ORLA story'
+        intro='A considered home for independent labels.'
       />
 
       {/* Point of view: statement + overlapping portrait pair */}
@@ -115,7 +104,7 @@ const About = () => (
       {/* Cinematic call to action */}
       <section className='relative isolate overflow-hidden bg-ink py-24 text-ivory sm:py-32'>
         <img
-          src='/images/editorial/boutique-interior.jpg'
+          src='/images/editorial/boutique-interior.webp'
           alt=''
           loading='lazy'
           className='absolute inset-0 -z-20 size-full object-cover'

@@ -27,7 +27,7 @@ const Home = () => (
       <Hero />
       <Marquee />
       <CategoryShowcase />
-      <MainCategory />
+      {/* <MainCategory /> */}
       <NewArrivals />
       <BestSeller />
       <TrendingProducts />

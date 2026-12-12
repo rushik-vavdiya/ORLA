@@ -19,13 +19,13 @@ const steps = [
 const SellerShowcaseImages = () => (
   <div className="relative pb-[18%]">
     <img
-      src="/images/editorial/boutique-interior.jpg"
+      src="/images/editorial/boutique-interior.webp"
       alt="Independent fashion boutique with garments on display"
       loading="lazy"
       className="block aspect-[4/5] w-[82%] object-cover object-[center_40%]"
     />
     <img
-      src="/images/editorial/tailoring-flatlay.jpg"
+      src="/images/editorial/tailoring-flatlay.webp"
       alt="Tailored jacket and shirt arranged together"
       loading="lazy"
       className="absolute bottom-0 right-0 aspect-square w-[46%] border-[14px] border-[var(--ivory)] object-cover object-[center_45%]"

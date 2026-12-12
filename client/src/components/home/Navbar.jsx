@@ -138,17 +138,29 @@ const Navbar = () => {
             <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} className="max-[600px]:hidden inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="search" /><span className="max-[1100px]:hidden">Search</span></button>
             {user ? (
               <>
-                <Link to="/profile" aria-label="My profile" className="max-[600px]:hidden inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="account" /><span className="max-[1100px]:hidden">Profile</span></Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={logoutLoading}
-                  aria-label="Log out"
-                  className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)] disabled:cursor-wait disabled:opacity-60 max-[1100px]:hidden"
-                >
-                  <Icon name="logout" />
-                  <span>{logoutLoading ? 'Signing out…' : 'Logout'}</span>
-                </button>
+                <div className="group relative max-[600px]:hidden">
+                  <Link to="/profile" aria-label="My profile" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]">
+                    <Icon name="account" />
+                    <span className="max-[1100px]:hidden">Profile</span>
+                  </Link>
+                  <div className="invisible absolute right-0 top-full z-[101] w-48 translate-y-2 border border-[var(--line)] bg-[var(--ivory)] p-2 text-[13px] opacity-0 shadow-lg transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                    <Link
+                      to="/profile"
+                      className="block px-3 py-2.5 transition-colors hover:bg-[var(--stone)]"
+                    >
+                      My profile
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={logoutLoading}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--stone)] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <Icon name="logout" className="h-4 w-4" />
+                      <span>{logoutLoading ? 'Signing out…' : 'Logout'}</span>
+                    </button>
+                  </div>
+                </div>
               </>
             ) : (
               <Link to="/login" aria-label="Account" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)] max-[1100px]:hidden"><Icon name="account" /><span>Account</span></Link>

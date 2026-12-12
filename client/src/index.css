@@ -618,7 +618,14 @@ body {
 }
 
 .page-hero-image {
+  object-position: var(--page-hero-position, center top);
   animation: page-hero-zoom 2200ms var(--ease-orla) both;
+}
+
+@media (max-width: 639px) {
+  .page-hero-image {
+    object-position: 84% top;
+  }
 }
 
 .editorial-image img {

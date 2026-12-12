@@ -1,29 +1,29 @@
-import 'dotenv/config'
-import { z } from 'zod'
+import "dotenv/config";
+import { z } from "zod";
 
 const envSchema = z.object({
   NODE_ENV: z
-    .enum(['development', 'production', 'test'])
-    .default('development'),
+    .enum(["development", "production", "test"])
+    .default("development"),
   PORT: z.coerce.number().default(5000),
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
   JWT_ACCESS_SECRET: z.string().min(32),
   // Optional so the server still starts without Google login configured
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   FRONTEND_URL: z.string().url(),
-  COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("lax"),
+  JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
   REFRESH_TOKEN_EXPIRES_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   CLOUDINARY_CLOUD_NAME: z.string().min(1),
   CLOUDINARY_API_KEY: z.string().min(1),
-  CLOUDINARY_API_SECRET: z.string().min(1)
-})
+  CLOUDINARY_API_SECRET: z.string().min(1),
+});
 
-const parsedEnv = envSchema.safeParse(process.env)
+const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-  console.error('Invalid environment variables:', parsedEnv.error.format())
-  process.exit(1)
+  console.error("Invalid environment variables:", parsedEnv.error.format());
+  process.exit(1);
 }
 
-export const env = parsedEnv.data
+export const env = parsedEnv.data;

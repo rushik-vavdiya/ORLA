@@ -8,6 +8,7 @@ import Container from '../ui/Container.jsx'
 const FILTER_LABELS = {
   search: 'Search',
   category: 'Category',
+  categories: 'Type',
   seller: 'Seller',
   minPrice: 'Min price',
   maxPrice: 'Max price',
@@ -19,6 +20,7 @@ const VISIBLE_PAGE_COUNT = 5
 const FILTER_QUERY_KEYS = [
   'search',
   'category',
+  'categories',
   'seller',
   'minPrice',
   'maxPrice',
@@ -122,6 +124,7 @@ const ProductGrid = ({
   useEffect(() => {
     let isCurrentRequest = true
     const requestFilters = JSON.parse(filtersKey)
+    if (requestFilters.categories) delete requestFilters.category
 
     const request = mixDepartments
       ? fetchMixedProducts(page)
@@ -196,7 +199,10 @@ const ProductGrid = ({
   }
 
   const selectCategory = category =>
-    updateQuery({ category: category === 'all' ? '' : category })
+    updateQuery({
+      category: category === 'all' ? '' : category,
+      categories: ''
+    })
 
   const applyFilters = event => {
     event.preventDefault()
@@ -205,12 +211,21 @@ const ProductGrid = ({
     const changes = {}
 
     // Only the fields that are in this form change (the search box is separate)
-    FILTER_QUERY_KEYS.filter(key => form.has(key)).forEach(key => {
+    FILTER_QUERY_KEYS.filter(
+      key => key !== 'categories' && key !== 'seller' && form.has(key)
+    ).forEach(key => {
       changes[key] = form.get(key).toString().trim()
     })
+    if (
+      changes.category !== undefined &&
+      changes.category !== (selectedCategory === 'all' ? '' : selectedCategory)
+    ) {
+      changes.categories = ''
+    }
 
     // Several sellers can be checked: send them as "slug-one,slug-two"
     changes.seller = form.getAll('seller').join(',')
+    changes.categories = form.getAll('categories').join(',')
 
     // The sort select holds one value like "price-asc"
     const [sortBy, order] = (form.get('sort') || '').toString().split('-')
@@ -221,9 +236,7 @@ const ProductGrid = ({
   }
 
   const clearFilters = () =>
-    updateQuery(
-      Object.fromEntries([...FILTER_QUERY_KEYS, 'categories'].map(key => [key, '']))
-    )
+    updateQuery(Object.fromEntries(FILTER_QUERY_KEYS.map(key => [key, ''])))
 
   // Category tree: top-level categories first; once one is picked (or one
   // of its children), its children show as a second row
@@ -246,8 +259,14 @@ const ProductGrid = ({
   const childCategories = categories.filter(
     category => activeParentId && parentIdOf(category) === activeParentId
   )
+  const selectedCategoryIds = (searchParams.get('categories') || '')
+    .split(',')
+    .filter(Boolean)
   const categoryLabel = value => {
-    const category = categories.find(item => matchesCategory(item, value))
+    const category = categories.find(
+      item =>
+        String(item._id) === value || matchesCategory(item, value)
+    )
     if (!category) return value
     const parent = categories.find(
       item => String(item._id) === parentIdOf(category)
@@ -335,11 +354,16 @@ const ProductGrid = ({
                     .join(', ')
                 : key === 'category'
                   ? categoryLabel(value)
+                  : key === 'categories'
+                    ? value.split(',').map(categoryLabel).join(', ')
                   : value
         }))
     : []
 
-  const removeFilter = key => updateQuery({ [key]: '' })
+  const removeFilter = key =>
+    updateQuery(
+      key === 'category' ? { category: '', categories: '' } : { [key]: '' }
+    )
 
   const resultCount = pagination?.totalProducts ?? products.length
   const totalPages = pagination?.totalPages ?? 0
@@ -490,7 +514,7 @@ const ProductGrid = ({
     </label>
   )
 
-  // Type row: name on the left, a check on the right when chosen
+  // Type row: each category is independently selectable
   const typeRow = (key, value, label, isActive) => (
     <label
       key={key}
@@ -499,8 +523,8 @@ const ProductGrid = ({
       }`}
     >
       <input
-        type='radio'
-        name='category'
+        type='checkbox'
+        name='categories'
         value={value}
         defaultChecked={isActive}
         className='sr-only'
@@ -514,7 +538,7 @@ const ProductGrid = ({
       </span>
       <span
         aria-hidden='true'
-        className={`grid size-[18px] shrink-0 place-items-center rounded-full border text-[10px] transition-colors ${
+        className={`grid size-[18px] shrink-0 place-items-center rounded-sm border text-[10px] transition-colors ${
           isActive
             ? 'border-ink bg-ink text-ivory'
             : 'border-line text-transparent group-hover:border-ink-soft'
@@ -551,14 +575,45 @@ const ProductGrid = ({
             </span>
           </legend>
           <div className='max-h-[340px] overflow-y-auto border-y border-line pr-1 [scrollbar-width:thin]'>
-            {typeRow(
-              `all-${activeParent._id}`,
-              activeParent.slug,
-              `All ${activeParent.name.toLowerCase()}`,
-              activeCategory === activeParent
-            )}
+            <button
+              type='button'
+              aria-pressed={selectedCategoryIds.length === 0}
+              onClick={() => updateQuery({ categories: '' })}
+              className={`group flex w-full cursor-pointer items-center justify-between gap-3 border-b border-line/70 py-2.5 text-left text-[13px] transition-colors ${
+                selectedCategoryIds.length === 0
+                  ? 'font-semibold text-ink'
+                  : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              <span className='flex items-center gap-2.5'>
+                <span
+                  aria-hidden='true'
+                  className={`h-3.5 w-px ${
+                    selectedCategoryIds.length === 0
+                      ? 'bg-clay'
+                      : 'bg-transparent group-hover:bg-line'
+                  }`}
+                />
+                All {activeParent.name.toLowerCase()}
+              </span>
+              <span
+                aria-hidden='true'
+                className={`grid size-[18px] shrink-0 place-items-center rounded-sm border text-[10px] transition-colors ${
+                  selectedCategoryIds.length === 0
+                    ? 'border-ink bg-ink text-ivory'
+                    : 'border-line text-transparent group-hover:border-ink-soft'
+                }`}
+              >
+                ✓
+              </span>
+            </button>
             {childCategories.map(category =>
-              typeRow(category._id, category.slug, category.name, category === activeCategory)
+              typeRow(
+                category._id,
+                category._id,
+                category.name,
+                selectedCategoryIds.includes(String(category._id))
+              )
             )}
           </div>
         </fieldset>
@@ -702,6 +757,13 @@ const ProductGrid = ({
                 New{' '}
                 <em className='font-editorial text-[1.1em] font-normal italic text-clay'>
                   arrivals
+                </em>
+              </>
+            ) : gridTitle === 'Shop all pieces' ? (
+              <>
+                Shop all{' '}
+                <em className='font-editorial text-[1.1em] font-normal italic text-[#9A4E32]'>
+                  pieces
                 </em>
               </>
             ) : (

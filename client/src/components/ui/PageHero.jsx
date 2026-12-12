@@ -1,37 +1,31 @@
 import { Link } from 'react-router-dom'
 import Container from './Container.jsx'
+import sharedPageBanner from '../../assets/hero/orla-common-pages-banner.webp'
 
 // Cinematic page header: full-bleed photograph, breadcrumb, large title.
 const PageHero = ({
   eyebrow,
   title,
   intro,
-  image,
-  imageAlt = '',
-  position = 'center',
+  image = sharedPageBanner,
+  imageAlt = 'Man and woman in contemporary fashion in a sunlit studio',
+  position = 'center top',
   crumb,
-  compact = false,
   children
 }) => (
   <header
-    className={`relative isolate overflow-hidden bg-ink text-ivory ${
-      compact ? 'min-h-[360px] sm:min-h-[420px]' : 'min-h-[480px] sm:min-h-[580px]'
-    }`}
+    className='relative isolate min-h-[430px] overflow-hidden bg-ink text-ivory sm:min-h-[480px]'
   >
     <img
       src={image}
       alt={imageAlt}
-      style={{ objectPosition: position }}
+      style={{ '--page-hero-position': position }}
       className='page-hero-image absolute inset-0 -z-20 size-full object-cover'
     />
     <div className='absolute inset-0 -z-10 bg-gradient-to-r from-ink/85 via-ink/45 to-ink/5' />
     <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink/70 via-transparent to-ink/20' />
 
-    <Container
-      className={`flex flex-col justify-end pb-12 pt-24 sm:pb-16 ${
-        compact ? 'min-h-[360px] sm:min-h-[420px]' : 'min-h-[480px] sm:min-h-[580px]'
-      }`}
-    >
+    <Container className='flex min-h-[430px] flex-col justify-end pb-12 pt-24 sm:min-h-[480px] sm:pb-16'>
       <nav aria-label='Breadcrumb' className='mb-8 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/70'>
         <Link to='/' className='transition-colors hover:text-ivory'>Home</Link>
         <span aria-hidden='true' className='mx-3 text-clay'>/</span>

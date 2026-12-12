@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useDispatch } from 'react-redux'
-import { getAllProductsThunk } from '../../features/products/redux/products.thunk.js'
+import { getFeaturedOffers } from '../../features/products/redux/products.api.js'
 import { formatUsdPrice } from '../../helpers/formatPrice.js'
 import Button from '../ui/Button.jsx'
 import Container from '../ui/Container.jsx'
@@ -47,7 +46,6 @@ const getCountdown = () => {
 }
 
 const OffersProducts = () => {
-  const dispatch = useDispatch()
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -56,10 +54,9 @@ const OffersProducts = () => {
   useEffect(() => {
     let active = true
 
-    dispatch(getAllProductsThunk({ page: 1, limit: 100 }))
-      .unwrap()
-      .then(({ products: fetchedProducts }) => {
-        if (active) setProducts(fetchedProducts)
+    getFeaturedOffers()
+      .then(response => {
+        if (active) setProducts(response.data.data)
       })
       .catch(requestError => {
         if (active) {
@@ -77,7 +74,7 @@ const OffersProducts = () => {
     return () => {
       active = false
     }
-  }, [dispatch])
+  }, [])
 
   useEffect(() => {
     const intervalId = window.setInterval(
@@ -231,18 +228,24 @@ const OffersProducts = () => {
                 </span>
               </Link>
 
-              <div className='flex min-w-0 flex-col justify-between gap-8 p-6 sm:p-8 lg:p-[clamp(28px,3vw,48px)]'>
-                <p className='text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
-                  Biggest saving of the edit
-                </p>
+              <div className='flex min-w-0 flex-col justify-center bg-ivory p-6 text-ink sm:p-8 lg:p-[clamp(28px,3vw,48px)]'>
+                <div className='flex items-center justify-between gap-3'>
+                  <p className='inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>
+                    <span className='size-1.5 rounded-full bg-clay' />
+                    Biggest saving of the edit
+                  </p>
+                  <span className='shrink-0 rounded-full bg-clay/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-clay'>
+                    Save {getDiscountPercent(highestComparePriceProduct)}%
+                  </span>
+                </div>
 
-                <div className='min-w-0'>
+                <div className='mt-8 min-w-0'>
                   <small className='block truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-clay'>
                     {sellerName(highestComparePriceProduct)}
                   </small>
                   <Link
                     to={productLink(highestComparePriceProduct)}
-                    className='mt-3 block font-display text-[clamp(26px,2.6vw,40px)] font-semibold leading-[1.05] tracking-[-0.03em]'
+                    className='mt-2 block font-display text-[clamp(28px,2.6vw,42px)] font-semibold leading-[1.02] tracking-[-0.04em] transition-colors hover:text-clay focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay'
                   >
                     {highestComparePriceProduct.title}
                   </Link>
@@ -253,28 +256,33 @@ const OffersProducts = () => {
                   )}
                 </div>
 
-                <div>
-                  <p className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'>
-                    <strong className='text-[clamp(22px,2vw,30px)] font-semibold'>
-                      {formatPrice(highestComparePriceProduct.pricePaise)}
-                    </strong>
-                    <del className='text-[15px] text-ink-soft'>
-                      {formatPrice(highestComparePriceProduct.compareAtPricePaise)}
-                    </del>
-                  </p>
-                  <p className='mt-1 text-[12px] font-medium text-clay'>
-                    You save{' '}
-                    {formatPrice(
-                      Number(highestComparePriceProduct.compareAtPricePaise) -
-                        Number(highestComparePriceProduct.pricePaise)
-                    )}
-                  </p>
-                  <Link
-                    to={productLink(highestComparePriceProduct)}
-                    className='mt-6 inline-block border border-ink px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ink hover:text-ivory'
-                  >
-                    Shop now
-                  </Link>
+                <div className='mt-8 border-t border-ink/15 pt-5'>
+                  <div className='flex flex-wrap items-end justify-between gap-5'>
+                    <div>
+                      <p className='flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums'>
+                        <strong className='text-[clamp(26px,2.4vw,36px)] font-semibold leading-none'>
+                          {formatPrice(highestComparePriceProduct.pricePaise)}
+                        </strong>
+                        <del className='text-[14px] text-ink-soft'>
+                          {formatPrice(highestComparePriceProduct.compareAtPricePaise)}
+                        </del>
+                      </p>
+                      <p className='mt-2 inline-flex rounded-full bg-clay/10 px-3 py-1 text-[11px] font-medium text-clay'>
+                        You save{' '}
+                        {formatPrice(
+                          Number(highestComparePriceProduct.compareAtPricePaise) -
+                            Number(highestComparePriceProduct.pricePaise)
+                        )}
+                      </p>
+                    </div>
+                    <Link
+                      to={productLink(highestComparePriceProduct)}
+                      className='inline-flex min-h-12 items-center justify-center gap-5 bg-ink px-5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
+                    >
+                      Shop now
+                      <span aria-hidden='true'>→</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
             </article>

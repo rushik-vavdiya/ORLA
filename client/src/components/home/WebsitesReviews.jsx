@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import Container from '../ui/Container.jsx'
+import { Skeleton } from '../ui/Skeleton.jsx'
 import { getReviewsThunk } from '../../features/websiteReview/redux/websiteReview.thunk.js'
-import reviewFallbackImage from '../../assets/hero/camel-blazer.jpg'
+import reviewFallbackImage from '../../assets/hero/camel-blazer.webp'
 
 const WebsitesReviews = () => {
   const dispatch = useDispatch()
@@ -145,6 +146,9 @@ const WebsitesReviews = () => {
         </div>
 
         <article
+          role={loading ? 'status' : undefined}
+          aria-label={loading ? 'Loading customer review' : undefined}
+          aria-busy={loading}
           aria-live='polite'
           onMouseEnter={() => setIsCardHovered(true)}
           onMouseLeave={() => {
@@ -156,7 +160,9 @@ const WebsitesReviews = () => {
           }`}
         >
           <div className='relative aspect-auto min-h-[460px] overflow-hidden bg-stone max-[701px]:aspect-[4/3] max-[701px]:min-h-0'>
-            {review?.video ? (
+            {loading ? (
+              <Skeleton dark className='absolute inset-0' />
+            ) : review?.video ? (
               <video
                 src={review.video}
                 poster={reviewImage}
@@ -180,64 +186,90 @@ const WebsitesReviews = () => {
           </div>
 
           <div className='flex flex-col p-[clamp(28px,3.2vw,52px)] max-[701px]:px-[22px] max-[701px]:py-[26px]'>
-            <svg
-              aria-hidden='true'
-              viewBox='0 0 48 36'
-              className='mb-[22px] h-[33px] w-11 text-clay max-[701px]:mb-4 max-[701px]:h-[26px] max-[701px]:w-[34px]'
-            >
-              <path
-                fill='currentColor'
-                d='M0 36V21.6C0 9.4 6.3 2.2 18.9 0l2 4.6C14 6.6 10.6 10.6 10.4 17H20v19H0Zm27.6 0V21.6C27.6 9.4 33.9 2.2 46.5 0l2 4.6c-6.9 2-10.3 6-10.5 12.4h9.6v19H27.6Z'
-              />
-            </svg>
-
-            <p
-              aria-label={review ? `Rated ${rating} out of 5` : 'No review rating'}
-              className='mb-[14px] text-[14px] tracking-[4px] text-clay'
-            >
-              {'★'.repeat(rating)}
-              {'☆'.repeat(5 - rating)}
-            </p>
-
-            <blockquote
-              role={!review && error ? 'alert' : undefined}
-              className={`mb-8 font-display text-[clamp(21px,1.75vw,28px)] font-medium leading-[1.35] tracking-[-0.02em] ${
-                !review && error ? 'text-bad' : 'text-ink'
-              }`}
-            >
-              {reviewMessage}
-            </blockquote>
-
-            <div className='mt-auto flex flex-wrap items-center justify-between gap-[18px] border-t border-line pt-7'>
-              <div className='flex items-center gap-3'>
-                <span
+            {loading ? (
+              <div aria-hidden='true' className='flex h-full flex-col'>
+                <Skeleton className='mb-[22px] h-[33px] w-11 max-[701px]:mb-4 max-[701px]:h-[26px] max-[701px]:w-[34px]' />
+                <Skeleton className='mb-[14px] h-4 w-28' />
+                <Skeleton className='mb-3 h-6 w-full' />
+                <Skeleton className='mb-3 h-6 w-11/12' />
+                <Skeleton className='mb-8 h-6 w-3/4' />
+                <div className='mt-auto flex flex-wrap items-center justify-between gap-[18px] border-t border-line pt-7'>
+                  <div className='flex items-center gap-3'>
+                    <Skeleton className='size-11 shrink-0 rounded-full' />
+                    <span>
+                      <Skeleton className='h-4 w-24' />
+                      <Skeleton className='mt-2 h-3 w-20' />
+                    </span>
+                  </div>
+                  <span className='flex flex-col items-end max-[701px]:items-start'>
+                    <Skeleton className='h-3 w-24' />
+                    <Skeleton className='mt-2 h-4 w-28' />
+                    <Skeleton className='mt-2 h-3 w-20' />
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <svg
                   aria-hidden='true'
-                  className='grid size-11 shrink-0 place-items-center rounded-full bg-stone font-semibold text-ink'
+                  viewBox='0 0 48 36'
+                  className='mb-[22px] h-[33px] w-11 text-clay max-[701px]:mb-4 max-[701px]:h-[26px] max-[701px]:w-[34px]'
                 >
-                  {reviewerName.charAt(0).toUpperCase()}
-                </span>
-                <span>
-                  <b className='block text-[14px] font-semibold text-ink'>
-                    {reviewerName}
-                  </b>
-                  <small className='block text-[12.5px] text-ink-soft'>
-                    Customer review
-                  </small>
-                </span>
-              </div>
+                  <path
+                    fill='currentColor'
+                    d='M0 36V21.6C0 9.4 6.3 2.2 18.9 0l2 4.6C14 6.6 10.6 10.6 10.4 17H20v19H0Zm27.6 0V21.6C27.6 9.4 33.9 2.2 46.5 0l2 4.6c-6.9 2-10.3 6-10.5 12.4h9.6v19H27.6Z'
+                  />
+                </svg>
 
-              <div className='border-b border-transparent py-2 text-right max-[701px]:text-left'>
-                <small className='block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-clay'>
-                  Website review
-                </small>
-                <b className='block text-[14px] font-semibold text-ink'>
-                  ORLA experience
-                </b>
-                <span className='block text-[12px] text-ink-soft'>
-                  {reviewDate}
-                </span>
-              </div>
-            </div>
+                <p
+                  aria-label={review ? `Rated ${rating} out of 5` : 'No review rating'}
+                  className='mb-[14px] text-[14px] tracking-[4px] text-clay'
+                >
+                  {'★'.repeat(rating)}
+                  {'☆'.repeat(5 - rating)}
+                </p>
+
+                <blockquote
+                  role={!review && error ? 'alert' : undefined}
+                  className={`mb-8 font-display text-[clamp(21px,1.75vw,28px)] font-medium leading-[1.35] tracking-[-0.02em] ${
+                    !review && error ? 'text-bad' : 'text-ink'
+                  }`}
+                >
+                  {reviewMessage}
+                </blockquote>
+
+                <div className='mt-auto flex flex-wrap items-center justify-between gap-[18px] border-t border-line pt-7'>
+                  <div className='flex items-center gap-3'>
+                    <span
+                      aria-hidden='true'
+                      className='grid size-11 shrink-0 place-items-center rounded-full bg-stone font-semibold text-ink'
+                    >
+                      {reviewerName.charAt(0).toUpperCase()}
+                    </span>
+                    <span>
+                      <b className='block text-[14px] font-semibold text-ink'>
+                        {reviewerName}
+                      </b>
+                      <small className='block text-[12.5px] text-ink-soft'>
+                        Customer review
+                      </small>
+                    </span>
+                  </div>
+
+                  <div className='border-b border-transparent py-2 text-right max-[701px]:text-left'>
+                    <small className='block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-clay'>
+                      Website review
+                    </small>
+                    <b className='block text-[14px] font-semibold text-ink'>
+                      ORLA experience
+                    </b>
+                    <span className='block text-[12px] text-ink-soft'>
+                      {reviewDate}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </article>
       </Container>

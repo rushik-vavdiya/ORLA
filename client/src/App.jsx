@@ -68,14 +68,7 @@ const App = () => (
       <Route path='/admin/*' element={<AdminApp />} />
       <Route path='/seller/*' element={<SellerApp />} />
       <Route path='/products/:slug' element={<ProductPage />} />
-      <Route
-        path='/collection'
-        element={
-          <ProtectedRoute>
-            <Collection />
-          </ProtectedRoute>
-        }
-      />
+      <Route path='/collection' element={<Collection />} />
       <Route
         path='/profile'
         element={
