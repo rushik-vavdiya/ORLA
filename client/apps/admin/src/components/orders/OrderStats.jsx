@@ -4,14 +4,14 @@ import { formatNumber, formatUsd } from '../../utils/formatters.js'
 import AnimatedNumber from '../dashboard/AnimatedNumber.jsx'
 
 const Stat = ({ label, icon: Icon, color, value, money, note, index }) => (
-  <article className={`dash-rise ${CARD_CLASS} p-5`} style={{ '--delay': `${index * 60}ms` }}>
+  <article className={`dash-rise min-w-0 ${CARD_CLASS} p-4 sm:p-5`} style={{ '--delay': `${index * 60}ms` }}>
     <div className='flex items-start justify-between gap-3'>
-      <p className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>{label}</p>
+      <p className='text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft sm:text-[11px] sm:tracking-[0.14em]'>{label}</p>
       <span className={`grid size-9 place-items-center rounded-full bg-current/10 ${color}`}>
         <Icon aria-hidden='true' className='size-[18px]' />
       </span>
     </div>
-    <p className='mt-3 font-display text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums'>
+    <p className='mt-3 truncate font-display text-[clamp(1.2rem,5.4vw,1.75rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums'>
       <AnimatedNumber value={value} format={money ? formatUsd : formatNumber} />
     </p>
     <p className='mt-2 text-xs text-ink-soft'>{note}</p>

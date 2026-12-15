@@ -80,11 +80,11 @@ const AdminOrdersPage = () => {
   const periodLabel = range.startDate ? `${range.startDate} to ${range.endDate}` : 'all time'
 
   return (
-    <div className='mx-auto grid max-w-[1400px] gap-6'>
-      <header className='flex flex-wrap items-end justify-between gap-4'>
+    <div className='mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-6'>
+      <header className='flex flex-wrap items-end justify-between gap-x-4 gap-y-3'>
         <div>
           <p className='text-[10px] font-semibold uppercase tracking-[0.16em] text-clay'>Sales</p>
-          <h2 className='mt-1 font-display text-3xl font-semibold tracking-[-0.03em]'>Orders</h2>
+          <h2 className='mt-1 font-display text-2xl font-semibold tracking-[-0.03em] sm:text-3xl'>Orders</h2>
           <p className='mt-1 text-sm text-ink-soft'>
             {data ? `${formatNumber(data.summary.orders)} orders` : 'Loading orders'} · {periodLabel}
           </p>
@@ -104,11 +104,11 @@ const AdminOrdersPage = () => {
 
       {/* Quick status filter: one click on a status shows only those orders */}
       {data && (
-        <div role='group' aria-label='Filter by order status' className='flex flex-wrap gap-2'>
+        <div role='group' aria-label='Filter by order status' className='-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'>
           <button
             type='button'
             onClick={() => changeFilters({ status: '' })}
-            className={`h-9 border px-4 text-xs font-semibold transition-colors ${filters.status === '' ? 'border-ink bg-ink text-ivory' : 'border-line bg-white hover:border-ink'}`}
+            className={`h-9 shrink-0 whitespace-nowrap border px-4 text-xs font-semibold transition-colors ${filters.status === '' ? 'border-ink bg-ink text-ivory' : 'border-line bg-white hover:border-ink'}`}
           >
             All {formatNumber(statusItems.reduce((sum, item) => sum + item.value, 0))}
           </button>
@@ -122,7 +122,7 @@ const AdminOrdersPage = () => {
                 type='button'
                 onClick={() => changeFilters({ status: active ? '' : status.key })}
                 aria-pressed={active}
-                className={`inline-flex h-9 items-center gap-2 border px-3 text-xs font-semibold transition-colors ${active ? 'border-ink bg-ink text-ivory' : 'border-line bg-white hover:border-ink'}`}
+                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border px-3 text-xs font-semibold transition-colors ${active ? 'border-ink bg-ink text-ivory' : 'border-line bg-white hover:border-ink'}`}
               >
                 <span aria-hidden='true' className={`size-2 rounded-full ${status.dot}`} />
                 {status.label}
@@ -145,10 +145,10 @@ const AdminOrdersPage = () => {
       )}
 
       {data && (
-        <div className={`grid gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <OrderStats summary={data.summary} />
 
-          <div className='grid gap-6 xl:grid-cols-3'>
+          <div className='grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-3'>
             <ChartCard
               className='xl:col-span-2'
               index={0}
@@ -222,7 +222,7 @@ const AdminOrdersPage = () => {
             </ChartCard>
           </div>
 
-          <section className={`${CARD_CLASS} overflow-hidden`}>
+          <section className={`${CARD_CLASS} min-w-0 overflow-hidden`}>
             <header className='flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-4 sm:px-6'>
               <div>
                 <h3 className='font-display font-semibold tracking-[-0.01em]'>All orders</h3>

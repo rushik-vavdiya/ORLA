@@ -69,8 +69,8 @@ const OrdersTable = ({ orders, pagination, loading, onPage }) => {
 
   return (
     <>
-      <div className='overflow-x-auto'>
-        <table className='w-full min-w-[820px] border-collapse text-sm'>
+      <div className='table-wrap overflow-x-auto'>
+        <table className='stack-table w-full min-w-[820px] border-collapse text-sm'>
           <thead className='border-b border-line bg-ivory/60'>
             <tr>
               <th className={thClass}>Order</th>
@@ -80,7 +80,6 @@ const OrdersTable = ({ orders, pagination, loading, onPage }) => {
               <th className={`${thClass} text-right`}>Total</th>
               <th className={thClass}>Payment</th>
               <th className={thClass}>Status</th>
-              <th className='w-10' />
             </tr>
           </thead>
           <tbody className='divide-y divide-line'>
@@ -95,36 +94,38 @@ const OrdersTable = ({ orders, pagination, loading, onPage }) => {
                     onClick={() => setOpenId(open ? null : order._id)}
                     className={`cursor-pointer transition-colors hover:bg-ivory/60 ${open ? 'bg-ivory/60' : ''}`}
                   >
-                    <td className='px-4 py-3 font-medium tabular-nums'>
-                      <button
-                        type='button'
-                        aria-expanded={open}
-                        onClick={event => {
-                          event.stopPropagation()
-                          setOpenId(open ? null : order._id)
-                        }}
-                        className='text-left outline-none focus-visible:underline'
-                      >
-                        {order.orderNumber.slice(-10)}
-                      </button>
-                      <span className='block text-xs font-normal text-ink-soft'>{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</span>
+                    <td data-label='' className='px-4 py-3 font-medium tabular-nums'>
+                      <div className='flex items-center justify-between gap-3'>
+                        <div>
+                          <button
+                            type='button'
+                            aria-expanded={open}
+                            onClick={event => {
+                              event.stopPropagation()
+                              setOpenId(open ? null : order._id)
+                            }}
+                            className='text-left outline-none focus-visible:underline'
+                          >
+                            {order.orderNumber.slice(-10)}
+                          </button>
+                          <span className='block text-xs font-normal text-ink-soft'>{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</span>
+                        </div>
+                        <FiChevronDown aria-hidden='true' className={`size-4 shrink-0 text-ink-soft transition-transform ${open ? 'rotate-180' : ''}`} />
+                      </div>
                     </td>
-                    <td className='px-4 py-3'>
+                    <td data-label='Customer' className='px-4 py-3'>
                       <span className='block font-medium'>{order.user?.name || order.shippingAddress.fullName}</span>
                       <span className='block max-w-[200px] truncate text-xs text-ink-soft'>{order.user?.email}</span>
                     </td>
-                    <td className='whitespace-nowrap px-4 py-3 text-ink-soft'>{dateTime(order.createdAt)}</td>
-                    <td className='px-4 py-3 text-ink-soft'>{order.shippingAddress.city}</td>
-                    <td className='px-4 py-3 text-right font-semibold tabular-nums'>{formatUsd(order.totalPaise)}</td>
-                    <td className='px-4 py-3'><StatusPill pill={payment.pill} dot={payment.dot}>{payment.label}</StatusPill></td>
-                    <td className='px-4 py-3'><StatusPill pill={status.pill} dot={status.dot}>{status.label}</StatusPill></td>
-                    <td className='pr-3 text-ink-soft'>
-                      <FiChevronDown aria-hidden='true' className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-                    </td>
+                    <td data-label='Placed' className='px-4 py-3 text-ink-soft lg:whitespace-nowrap'>{dateTime(order.createdAt)}</td>
+                    <td data-label='Ship to' className='px-4 py-3 text-ink-soft'>{order.shippingAddress.city}</td>
+                    <td data-label='Total' className='px-4 py-3 text-right font-semibold tabular-nums'>{formatUsd(order.totalPaise)}</td>
+                    <td data-label='Payment' className='px-4 py-3'><StatusPill pill={payment.pill} dot={payment.dot}>{payment.label}</StatusPill></td>
+                    <td data-label='Status' className='px-4 py-3'><StatusPill pill={status.pill} dot={status.dot}>{status.label}</StatusPill></td>
                   </tr>
                   {open && (
-                    <tr>
-                      <td colSpan={8} className='p-0'>
+                    <tr className='!block !p-0'>
+                      <td colSpan={7} className='!p-0 !text-left'>
                         <OrderDetail order={order} />
                       </td>
                     </tr>

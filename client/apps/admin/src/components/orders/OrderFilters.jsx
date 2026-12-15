@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FiSearch, FiX } from 'react-icons/fi'
 import { PAYMENTS, PERIODS, STATUSES } from '../../utils/orders.js'
 
-const selectClass = 'h-10 border border-line bg-white px-3 text-sm text-ink focus:border-ink focus:outline-none'
+const selectClass = 'h-10 w-full min-w-0 border border-line bg-white px-3 text-sm text-ink focus:border-ink focus:outline-none'
 const labelClass = 'grid gap-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-soft'
 
 // Period, status, payment and order-number search. Everything applies at once.
@@ -17,7 +17,7 @@ const OrderFilters = ({ filters, onChange, onReset, dirty }) => {
   }, [search, filters.search, onChange])
 
   return (
-    <div className='flex flex-wrap items-end gap-x-4 gap-y-3 border border-line bg-white p-3'>
+    <div className='grid grid-cols-2 items-end gap-x-3 gap-y-3 border border-line bg-white p-3 sm:flex sm:flex-wrap sm:gap-x-4 sm:[&_select]:w-auto sm:[&_input[type=date]]:w-auto'>
       <label className={labelClass}>
         Period
         <select value={filters.period} onChange={event => onChange({ period: event.target.value })} className={selectClass}>
@@ -60,7 +60,7 @@ const OrderFilters = ({ filters, onChange, onReset, dirty }) => {
         </select>
       </label>
 
-      <label className={`${labelClass} min-w-[200px] flex-1`}>
+      <label className={`${labelClass} col-span-2 sm:min-w-[200px] sm:flex-1`}>
         Find an order
         <span className='relative block'>
           <FiSearch aria-hidden='true' className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft' />
@@ -75,7 +75,7 @@ const OrderFilters = ({ filters, onChange, onReset, dirty }) => {
       </label>
 
       {dirty && (
-        <button type='button' onClick={onReset} className='inline-flex h-10 items-center gap-1.5 px-3 text-xs font-semibold text-ink-soft hover:text-ink'>
+        <button type='button' onClick={onReset} className='col-span-2 inline-flex h-10 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-ink-soft hover:text-ink sm:col-span-1'>
           <FiX aria-hidden='true' className='size-4' />
           Reset
         </button>
