@@ -12,7 +12,7 @@ const fieldClass =
 
 const labelClass = 'grid gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'
 
-const emptyForm = { name: '', email: '', about: '', message: '' }
+const emptyForm = { name: '', email: '', whatsappNumber: '', about: '', message: '' }
 
 const topics = [
   { icon: FiPackage, title: 'An order', text: 'Questions about delivery, returns or an item you have ordered.', to: '/shipping', cta: 'Shipping info' },
@@ -109,6 +109,10 @@ const Contact = () => {
                     <input type='email' name='email' value={form.email} onChange={handleChange} placeholder='you@example.com' autoComplete='email' maxLength={254} required className={fieldClass} />
                   </label>
                 </div>
+                <label className={labelClass}>
+                  WhatsApp number (optional)
+                  <input type='tel' name='whatsappNumber' value={form.whatsappNumber} onChange={handleChange} placeholder='+1 555 123 4567' autoComplete='tel' inputMode='tel' maxLength={25} className={fieldClass} />
+                </label>
                 <label className={labelClass}>
                   What is this about?
                   <select name='about' value={form.about} onChange={handleChange} className={fieldClass} required>

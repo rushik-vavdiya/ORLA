@@ -7,6 +7,7 @@ import {
   unblockAdminUserThunk
 } from '@shared/redux/thunks/admin.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
@@ -15,6 +16,7 @@ import { thClass } from '@shared/components/panel/tableStyles.js'
 import { formatDate, getInitials } from '@shared/utils/format.js'
 
 const GetAllUsers = () => {
+  const [confirm, confirmDialog] = useConfirm()
   const dispatch = useDispatch()
   const { users, pagination, loading, error } = useSelector(state => state.admin)
   const [page, setPage] = useState(1)
@@ -25,9 +27,14 @@ const GetAllUsers = () => {
   }, [dispatch, page])
 
   // Blocking asks first; unblocking happens at once
-  const handleChangeStatus = user => {
+  const handleChangeStatus = async user => {
     if (user.status === 'active') {
-      if (window.confirm(`Block ${user.name}? They will be logged out.`)) {
+      const ok = await confirm({
+        title: `Block ${user.name}?`,
+        message: 'They will be logged out and cannot sign in until you unblock them.',
+        confirmLabel: 'Block'
+      })
+      if (ok) {
         dispatch(blockAdminUserThunk(user._id))
       }
     } else {
@@ -39,6 +46,7 @@ const GetAllUsers = () => {
   const lastRow = firstRow + users.length - 1
 
   return (
+    <>
     <TablePanel
       icon={FiUsers}
       title='Customers'
@@ -138,6 +146,8 @@ const GetAllUsers = () => {
         />
       )}
     </TablePanel>
+    {confirmDialog}
+    </>
   )
 }
 

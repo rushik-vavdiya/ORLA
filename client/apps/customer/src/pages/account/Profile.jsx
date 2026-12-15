@@ -1,26 +1,42 @@
 import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { FiGrid, FiLogOut, FiMapPin, FiStar } from 'react-icons/fi'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { FiGrid, FiHeart, FiLock, FiLogOut, FiMapPin, FiPackage, FiStar } from 'react-icons/fi'
 import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
-import Footer from '../../components/layout/Footer.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
+import Footer from '../../components/layout/Footer.jsx'
 import Container from '../../components/common/Container.jsx'
 import { logoutThunk } from '@shared/redux/thunks/auth.thunk.js'
-import { getInitials } from '@shared/utils/format.js'
+import Avatar from '../../components/common/Avatar.jsx'
 
+// Same dashboard look as the seller and admin apps, under the store navbar.
 // Add a section: one entry here and one child route in App.jsx
-const sections = [
-  { to: '/profile', label: 'Overview', icon: FiGrid, end: true },
-  { to: '/profile/addresses', label: 'Addresses', icon: FiMapPin },
-  { to: '/profile/reviews', label: 'Write a review', icon: FiStar }
+const BASE = '/profile'
+
+const navigation = [
+  {
+    title: 'Account',
+    items: [
+      { label: 'Overview', to: BASE, icon: FiGrid, end: true },
+      { label: 'Addresses', to: `${BASE}/addresses`, icon: FiMapPin },
+      { label: 'Password', to: `${BASE}/security`, icon: FiLock }
+    ]
+  },
+  {
+    title: 'Shopping',
+    items: [
+      { label: 'My orders', to: `${BASE}/orders`, icon: FiPackage },
+      { label: 'Write a review', to: `${BASE}/reviews`, icon: FiStar },
+      { label: 'Followed stores', to: `${BASE}/following`, icon: FiHeart }
+    ]
+  }
 ]
 
-const navItemClass = ({ isActive }) =>
-  `relative flex shrink-0 items-center gap-3 px-4 py-3 text-sm transition-colors max-lg:rounded-full max-lg:border ${
+const linkClass = ({ isActive }) =>
+  `relative flex shrink-0 items-center gap-3 px-4 py-2.5 text-sm transition-colors max-lg:rounded-full max-lg:border ${
     isActive
-      ? 'bg-ink font-semibold text-ivory max-lg:border-ink lg:bg-ivory lg:text-ink lg:before:absolute lg:before:inset-y-2 lg:before:left-0 lg:before:w-0.5 lg:before:bg-clay'
-      : 'text-ink-soft hover:text-ink max-lg:border-line max-lg:bg-white lg:hover:bg-ivory'
+      ? 'font-semibold text-ivory max-lg:border-ink max-lg:bg-ink lg:bg-white/10 lg:before:absolute lg:before:inset-y-0 lg:before:left-0 lg:before:w-0.5 lg:before:bg-clay'
+      : 'text-ink-soft hover:text-ink max-lg:border-line max-lg:bg-white lg:text-ivory/65 lg:hover:bg-white/5 lg:hover:text-ivory'
   }`
 
 const Profile = () => {
@@ -37,66 +53,51 @@ const Profile = () => {
     if (logoutThunk.fulfilled.match(result)) navigate('/', { replace: true })
   }
 
-  const firstName = user?.name?.split(' ')[0] || 'there'
-
   return (
     <>
       <AnnouncementBar />
       <Navbar />
-      <main id='main' className='min-h-[70vh] pb-20'>
-        <div className='border-b border-line bg-white'>
-          <Container className='py-8 sm:py-12'>
-            <nav
-              aria-label='Breadcrumb'
-              className='mb-4 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-soft'
-            >
-              <Link to='/' className='transition-colors hover:text-ink'>Home</Link>
-              <span aria-hidden='true'>/</span>
-              <span className='text-ink'>My account</span>
-            </nav>
-            <h1 className='font-display text-[clamp(32px,4.2vw,52px)] font-semibold leading-none tracking-[-0.045em]'>
-              Hello, {firstName}
-              <span className='text-clay'>.</span>
-            </h1>
-            <p className='mt-3 max-w-[56ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]'>
-              Manage your details and where we deliver your orders.
-            </p>
-          </Container>
-        </div>
-
-        <Container className='mt-8 grid gap-6 sm:mt-10 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-10'>
-          <aside aria-label='Account menu' className='lg:sticky lg:top-28'>
-            <div className='border-line bg-white lg:border'>
-              <div className='hidden items-center gap-4 border-b border-line p-5 lg:flex'>
-                <span
-                  aria-hidden='true'
-                  className='grid size-12 shrink-0 place-items-center rounded-full bg-ink font-display text-base font-semibold tracking-wide text-ivory'
-                >
-                  {getInitials(user?.name)}
-                </span>
-                <div className='min-w-0'>
-                  <p className='truncate text-sm font-semibold'>{user?.name}</p>
-                  <p className='truncate text-xs text-ink-soft'>{user?.email}</p>
-                </div>
+      <main id='main' className='dashboard min-h-[70vh] bg-white pb-20'>
+        <Container className='grid gap-6 pt-6 sm:pt-8 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8'>
+          <aside aria-label='Account menu' className='lg:sticky lg:top-28 lg:bg-ink lg:p-4 lg:text-ivory'>
+            <div className='mb-6 hidden items-center gap-4 border-b border-white/10 pb-6 lg:flex'>
+              <Avatar src={user?.avatar} name={user?.name} className='size-12 text-sm !bg-clay !text-white' />
+              <div className='min-w-0'>
+                <p className='truncate text-sm font-semibold'>{user?.name}</p>
+                <p className='truncate text-xs text-ivory/60'>{user?.email}</p>
               </div>
+            </div>
 
-              <nav className='flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-0 lg:p-2 lg:pb-2'>
-                {sections.map(({ to, label, icon: Icon, end }) => (
-                  <NavLink key={to} to={to} end={end} className={navItemClass}>
-                    <Icon aria-hidden='true' className='size-[17px] shrink-0' />
-                    {label}
-                  </NavLink>
-                ))}
-                <button
-                  type='button'
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className='flex shrink-0 items-center gap-3 px-4 py-3 text-sm text-ink-soft transition-colors hover:text-bad disabled:opacity-60 max-lg:rounded-full max-lg:border max-lg:border-line max-lg:bg-white lg:mt-2 lg:border-t lg:border-line lg:pt-4'
-                >
-                  <FiLogOut aria-hidden='true' className='size-[17px] shrink-0' />
-                  {loggingOut ? 'Signing out…' : 'Log out'}
-                </button>
-              </nav>
+            <nav aria-label='Account sections' className='flex gap-2 overflow-x-auto pb-1 lg:block lg:overflow-visible lg:pb-0'>
+              {navigation.map(group => (
+                <div key={group.title} className='flex gap-2 lg:mb-6 lg:block'>
+                  <p className='mb-2 hidden px-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-clay lg:block'>
+                    {group.title}
+                  </p>
+                  <ul className='flex gap-2 lg:grid lg:gap-0'>
+                    {group.items.map(({ label, to, icon: Icon, end }) => (
+                      <li key={to}>
+                        <NavLink to={to} end={end} className={linkClass}>
+                          <Icon aria-hidden='true' className='size-[17px] shrink-0' />
+                          <span className='whitespace-nowrap'>{label}</span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+
+            <div className='mt-2 hidden border-t border-white/10 pt-4 lg:block'>
+              <button
+                type='button'
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className='flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-ivory/65 transition-colors hover:text-white disabled:opacity-60'
+              >
+                <FiLogOut aria-hidden='true' className='size-[17px] shrink-0' />
+                {loggingOut ? 'Signing out…' : 'Log out'}
+              </button>
             </div>
           </aside>
 

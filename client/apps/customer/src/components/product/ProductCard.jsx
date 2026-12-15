@@ -492,7 +492,7 @@ const ProductCard = ({
         <div
           className={
             isGrid
-              ? 'mt-2 flex items-center justify-between gap-3 text-[13px] leading-[1.5]'
+              ? 'mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] leading-[1.5]'
               : 'mt-2 flex items-center justify-between gap-3 text-[14px] leading-[1.5] max-[600px]:flex-wrap max-[600px]:gap-x-[10px] max-[600px]:gap-y-1 max-[600px]:text-[14px]'
           }
         >
@@ -513,19 +513,28 @@ const ProductCard = ({
 
           {reviews > 0 && (
             <span
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap leading-5 text-ink-soft ${
-                isGrid ? 'text-[11px]' : 'text-[12.5px]'
-              }`}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap leading-5 ${
+              isGrid ? 'text-[11px]' : 'text-[12.5px]'
+            }`}
+            title={`${rating.toFixed(1)} out of 5 from ${reviews} ${reviews === 1 ? 'review' : 'reviews'}`}
+          >
+            <span
+              role='img'
+              aria-label={`Rated ${rating.toFixed(1)} out of 5`}
+              className='relative inline-block text-[13px] leading-none tracking-[1px] text-line'
             >
+              <span aria-hidden='true'>★★★★★</span>
               <span
                 aria-hidden='true'
-                className='text-[13px] tracking-[1px] text-clay'
+                className='absolute inset-y-0 left-0 overflow-hidden text-clay'
+                style={{ width: `${Math.min(100, Math.max(0, (rating / 5) * 100))}%` }}
               >
-                {'★'.repeat(Math.round(rating))}
-                {'☆'.repeat(5 - Math.round(rating))}
+                ★★★★★
               </span>
-              {rating.toFixed(1)} <span>({reviews})</span>
             </span>
+            <b className='font-semibold text-ink'>{rating.toFixed(1)}</b>
+            <span className='text-ink-soft'>({reviews})</span>
+          </span>
           )}
         </div>
       </div>

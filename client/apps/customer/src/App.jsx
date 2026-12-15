@@ -16,6 +16,10 @@ const MyReviews = lazy(() => import('./pages/account/MyReviews.jsx'))
 const LoginPage = lazy(() => import('./pages/account/Login.jsx'))
 const NotFoundPage = lazy(() => import('./pages/store/NotFound.jsx'))
 const ProductPage = lazy(() => import('./pages/store/Product.jsx'))
+const Orders = lazy(() => import('./pages/account/Orders.jsx'))
+const OrderDetail = lazy(() => import('./pages/account/OrderDetail.jsx'))
+const Security = lazy(() => import('./pages/account/Security.jsx'))
+const Following = lazy(() => import('./pages/account/Following.jsx'))
 const ProfilePage = lazy(() => import('./pages/account/Profile.jsx'))
 const RegisterPage = lazy(() => import('./pages/account/Register.jsx'))
 const SellerApplyPage = lazy(() => import('./pages/account/SellerApply.jsx'))
@@ -66,6 +70,10 @@ const App = () => (
           }
         >
           <Route index element={<ProfileOverview />} />
+          <Route path='orders' element={<Orders />} />
+          <Route path='orders/:orderId' element={<OrderDetail />} />
+          <Route path='security' element={<Security />} />
+          <Route path='following' element={<Following />} />
           <Route path='addresses' element={<Addresses />} />
           <Route path='reviews' element={<MyReviews />} />
         </Route>

@@ -1,5 +1,15 @@
 import { Schema, model } from 'mongoose';
 
+// Photos and video added to a review (stored on Cloudinary)
+const reviewMediaSchema = new Schema(
+	{
+		kind: { type: String, enum: ['image', 'video'], required: true },
+		url: { type: String, required: true },
+		publicId: { type: String, required: true },
+	},
+	{ _id: false }
+);
+
 const reviewSchema = new Schema(
 	{
 		userId: {
@@ -22,13 +32,9 @@ const reviewSchema = new Schema(
 			required: true,
 			trim: true,
 		},
-		images: {
-			type: [String],
+		media: {
+			type: [reviewMediaSchema],
 			default: [],
-		},
-		video: {
-			type: String,
-			default: '',
 		},
 		// Hidden reviews are not shown on the website (admin can show or hide them)
 		isHidden: {

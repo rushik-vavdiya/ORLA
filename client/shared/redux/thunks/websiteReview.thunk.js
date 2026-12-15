@@ -1,12 +1,10 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
 import {
-  createReview,
-  deleteReview,
+  createAsyncThunk
+} from '@reduxjs/toolkit'
+import {
   getAdminReviews,
-  getReviewById,
   getReviews,
-  setReviewVisibility,
-  updateReview
+  setReviewVisibility
 } from '../../api/websiteReview.api.js'
 
 const getErrorMessage = error =>
@@ -24,56 +22,6 @@ export const getReviewsThunk = createAsyncThunk(
   }
 )
 
-export const getReviewByIdThunk = createAsyncThunk(
-  'websiteReview/getReviewById',
-  async (id, { rejectWithValue }) => {
-    try {
-      const response = await getReviewById(id)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const createReviewThunk = createAsyncThunk(
-  'websiteReview/createReview',
-  async (reviewData, { rejectWithValue }) => {
-    try {
-      const response = await createReview(reviewData)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const updateReviewThunk = createAsyncThunk(
-  'websiteReview/updateReview',
-  async ({ id, reviewData }, { rejectWithValue }) => {
-    try {
-      const response = await updateReview(id, reviewData)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const deleteReviewThunk = createAsyncThunk(
-  'websiteReview/deleteReview',
-  async (id, { rejectWithValue }) => {
-    try {
-      await deleteReview(id)
-      return id
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-
-// Admin: every review, hidden ones too
 export const getAdminReviewsThunk = createAsyncThunk(
   'websiteReview/getAdminReviews',
   async (_, { rejectWithValue }) => {

@@ -55,3 +55,60 @@ export const validateImageFile = async (req, res, next) => {
     next(error);
   }
 };
+
+
+// ---------- Review photos and video ----------
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
+const MAX_REVIEW_IMAGE_SIZE = 5 * 1024 * 1024
+const MAX_REVIEW_VIDEO_SIZE = 50 * 1024 * 1024
+
+// Up to 4 photos (field "images") and 1 video (field "video"), kept in memory
+export const uploadReviewMedia = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    const allowed = file.fieldname === 'video' ? VIDEO_TYPES : IMAGE_TYPES
+
+    if (!allowed.includes(file.mimetype)) {
+      return cb(new ApiError(
+        400,
+        file.fieldname === 'video'
+          ? 'Invalid video type. Only MP4, WEBM and MOV are allowed.'
+          : 'Invalid photo type. Only JPEG, PNG and WEBP are allowed.'
+      ))
+    }
+
+    cb(null, true)
+  },
+  limits: { fileSize: MAX_REVIEW_VIDEO_SIZE, files: 5 }
+}).fields([
+  { name: 'images', maxCount: 4 },
+  { name: 'video', maxCount: 1 }
+])
+
+// Checks the real file type (not just the name) and the size of each file
+export const validateReviewMedia = async (req, res, next) => {
+  try {
+    const files = [
+      ...(req.files?.images || []).map(file => ({ file, allowed: IMAGE_TYPES, max: MAX_REVIEW_IMAGE_SIZE, label: 'Photos' })),
+      ...(req.files?.video || []).map(file => ({ file, allowed: VIDEO_TYPES, max: MAX_REVIEW_VIDEO_SIZE, label: 'Videos' }))
+    ]
+
+    for (const { file, allowed, max, label } of files) {
+      if (file.size > max) {
+        throw new ApiError(400, `${label} must be under ${max / 1024 / 1024} MB`)
+      }
+
+      const detected = await fileTypeFromBuffer(file.buffer)
+
+      if (!detected || !allowed.includes(detected.mime)) {
+        throw new ApiError(400, `${file.originalname} is not a valid ${label.toLowerCase().slice(0, -1)} file`)
+      }
+    }
+
+    next()
+  } catch (error) {
+    next(error)
+  }
+}

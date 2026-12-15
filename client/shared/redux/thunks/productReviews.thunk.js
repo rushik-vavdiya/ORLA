@@ -1,10 +1,10 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit'
 import {
   createProductReview,
   deleteProductReview,
-  getProductReviewById,
   getProductReviews,
-  getUserProductReviews,
   updateProductReview
 } from '../../api/productReviews.api.js'
 
@@ -16,30 +16,6 @@ export const getProductReviewsThunk = createAsyncThunk(
   async (productId, { rejectWithValue }) => {
     try {
       const response = await getProductReviews(productId)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const getUserProductReviewsThunk = createAsyncThunk(
-  'productReviews/getUserProductReviews',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await getUserProductReviews()
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const getProductReviewByIdThunk = createAsyncThunk(
-  'productReviews/getProductReviewById',
-  async (id, { rejectWithValue }) => {
-    try {
-      const response = await getProductReviewById(id)
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

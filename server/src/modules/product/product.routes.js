@@ -6,6 +6,7 @@ import {
   getFeaturedSellerGroupsController,
   getFeaturedOffersController,
   getFeaturedProductsController,
+  getBestSellersController,
   getPublicProductBySlugController,
   createProductController,
   getSellerProductsController,
@@ -49,6 +50,9 @@ router.get('/sellers', getProductSellersController)
 router.get('/featured-sellers', getFeaturedSellerGroupsController)
 
 router.get('/offers', getFeaturedOffersController)
+
+// The best product of each seller (most ordered, most reviewed, best rated)
+router.get('/best-sellers', getBestSellersController)
 
 // Newest product of every seller
 router.get('/featured', getFeaturedProductsController)

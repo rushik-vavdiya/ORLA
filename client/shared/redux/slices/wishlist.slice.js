@@ -2,7 +2,6 @@ import { createSlice } from '@reduxjs/toolkit'
 import {
   addToWishlistThunk,
   clearWishlistThunk,
-  getAllWishlistsThunk,
   getWishlistThunk,
   removeFromWishlistThunk
 } from '../thunks/wishlist.thunk.js'
@@ -40,19 +39,9 @@ const wishlistSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getAllWishlistsThunk.pending, state => {
-        state.allWishlistsLoading = true
-        state.allWishlistsError = null
-      })
-      .addCase(getAllWishlistsThunk.fulfilled, (state, action) => {
-        state.allWishlistsLoading = false
-        state.allWishlists = action.payload.wishlists
-        state.allWishlistsPagination = action.payload.pagination
-      })
-      .addCase(getAllWishlistsThunk.rejected, (state, action) => {
-        state.allWishlistsLoading = false
-        state.allWishlistsError = action.payload
-      })
+
+
+
       .addCase(addToWishlistThunk.pending, state => {
         state.loading = true
         state.error = null

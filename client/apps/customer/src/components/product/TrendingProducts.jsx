@@ -94,7 +94,9 @@ const TrendingProducts = () => {
             return image ? (
               <img
                 key={product._id || product.id || product.slug}
-                src={resizedImage(image, 240)}
+                src={resizedImage(image, 1000)}
+                srcSet={`${resizedImage(image, 600)} 600w, ${resizedImage(image, 1000)} 1000w`}
+                sizes='(min-width: 1024px) 470px, 460px'
                 alt=''
                 aria-hidden='true'
                 loading='lazy'

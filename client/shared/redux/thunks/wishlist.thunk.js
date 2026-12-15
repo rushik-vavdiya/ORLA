@@ -1,8 +1,9 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit'
 import {
   addToWishlist,
   clearWishlist,
-  getAllWishlists,
   getWishlist,
   removeFromWishlist
 } from '../../api/wishlist.api.js'
@@ -22,18 +23,6 @@ export const getWishlistThunk = createAsyncThunk(
   },
   {
     condition: (_, { getState }) => !getState().wishlist.loading
-  }
-)
-
-export const getAllWishlistsThunk = createAsyncThunk(
-  'wishlist/getAllWishlists',
-  async (params = {}, { rejectWithValue }) => {
-    try {
-      const response = await getAllWishlists(params)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
   }
 )
 

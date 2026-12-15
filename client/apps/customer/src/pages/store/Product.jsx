@@ -10,6 +10,7 @@ import RecommendedProducts from '../../components/product/RecommendedProducts.js
 import Container from '../../components/common/Container.jsx'
 import { Skeleton } from '../../components/common/Skeleton.jsx'
 import { getPublicProductBySlug } from '@shared/api/products.api.js'
+import { resizedImage } from '@shared/utils/image.js'
 
 const sortImages = images =>
   (images || [])
@@ -74,6 +75,10 @@ const ProductPage = () => {
     : sortImages(product?.images)
   const galleryKey = shownVariantImages.map(image => image.url).join('|')
   const category = product?.categories?.[0]
+  const seller = product?.seller
+  const storeUrl = seller?.storeSlug
+    ? `/sellers/${encodeURIComponent(seller.storeSlug)}`
+    : null
 
   const showVariantImages = variant => {
     const list = getVariantImages(variant)
@@ -160,6 +165,87 @@ const ProductPage = () => {
                   onVariantChange={showVariantImages}
                 />
               </section>
+
+              {seller && (
+                <section
+                  aria-labelledby='product-store-heading'
+                  className='content-in mt-12 grid gap-6 border border-line bg-white p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center'
+                >
+                  <div className='flex min-w-0 items-center gap-5'>
+                    {seller.logo?.url ? (
+                      <img
+                        src={resizedImage(seller.logo.url, 180)}
+                        alt=''
+                        className='size-20 shrink-0 rounded-full object-cover'
+                      />
+                    ) : (
+                      <span
+                        aria-hidden='true'
+                        className='grid size-20 shrink-0 place-items-center rounded-full bg-ivory font-display text-2xl font-semibold'
+                      >
+                        {seller.storeName?.[0]?.toUpperCase() || '?'}
+                      </span>
+                    )}
+                    <div className='min-w-0'>
+                      <p className='text-[10px] font-semibold uppercase tracking-[0.16em] text-clay'>
+                        Store details
+                      </p>
+                      <h2
+                        id='product-store-heading'
+                        className='mt-1 truncate font-display text-2xl font-semibold tracking-[-0.03em]'
+                      >
+                        {seller.storeName}
+                      </h2>
+                      <p className='mt-1 text-xs uppercase tracking-[0.08em] text-ink-soft'>
+                        {[seller.sellerType, seller.storeAddress?.city]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                      {seller.description && (
+                        <p className='mt-3 max-w-[65ch] text-sm leading-relaxed text-ink-soft'>
+                          {seller.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className='flex items-center justify-between gap-6 border-t border-line pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0'>
+                    <div className='flex items-center gap-6'>
+                      <div>
+                        <p className='font-display text-2xl font-semibold tabular-nums'>
+                          {seller.productCount ?? 0}
+                        </p>
+                        <p className='mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft'>
+                          {seller.productCount === 1 ? 'Product' : 'Products'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className='font-display text-2xl font-semibold tabular-nums'>
+                          {seller.followerCount ?? 0}
+                        </p>
+                        <p className='mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft'>
+                          {seller.followerCount === 1 ? 'Follower' : 'Followers'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className='font-display text-2xl font-semibold tabular-nums'>
+                          {Number(seller.averageRating ?? 0).toFixed(1)}
+                        </p>
+                        <p className='mt-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft'>
+                          {seller.reviewCount ?? 0} reviews
+                        </p>
+                      </div>
+                    </div>
+                    {storeUrl && (
+                      <Link
+                        to={storeUrl}
+                        className='inline-flex min-h-11 items-center border border-ink px-4 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ink hover:text-ivory'
+                      >
+                        Visit store
+                      </Link>
+                    )}
+                  </div>
+                </section>
+              )}
 
               <ProductReviews productId={product._id} />
 

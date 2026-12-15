@@ -16,6 +16,11 @@ const contactSchema = new mongoose.Schema(
         type: String,
         required: true,
     },
+    whatsappNumber: {
+        type: String,
+        trim: true,
+        maxlength: 25,
+    },
     about: {
         type: String,
         enum: ['An order', 'Shopping on ORLA', 'Selling on ORLA', 'Something else'],

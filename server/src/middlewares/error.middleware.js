@@ -33,6 +33,14 @@ export const errorMiddleware = (err, req, res, next) => {
             message: errorMessage,
           }))
       : [];
+  } else if (err.name === "MulterError") {
+    statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "File is too large"
+        : err.code === "LIMIT_UNEXPECTED_FILE" || err.code === "LIMIT_FILE_COUNT"
+          ? "Too many files, or a file in the wrong field"
+          : "Invalid file upload";
   } else if (err.code === 11000) {
     statusCode = 409;
     message = "A record with this value already exists";

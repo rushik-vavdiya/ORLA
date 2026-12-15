@@ -1,12 +1,18 @@
-import { createSlice } from '@reduxjs/toolkit'
-import { readPersistedAuth, setAccessToken } from '../../api/client.js'
+import {
+  createSlice
+} from '@reduxjs/toolkit'
+import {
+  readPersistedAuth,
+  setAccessToken
+} from '../../api/client.js'
 import {
   googleLoginThunk,
   loginThunk,
   logoutThunk,
   refreshThunk,
   registerThunk,
-  getCurrentUserThunk
+  removeProfilePhotoThunk,
+  updateProfilePhotoThunk
 } from '../thunks/auth.thunk.js'
 
 // Restore the last known session instantly from localStorage so the UI
@@ -126,24 +132,16 @@ const authSlice = createSlice({
         state.loading = false
         state.error = action.payload || action.error.message
       })
-      .addCase(getCurrentUserThunk.pending, (state) => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getCurrentUserThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.initialized = true
-        state.user = action.payload.user
-      })
-      .addCase(getCurrentUserThunk.rejected, (state, action) => {
-        state.loading = false
-        state.initialized = true
-        state.user = null
-        state.accessToken = null
-        state.error = action.payload === null
-          ? null
-          : action.payload || action.error.message
-      })
+
+      // A new or removed profile photo updates the signed-in user
+      .addMatcher(
+        (action) =>
+          updateProfilePhotoThunk.fulfilled.match(action) ||
+          removeProfilePhotoThunk.fulfilled.match(action),
+        (state, action) => {
+          if (state.user) state.user.avatar = action.payload.avatar
+        }
+      )
   }
 })
 

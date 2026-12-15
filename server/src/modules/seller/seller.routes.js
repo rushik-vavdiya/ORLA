@@ -18,6 +18,9 @@ import {
   getSellerDashboardStatsController,
   updateSellerLogoController,
   updateSellerProfileImageController,
+  followSellerController,
+  unfollowSellerController,
+  getFollowedStoresController,
 } from "./seller.controller.js";
 
 import {
@@ -33,6 +36,26 @@ import {
 } from "../../middlewares/auth.middleware.js";
 
 const router = Router();
+
+router.get(
+  "/following",
+  authenticate,
+  getFollowedStoresController
+);
+
+router.post(
+  "/:sellerId/follow",
+  authenticate,
+  validate(sellerIdSchema, "params"),
+  followSellerController
+);
+
+router.delete(
+  "/:sellerId/follow",
+  authenticate,
+  validate(sellerIdSchema, "params"),
+  unfollowSellerController
+);
 
 // Authenticated user: apply for seller account
 router.post(

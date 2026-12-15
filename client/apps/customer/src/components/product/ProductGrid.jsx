@@ -82,7 +82,8 @@ const ProductGrid = ({
   categoryError = '',
   seller = '',
   showFilters = false,
-  showPagination = true
+  showPagination = true,
+  defaultSort = ''
 } = {}) => {
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -99,6 +100,8 @@ const ProductGrid = ({
     if (value != null && value !== '') filterParams[key] = value
   })
   if (seller) filterParams.seller = seller
+  // A page can start with a sort of its own until the shopper picks another
+  if (defaultSort && !filterParams.sortBy) filterParams.sortBy = defaultSort
   const filtersKey = JSON.stringify(filterParams)
   const gridTitle =
     title || (selectedCategory === 'all' ? 'New arrivals' : selectedCategory)
@@ -223,7 +226,7 @@ const ProductGrid = ({
 
     // The sort select holds one value like "price-asc"
     const [sortBy, order] = (form.get('sort') || '').toString().split('-')
-    changes.sortBy = sortBy === 'price' ? sortBy : ''
+    changes.sortBy = sortBy === 'price' || sortBy === 'rating' ? sortBy : ''
     changes.order = sortBy === 'price' ? order : ''
 
     updateQuery(changes)
@@ -271,7 +274,9 @@ const ProductGrid = ({
   const selectedSort =
     searchParams.get('sortBy') === 'price'
       ? `price-${searchParams.get('order') === 'asc' ? 'asc' : 'desc'}`
-      : 'newest'
+      : searchParams.get('sortBy') === 'rating'
+        ? 'rating'
+        : 'newest'
 
   useEffect(() => {
     if (!mobileFiltersOpen) return undefined
@@ -459,7 +464,7 @@ const ProductGrid = ({
   const productResults = loading ? (
     <ProductGridSkeleton
       count={8}
-      className='grid grid-cols-2 gap-[clamp(12px,2vw,26px)] min-[641px]:grid-cols-3 min-[901px]:grid-cols-4 max-[600px]:gap-x-3 max-[600px]:gap-y-[18px]'
+      className='grid grid-cols-2 gap-x-[clamp(12px,2vw,26px)] gap-y-[clamp(32px,4.5vw,64px)] min-[641px]:grid-cols-3 min-[901px]:grid-cols-4 max-[600px]:gap-x-3 max-[600px]:gap-y-9'
     />
   ) : error ? (
     <div role='alert' className='border border-bad/20 bg-bad/5 p-4 text-center text-bad'>
@@ -481,7 +486,7 @@ const ProductGrid = ({
       )}
     </div>
   ) : (
-    <div className='grid grid-cols-2 gap-[clamp(12px,2vw,26px)] min-[641px]:grid-cols-3 min-[901px]:grid-cols-4 max-[600px]:gap-x-3 max-[600px]:gap-y-[18px]'>
+    <div className='grid grid-cols-2 gap-x-[clamp(12px,2vw,26px)] gap-y-[clamp(32px,4.5vw,64px)] min-[641px]:grid-cols-3 min-[901px]:grid-cols-4 max-[600px]:gap-x-3 max-[600px]:gap-y-9'>
       {products.map(product => (
         <ProductCard
           key={product._id || product.id || product.slug}
@@ -733,6 +738,7 @@ const ProductGrid = ({
           className={inputClass}
         >
           <option value='newest'>Newest</option>
+          <option value='rating'>Top rated</option>
           <option value='price-asc'>Price: low to high</option>
           <option value='price-desc'>Price: high to low</option>
         </select>

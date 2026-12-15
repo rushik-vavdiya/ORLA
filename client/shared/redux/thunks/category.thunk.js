@@ -1,5 +1,11 @@
-import {createAsyncThunk} from '@reduxjs/toolkit';
-import { getAllCategories, getCategoryById,createCategory,updateCategory,deleteCategory } from '../../api/category.api.js';
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit';
+import {
+  getAllCategories,
+  createCategory,
+  updateCategory
+} from '../../api/category.api.js';
 
 
 
@@ -15,20 +21,6 @@ export const getAllCategoriesThunk = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data || error.message || 'Request failed'
             );
-        }
-    }
-);
-
-
-export const getCategoryByIdThunk = createAsyncThunk(
-    "category/getCategoryById",
-    async (id, {rejectWithValue}) => {
-        try {
-            const response = await getCategoryById(id);
-            const result = await response.data;
-            return result;
-        }catch (error) {
-            return rejectWithValue(error.response.data);
         }
     }
 );
@@ -63,21 +55,6 @@ export const updateCategoryThunk = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message || error.message || 'Request failed'
             );
-        }
-    }
-);
-
-
-export const deleteCategoryThunk = createAsyncThunk(
-    "category/deleteCategory",
-    async (id, {rejectWithValue}) => {
-        try {
-            const response = await deleteCategory(id);
-            const result = await response.data;
-            return result;
-        }
-        catch (error) {
-            return rejectWithValue(error.response.data);
         }
     }
 );

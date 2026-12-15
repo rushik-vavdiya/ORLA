@@ -82,6 +82,11 @@ const GetAllContacts = () => {
                   >
                     {contact.email}
                   </a>
+                  {contact.whatsappNumber && (
+                    <p className='mt-1 text-[13px] text-ink-soft'>
+                      WhatsApp: {contact.whatsappNumber}
+                    </p>
+                  )}
                 </td>
                 <td data-label='Topic' className='px-4 py-4 sm:px-6'>
                   <span className='inline-flex rounded-full bg-stone px-3 py-1 text-xs'>

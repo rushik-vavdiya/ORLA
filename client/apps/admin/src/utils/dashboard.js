@@ -12,7 +12,7 @@ const pad = number => String(number).padStart(2, '0')
 const parseKey = key => new Date(`${key}T00:00:00.000Z`)
 const toKey = date => date.toISOString().slice(0, 10)
 
-export const formatDay = key =>
+const formatDay = key =>
   parseKey(key).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',

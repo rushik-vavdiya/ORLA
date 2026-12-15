@@ -1,15 +1,15 @@
-import { Api } from './client.js'
+import { Api, multipartConfig } from './client.js'
 
 export const getReviews = () => Api.get('/reviews')
 
 export const getMyReviews = () => Api.get('/reviews/mine')
 
-export const getReviewById = id => Api.get(`/reviews/${id}`)
+export const createReview = reviewData =>
+  Api.post('/reviews', reviewData, multipartConfig)
 
-export const createReview = reviewData => Api.post('/reviews', reviewData)
-
+// Also send removeMedia (public ids of files to delete) to take files off
 export const updateReview = (id, reviewData) =>
-  Api.patch(`/reviews/${id}`, reviewData)
+  Api.patch(`/reviews/${id}`, reviewData, multipartConfig)
 
 export const deleteReview = id => Api.delete(`/reviews/${id}`)
 

@@ -4,6 +4,7 @@ import {
   clearPersistedAuth,
   getAccessToken,
   isSessionEnded,
+  multipartConfig,
   persistAuth,
   readPersistedAuth,
   refreshAccessToken,
@@ -34,4 +35,11 @@ export const refreshSession = () => refreshAccessToken()
 export const logoutUser = () => Api.post('/auth/logout')
 
 
-export const getCurrentUser = () => Api.get('/users/me')
+export const changePassword = (passwords) =>
+  Api.patch('/users/me/password', passwords)
+
+// Add or change the profile photo (form field "photo"), or remove it
+export const updateProfilePhoto = (formData) =>
+  Api.patch('/users/me/photo', formData, multipartConfig)
+
+export const removeProfilePhoto = () => Api.delete('/users/me/photo')

@@ -8,6 +8,7 @@ import {
   getFeaturedSellerGroups,
   getFeaturedOffers,
   getFeaturedProducts,
+  getBestSellers,
   getPublicProductBySlug,
   getSellerProducts,
   getSellerProductById,
@@ -145,3 +146,8 @@ export const addProductImageController = asyncHandler(
     return sendResponse(req, res, 201, "Product image uploaded successfully", images);
   }
 );
+export const getBestSellersController = asyncHandler(async (req, res) => {
+  const products = await getBestSellers();
+
+  return sendResponse(req, res, 200, "Best sellers fetched successfully", products);
+});

@@ -83,6 +83,12 @@ const sellerSchema = new mongoose.Schema(
         type: String,
         default: null
       }
+    },
+
+    followers: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+      select: false
     }
   },
   {
@@ -115,6 +121,8 @@ sellerSchema.index(
   { approvalStatus: 1, createdAt: -1 },
   { name: 'idx_seller_approval_created' }
 )
+
+sellerSchema.index({ followers: 1 }, { name: 'idx_seller_followers' })
 
 // Instance method
 sellerSchema.methods.isApproved = function () {

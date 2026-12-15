@@ -8,6 +8,7 @@ import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 
 import {
+  adminOrderOverviewSchema,
   createOrderSchema,
   getMyOrdersSchema,
   orderIdSchema
@@ -16,6 +17,7 @@ import {
 import {
   createOrderController,
   getAllOrdersController,
+  getAdminOrderOverviewController,
   getMyOrdersController,
   getOrderByIdController,
   cancelOrderController,
@@ -46,6 +48,13 @@ router.get(
   authorizeRoles('admin'),
   validate(getMyOrdersSchema, 'query'),
   getAllOrdersController
+)
+
+router.get(
+  '/admin/overview',
+  authorizeRoles('admin'),
+  validate(adminOrderOverviewSchema, 'query'),
+  getAdminOrderOverviewController
 )
 
 router.get(

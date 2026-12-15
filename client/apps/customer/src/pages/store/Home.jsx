@@ -34,6 +34,7 @@ const Home = () => (
         title='Shop all pieces'
         eyebrow='The full edit'
         showPagination={false}
+        defaultSort='rating'
       />
       <Sellers />
       <WhyShopSection />

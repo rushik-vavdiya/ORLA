@@ -12,6 +12,9 @@ import {
   getSellerDashboardStats,
   updateSellerLogo,
   updateSellerProfileImage,
+  followSeller,
+  unfollowSeller,
+  getFollowedStores,
 } from "./seller.service.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 
@@ -30,6 +33,32 @@ export const getMySellerProfile = asyncHandler(async (req, res) => {
   const seller = await getSellerByUserId(req.auth.userId);
 
   sendResponse(req, res, 200, "Seller profile retrieved successfully", { seller });
+});
+
+export const followSellerController = asyncHandler(async (req, res) => {
+  const seller = await followSeller({
+    sellerId: req.validated.params.sellerId,
+    userId: req.auth.userId,
+  });
+
+  sendResponse(req, res, 200, "Store followed successfully", { seller });
+});
+
+export const unfollowSellerController = asyncHandler(async (req, res) => {
+  const seller = await unfollowSeller({
+    sellerId: req.validated.params.sellerId,
+    userId: req.auth.userId,
+  });
+
+  sendResponse(req, res, 200, "Store unfollowed successfully", { seller });
+});
+
+export const getFollowedStoresController = asyncHandler(async (req, res) => {
+  const stores = await getFollowedStores(req.auth.userId);
+
+  sendResponse(req, res, 200, "Followed stores retrieved successfully", {
+    stores,
+  });
 });
 
 export const getPending = asyncHandler(async (req, res) => {

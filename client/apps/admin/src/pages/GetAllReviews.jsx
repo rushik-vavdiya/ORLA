@@ -75,6 +75,24 @@ const GetAllReviews = () => {
 
                 <td data-label='Review' data-wide className='max-w-md px-4 py-4 text-ink-soft sm:px-6'>
                   <p className='line-clamp-3'>{review.message}</p>
+                  {review.media?.length > 0 && (
+                    <ul className='mt-2 flex flex-wrap gap-2'>
+                      {review.media.map(item => (
+                        <li key={item.publicId}>
+                          <a href={item.url} target='_blank' rel='noreferrer' aria-label={item.kind === 'video' ? 'Open review video' : 'Open review photo'} className='relative block size-12 overflow-hidden border border-line bg-stone/50 hover:border-ink'>
+                            {item.kind === 'video' ? (
+                              <>
+                                <video src={`${item.url}#t=0.1`} preload='metadata' muted className='size-full object-cover' />
+                                <span aria-hidden='true' className='absolute inset-0 grid place-items-center bg-ink/30 text-xs text-white'>▶</span>
+                              </>
+                            ) : (
+                              <img src={item.url} alt='' loading='lazy' className='size-full object-cover' />
+                            )}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </td>
 
                 <td data-label='Status' className='px-4 py-4 sm:px-6'>

@@ -1,8 +1,9 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit'
 import {
   clearAccessToken,
   clearPersistedAuth,
-  getCurrentUser,
   googleLoginUser,
   isSessionEnded,
   loginUser,
@@ -10,7 +11,9 @@ import {
   persistAuth,
   refreshSession,
   registerUser,
-  setAccessToken
+  removeProfilePhoto,
+  setAccessToken,
+  updateProfilePhoto
 } from '../../api/auth.api.js'
 
 const getErrorMessage = (error) =>
@@ -99,15 +102,32 @@ export const logoutThunk = createAsyncThunk(
   }
 )
 
+// Keeps the cached login in step with the new photo so it survives a reload
+const savePhoto = (response, getState) => {
+  const user = response.data.data.user
+  persistAuth({ accessToken: getState().auth.accessToken, user: { ...getState().auth.user, avatar: user.avatar } })
+  return user
+}
 
-export const getCurrentUserThunk = createAsyncThunk(
-  'auth/getCurrentUser',
-  async (_, { rejectWithValue }) => {
+export const updateProfilePhotoThunk = createAsyncThunk(
+  'auth/updateProfilePhoto',
+  async (file, { rejectWithValue, getState }) => {
     try {
-      const response = await getCurrentUser()
-      return response.data.data
+      const formData = new FormData()
+      formData.append('photo', file)
+      return savePhoto(await updateProfilePhoto(formData), getState)
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
     }
-    catch (error) {
+  }
+)
+
+export const removeProfilePhotoThunk = createAsyncThunk(
+  'auth/removeProfilePhoto',
+  async (_, { rejectWithValue, getState }) => {
+    try {
+      return savePhoto(await removeProfilePhoto(), getState)
+    } catch (error) {
       return rejectWithValue(getErrorMessage(error))
     }
   }

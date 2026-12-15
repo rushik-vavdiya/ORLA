@@ -4,7 +4,6 @@ import {
   createProductThunk,
   deleteProductThunk,
   getAllProductsThunk,
-  getProductByIdThunk,
   getSellerProductByIdThunk,
   getSellerProductsThunk,
   publishProductThunk,
@@ -55,18 +54,9 @@ const productSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getProductByIdThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getProductByIdThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.product = action.payload
-      })
-      .addCase(getProductByIdThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
       .addCase(getSellerProductsThunk.pending, state => {
         state.loading = true
         state.error = null

@@ -8,6 +8,7 @@ import {
   publishProductThunk
 } from '@shared/redux/thunks/products.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
@@ -28,6 +29,7 @@ const actionButtonClass =
   'border px-3 py-2 text-xs font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 const GetAllProducts = () => {
+  const [confirm, confirmDialog] = useConfirm()
   const dispatch = useDispatch()
   const state = useSelector(state => state.products)
   const { pagination, loading, error } = state
@@ -55,8 +57,13 @@ const GetAllProducts = () => {
     dispatch(getSellerProductsThunk({ page, limit: 10 }))
   }
 
-  const handleArchive = product => {
-    if (window.confirm(`Archive ${product.title}? It will be removed from the store.`)) {
+  const handleArchive = async product => {
+    const ok = await confirm({
+      title: `Archive ${product.title}?`,
+      message: 'It will be removed from the store. You can restore it later.',
+      confirmLabel: 'Archive'
+    })
+    if (ok) {
       changeStatus(deleteProductThunk, product)
     }
   }
@@ -65,6 +72,7 @@ const GetAllProducts = () => {
   const lastRow = firstRow + products.length - 1
 
   return (
+    <>
     <TablePanel
       icon={FiBox}
       title='Products'
@@ -224,6 +232,8 @@ const GetAllProducts = () => {
         />
       )}
     </TablePanel>
+    {confirmDialog}
+    </>
   )
 }
 

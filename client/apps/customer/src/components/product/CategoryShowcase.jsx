@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getAllCategoriesThunk } from '@shared/redux/thunks/category.thunk.js'
 import Container from '../common/Container.jsx'
 import SectionHeading from '../common/SectionHeading.jsx'
 import { Skeleton } from '../common/Skeleton.jsx'
+import { getAllProducts } from '@shared/api/products.api.js'
 import { resizedImage } from '@shared/utils/image.js'
 
 const tileLayouts = [
@@ -19,14 +20,14 @@ const tileLayouts = [
 const imagePositions = [
   'object-[center_30%]',
   'object-[center_20%]',
-  'object-[center_45%]',
-  'object-[center_28%]',
-  'object-[center_92%]',
-  'object-[center_68%]',
+  'object-[center_30%]', // Topwear: the upper body
+  'object-[center_74%]', // Bottomwear: the trousers
+  'object-[center_100%]', // Footwear: the shoes
+  'object-[center_56%]' // Accessories: the belt line
 ]
 
-// Slugs of the subcategories shown in the four small tiles, in this order
-const childCategoryOrder = ['dresses-women', 'shirts-men', 'heels-women', 'jeans-men']
+// The four small tiles, in this order. Each name covers women's and men's items.
+const groupNames = ['Topwear', 'Bottomwear', 'Footwear', 'Accessories']
 
 const CategoryShowcaseSkeleton = () => (
   <div
@@ -63,11 +64,6 @@ const mainCategoryRank = (category) => {
   if (/women|woman/i.test(name)) return 0
   if (/\bmen\b/i.test(name)) return 1
   return 2
-}
-
-const childCategoryRank = (category) => {
-  const rank = childCategoryOrder.indexOf(category.slug)
-  return rank === -1 ? childCategoryOrder.length : rank
 }
 
 const CategoryTile = ({ category, layoutIndex }) => {
@@ -128,10 +124,36 @@ const CategoryTile = ({ category, layoutIndex }) => {
 const CategoryShowcase = () => {
   const dispatch = useDispatch()
   const { categories, loading, error } = useSelector(state => state.category)
+  // Photo of the top-rated product, for a group whose category has no photo
+  const [fallbackImages, setFallbackImages] = useState({})
 
   useEffect(() => {
     dispatch(getAllCategoriesThunk())
   }, [dispatch])
+
+  useEffect(() => {
+    let isCurrent = true
+
+    Promise.all(
+      groupNames.map(name =>
+        getAllProducts(1, 4, { category: name, sortBy: 'rating' })
+          .then(response => {
+            const products = response.data.data.products || []
+            const image = products
+              .map(product => product.images?.[0]?.url)
+              .find(url => /^https?:/.test(url || ''))
+            return [name, image]
+          })
+          .catch(() => [name, undefined])
+      )
+    ).then(entries => {
+      if (isCurrent) setFallbackImages(Object.fromEntries(entries.filter(([, image]) => image)))
+    })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [])
 
   const mainCategories = categories
     .filter(
@@ -139,13 +161,14 @@ const CategoryShowcase = () => {
         !category.parent && /women|woman|\bmen\b/i.test(category.name || '')
     )
     .sort((a, b) => mainCategoryRank(a) - mainCategoryRank(b))
-  const childCategories = categories
-    .filter(category => category.parent)
-    .sort((a, b) => childCategoryRank(a) - childCategoryRank(b))
-  const displayCategories = [
-    ...mainCategories.slice(0, 2),
-    ...childCategories.slice(0, 4),
-  ]
+  // A group tile uses the first photo found on a category of that name
+  const groupCategories = groupNames.map(name => {
+    const matches = categories.filter(category => category.parent && category.name === name)
+    const image = matches.map(category => category.mainImage || category.bannerImage).find(Boolean)
+
+    return { _id: `group-${name}`, name, slug: name, mainImage: image || fallbackImages[name] }
+  })
+  const displayCategories = [...mainCategories.slice(0, 2), ...groupCategories]
 
   return (
     <Container

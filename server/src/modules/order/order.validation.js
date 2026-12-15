@@ -20,3 +20,23 @@ export const getMyOrdersSchema = z.object({
 export const orderIdSchema = z.object({
   orderId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID')
 })
+
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 2026-01-31')
+
+export const adminOrderOverviewSchema = z
+  .object({
+    startDate: dateOnly.optional(),
+    endDate: dateOnly.optional(),
+    status: z
+      .enum(['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'])
+      .optional(),
+    paymentStatus: z.enum(['pending', 'paid', 'failed', 'refunded']).optional(),
+    search: z.string().trim().max(40).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(10)
+  })
+  .strict()
+  .refine(({ startDate, endDate }) => Boolean(startDate) === Boolean(endDate), {
+    message: 'Provide both startDate and endDate, or neither',
+    path: ['startDate']
+  })

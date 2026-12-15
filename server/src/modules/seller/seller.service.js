@@ -66,6 +66,77 @@ export const getSellerByUserId = async userId => {
   return seller
 }
 
+const sellerFollowProjection = {
+  storeName: 1,
+  storeSlug: 1,
+  description: 1,
+  sellerType: 1,
+  storeAddress: 1,
+  logo: 1,
+  profileImage: 1,
+  followerCount: { $size: { $ifNull: ['$followers', []] } }
+}
+
+const updateSellerFollow = async ({ sellerId, userId, update }) => {
+  const seller = await Seller.findOneAndUpdate(
+    { _id: sellerId, approvalStatus: 'approved' },
+    update,
+    { new: true }
+  ).select('_id')
+
+  if (!seller) {
+    throw new ApiError(404, 'Approved store not found')
+  }
+
+  const [result] = await Seller.aggregate([
+    { $match: { _id: seller._id } },
+    {
+      $project: {
+        _id: 1,
+        followerCount: { $size: { $ifNull: ['$followers', []] } }
+      }
+    }
+  ])
+
+  if (!result) {
+    throw new ApiError(404, 'Store not found')
+  }
+
+  return result
+}
+
+export const followSeller = async ({ sellerId, userId }) => {
+  checkSellerId(sellerId)
+
+  return updateSellerFollow({
+    sellerId,
+    userId,
+    update: { $addToSet: { followers: userId } }
+  })
+}
+
+export const unfollowSeller = async ({ sellerId, userId }) => {
+  checkSellerId(sellerId)
+
+  return updateSellerFollow({
+    sellerId,
+    userId,
+    update: { $pull: { followers: userId } }
+  })
+}
+
+export const getFollowedStores = async userId =>
+  Seller.aggregate([
+    {
+      $match: {
+        followers: new mongoose.Types.ObjectId(userId),
+        approvalStatus: 'approved'
+      }
+    },
+    { $project: sellerFollowProjection },
+    { $sort: { storeName: 1, _id: 1 } }
+  ])
+
 export const approveSeller = async sellerId => {
   checkSellerId(sellerId)
 

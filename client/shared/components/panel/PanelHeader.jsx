@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiChevronDown, FiLogOut, FiMenu, FiSearch } from 'react-icons/fi'
+import { FiChevronDown, FiGlobe, FiLogOut, FiMenu, FiSearch } from 'react-icons/fi'
 import { logoutThunk } from '../../redux/thunks/auth.thunk.js'
+import { storefrontUrl } from './storefrontUrl.js'
 import { getInitials } from '../../utils/format.js'
 
 const iconButtonClass =
@@ -75,7 +76,20 @@ const PanelHeader = ({ onMenuClick, navItems, fallbackTitle, actions }) => {
           />
         </label>
 
+        <a
+          href={storefrontUrl}
+          target='_blank'
+          rel='noopener noreferrer'
+          aria-label='Open the live website'
+          title='Open the live website'
+          className={iconButtonClass}
+        >
+          <FiGlobe aria-hidden='true' className='size-[18px]' />
+        </a>
+
         {actions}
+
+        <span aria-hidden='true' className='mx-1 h-6 w-px bg-line' />
 
         <div ref={menuRef} className='relative'>
           <button

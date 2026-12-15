@@ -52,6 +52,13 @@ const userSchema = new mongoose.Schema(
       required: true
     },
 
+    // Profile photo. Photos uploaded in the app live on Cloudinary (publicId set);
+    // a photo that only has a url is an outside image and is never deleted there.
+    profileImage: {
+      url: { type: String, default: null },
+      publicId: { type: String, default: null }
+    },
+
     status: {
       type: String,
       enum: ['active', 'blocked'],

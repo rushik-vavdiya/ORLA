@@ -7,7 +7,6 @@ import {
   updateCartItemThunk
 } from '../thunks/cart.thunk.js'
 import {
-  getCurrentUserThunk,
   loginThunk,
   logoutThunk,
   refreshThunk
@@ -110,9 +109,7 @@ const cartSlice = createSlice({
       .addCase(refreshThunk.rejected, (state, action) => {
         if (action.payload?.reason === 'unauthenticated') resetCart(state)
       })
-      .addCase(getCurrentUserThunk.rejected, state => {
-        resetCart(state)
-      })
+
   }
 })
 

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { FiExternalLink, FiX } from 'react-icons/fi'
+import { storefrontUrl } from './storefrontUrl.js'
 
 const linkClass = ({ isActive }) =>
   `group relative flex items-center gap-3 px-3 py-2.5 text-sm transition-colors ${
@@ -69,7 +70,7 @@ const PanelSidebar = ({ open, onClose, navigation, label, homePath, badges = {} 
 
       <div className='shrink-0 border-t border-white/10 p-3'>
         <a
-          href='/'
+          href={storefrontUrl}
           className='flex items-center gap-3 px-3 py-2.5 text-sm text-ivory/65 transition-colors hover:bg-white/5 hover:text-ivory'
         >
           <FiExternalLink aria-hidden='true' className='size-[17px] shrink-0' />

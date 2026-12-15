@@ -3,8 +3,13 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import {
   createProductReviewThunk,
-  getProductReviewsThunk
+  deleteProductReviewThunk,
+  getProductReviewsThunk,
+  updateProductReviewThunk
 } from '@shared/redux/thunks/productReviews.thunk.js'
+import { buildReviewFormData, emptyMedia } from '@shared/utils/reviewForm.js'
+import ReviewMedia from '../reviews/ReviewMedia.jsx'
+import ReviewMediaPicker from '../reviews/ReviewMediaPicker.jsx'
 
 // How many reviews show before "Show all"
 const FIRST_COUNT = 4
@@ -123,6 +128,10 @@ function ProductReviews({ productId }) {
   const [headline, setHeadline] = useState('')
   const [comment, setComment] = useState('')
   const [formError, setFormError] = useState('')
+  const [media, setMedia] = useState(emptyMedia)
+  const [editing, setEditing] = useState(null) // the review being edited, or null for a new one
+  const [confirmId, setConfirmId] = useState(null)
+  const userId = user?._id ?? user?.id
 
   // While the popup is open: Escape closes it and the page behind can't scroll
   useEffect(() => {
@@ -169,27 +178,74 @@ function ProductReviews({ productId }) {
 
   const visibleReviews = showAll ? reviews : reviews.slice(0, FIRST_COUNT)
 
+  const resetForm = () => {
+    setRating(5)
+    setHeadline('')
+    setComment('')
+    setMedia(emptyMedia)
+    setEditing(null)
+    setFormError('')
+  }
+
+  const openNewForm = () => {
+    resetForm()
+    setShowForm(true)
+  }
+
+  const openEditForm = review => {
+    setEditing(review)
+    setRating(review.rating)
+    setHeadline(review.headline || '')
+    setComment(review.comment || '')
+    setMedia(emptyMedia)
+    setFormError('')
+    setShowForm(true)
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    resetForm()
+  }
+
   const handleSubmit = async event => {
     event.preventDefault()
     setFormError('')
 
     try {
-      await dispatch(
-        createProductReviewThunk({
-          productId,
-          rating: rating,
-          headline: headline.trim() || undefined,
-          comment: comment.trim() || undefined
-        })
-      ).unwrap()
+      if (editing) {
+        await dispatch(
+          updateProductReviewThunk({
+            id: editing._id,
+            reviewData: buildReviewFormData(
+              { rating, headline: headline.trim() || undefined, comment: comment.trim() || undefined },
+              media
+            )
+          })
+        ).unwrap()
+      } else {
+        await dispatch(
+          createProductReviewThunk(
+            buildReviewFormData(
+              { productId, rating, headline: headline.trim() || undefined, comment: comment.trim() || undefined },
+              media
+            )
+          )
+        ).unwrap()
+      }
 
-      // Reset the form after saving
-      setRating(5)
-      setHeadline('')
-      setComment('')
-      setShowForm(false)
+      closeForm()
     } catch (submitError) {
       setFormError(typeof submitError === 'string' ? submitError : 'Unable to save your review.')
+    }
+  }
+
+  const handleDelete = async id => {
+    try {
+      await dispatch(deleteProductReviewThunk(id)).unwrap()
+    } catch {
+      // The slice keeps the error, it shows above the list
+    } finally {
+      setConfirmId(null)
     }
   }
 
@@ -238,7 +294,7 @@ function ProductReviews({ productId }) {
           {user ? (
             <button
               type='button'
-              onClick={() => setShowForm(true)}
+              onClick={openNewForm}
               className='mt-8 w-full border border-ink px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-ink hover:text-ivory'
             >
               Write a review
@@ -288,6 +344,7 @@ function ProductReviews({ productId }) {
                     {review.comment && (
                       <p className='mt-2 text-sm leading-6 text-ink-soft'>{review.comment}</p>
                     )}
+                    <ReviewMedia media={review.media} className='mt-4' />
                   </div>
 
                   <div className='flex items-center gap-3 border-t border-line pt-5'>
@@ -295,6 +352,29 @@ function ProductReviews({ productId }) {
                       {getInitials(name)}
                     </span>
                     <p className='text-sm font-semibold'>{getShortName(name)}</p>
+                    {userId && String(review.userId?._id) === String(userId) && (
+                      <div className='ml-auto flex items-center gap-3 text-xs'>
+                        {confirmId === review._id ? (
+                          <>
+                            <button type='button' onClick={() => handleDelete(review._id)} disabled={loading} className='font-semibold text-bad hover:underline disabled:opacity-50'>
+                              Delete?
+                            </button>
+                            <button type='button' onClick={() => setConfirmId(null)} className='text-ink-soft hover:text-ink'>
+                              Keep
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button type='button' onClick={() => openEditForm(review)} className='text-ink-soft hover:text-ink'>
+                              Edit
+                            </button>
+                            <button type='button' onClick={() => setConfirmId(review._id)} className='text-ink-soft hover:text-bad'>
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </article>
               )
@@ -317,7 +397,7 @@ function ProductReviews({ productId }) {
       {showForm && (
         <div
           className='fixed inset-0 z-[150] flex items-center justify-center bg-ink/45 p-4'
-          onClick={() => setShowForm(false)}
+          onClick={closeForm}
         >
           <div
             role='dialog'
@@ -328,11 +408,11 @@ function ProductReviews({ productId }) {
           >
             <div className='mb-6 flex items-center justify-between border-b border-line pb-4'>
               <h3 id='review-popup-title' className='font-display text-2xl font-semibold tracking-[-0.03em]'>
-                Write a review
+                {editing ? 'Edit your review' : 'Write a review'}
               </h3>
               <button
                 type='button'
-                onClick={() => setShowForm(false)}
+                onClick={closeForm}
                 aria-label='Close'
                 className='grid size-10 place-items-center text-xl text-ink-soft hover:text-ink'
               >
@@ -372,6 +452,7 @@ function ProductReviews({ productId }) {
                   className={inputClass}
                 />
               </label>
+              <ReviewMediaPicker existing={editing?.media} value={media} onChange={setMedia} disabled={loading} />
               {formError && (
                 <p role='alert' className='text-sm text-bad'>
                   {formError}
@@ -382,7 +463,7 @@ function ProductReviews({ productId }) {
                 disabled={loading}
                 className='w-full bg-ink px-6 py-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:opacity-50'
               >
-                {loading ? 'Saving…' : 'Submit review'}
+                {loading ? 'Saving…' : editing ? 'Save changes' : 'Submit review'}
               </button>
             </form>
           </div>

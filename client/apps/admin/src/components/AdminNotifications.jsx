@@ -45,7 +45,7 @@ const AdminNotifications = () => {
   const total = notifications.length
 
   return (
-    <div ref={menuRef} className='relative'>
+    <div ref={menuRef} className='relative flex items-center'>
       <button
         type='button'
         onClick={() => setOpen(current => !current)}
@@ -56,7 +56,7 @@ const AdminNotifications = () => {
       >
         <FiBell aria-hidden='true' className='size-[18px]' />
         {pendingSellers > 0 && (
-          <span className='absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-[18px] text-white'>
+          <span className='absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white'>
             {pendingSellers > 99 ? '99+' : pendingSellers}
           </span>
         )}

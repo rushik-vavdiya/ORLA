@@ -1,12 +1,12 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit'
 import {
   cancelOrder,
   confirmSellerOrder,
   createOrder,
-  getAllOrders,
   getMyOrders,
   getOrderById,
-  getSellerOrderById,
   getSellerOrders,
   processSellerOrder
 } from '../../api/orders.api.js'
@@ -34,11 +34,6 @@ export const getMyOrdersThunk = createRequestThunk(
   params => getMyOrders(params)
 )
 
-export const getAllOrdersThunk = createRequestThunk(
-  'orders/getAll',
-  params => getAllOrders(params)
-)
-
 export const getOrderByIdThunk = createRequestThunk(
   'orders/getById',
   orderId => getOrderById(orderId)
@@ -52,11 +47,6 @@ export const cancelOrderThunk = createRequestThunk(
 export const getSellerOrdersThunk = createRequestThunk(
   'orders/getSellerOrders',
   params => getSellerOrders(params)
-)
-
-export const getSellerOrderByIdThunk = createRequestThunk(
-  'orders/getSellerOrderById',
-  orderId => getSellerOrderById(orderId)
 )
 
 export const confirmSellerOrderThunk = createRequestThunk(

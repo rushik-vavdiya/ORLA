@@ -2,6 +2,10 @@ import { Router } from 'express'
 import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 import {
+  uploadReviewMedia,
+  validateReviewMedia
+} from '../../middlewares/upload.middleware.js'
+import {
   createReviewController,
   deleteReviewController,
   getAllReviewsForAdminController,
@@ -51,6 +55,8 @@ router.get(
 router.post(
   '/',
   authenticate,
+  uploadReviewMedia,
+  validateReviewMedia,
   validate(createReviewSchema, 'body'),
   createReviewController
 )
@@ -58,6 +64,8 @@ router.post(
 router.patch(
   '/:reviewId',
   authenticate,
+  uploadReviewMedia,
+  validateReviewMedia,
   validate(reviewIdSchema, 'params'),
   validate(updateReviewSchema, 'body'),
   updateReviewController

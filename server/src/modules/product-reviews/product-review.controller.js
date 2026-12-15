@@ -1,5 +1,6 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { sendResponse } from '../../utils/sendResponse.js'
+import { getReviewFiles } from '../upload/review-media.service.js'
 import {
   createProductReview,
   deleteProductReview,
@@ -12,6 +13,7 @@ import {
 export const createProductReviewController = asyncHandler(async (req, res) => {
   const review = await createProductReview({
     ...req.validated.body,
+    files: getReviewFiles(req),
     userId: req.auth.userId
   })
 
@@ -40,7 +42,7 @@ export const updateProductReviewController = asyncHandler(async (req, res) => {
   const review = await updateProductReview(
     req.validated.params.reviewId,
     req.auth.userId,
-    req.validated.body
+    { ...req.validated.body, files: getReviewFiles(req) }
   )
 
   return sendResponse(req, res, 200, 'Product review updated successfully', review)

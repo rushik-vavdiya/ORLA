@@ -1,23 +1,35 @@
-import { useEffect } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useEffect, useState } from 'react'
 import { A11y, Keyboard, Navigation, Scrollbar } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import 'swiper/css'
 import 'swiper/css/scrollbar'
 import { ProductCardSkeleton } from '../common/Skeleton.jsx'
-import { getAllProductsThunk } from '@shared/redux/thunks/products.thunk.js'
+import { getBestSellers } from '@shared/api/products.api.js'
 import Container from '../common/Container.jsx'
 import ProductCard from './ProductCard.jsx'
 import ProductHeading from './ProductHeading.jsx'
 
 const BestSeller = () => {
-  const dispatch = useDispatch()
-  const { loading, products, error } = useSelector(state => state.products)
-  const bestSellers = Array.isArray(products) ? products.slice(0, 10) : []
+  const [state, setState] = useState({ loading: true, products: [], error: '' })
+  const { loading, products: bestSellers, error } = state
 
   useEffect(() => {
-    dispatch(getAllProductsThunk({ page: 1, limit: 10 }))
-  }, [dispatch])
+    let isCurrent = true
+
+    getBestSellers()
+      .then(response => {
+        if (isCurrent) setState({ loading: false, products: response.data.data || [], error: '' })
+      })
+      .catch(err => {
+        if (isCurrent) {
+          setState({ loading: false, products: [], error: err.response?.data?.message || 'Unable to load products.' })
+        }
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [])
 
   return (
     <section

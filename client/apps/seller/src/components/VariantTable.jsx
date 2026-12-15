@@ -6,6 +6,7 @@ import {
   updateVariantThunk
 } from '@shared/redux/thunks/variants.thunk.js'
 import Pagination from '@shared/components/panel/Pagination.jsx'
+import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
 import { toPaise, toRupees } from '../utils/variants.js'
 
@@ -17,6 +18,7 @@ const thClass = 'px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.12em]
 // One editable row: change the fields, then press Save
 const VariantRow = ({ variant, hidden, onError }) => {
   const dispatch = useDispatch()
+  const [confirm, confirmDialog] = useConfirm()
   const [form, setForm] = useState({
     variantName: variant.variantName,
     sku: variant.sku,
@@ -60,7 +62,12 @@ const VariantRow = ({ variant, hidden, onError }) => {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete the variant "${variant.variantName}"?`)) return
+    const ok = await confirm({
+      title: 'Delete this variant?',
+      message: `"${variant.variantName}" will be removed permanently.`,
+      confirmLabel: 'Delete'
+    })
+    if (!ok) return
 
     setBusy(true)
     onError('')
@@ -110,6 +117,7 @@ const VariantRow = ({ variant, hidden, onError }) => {
             Delete
           </button>
         </div>
+        {confirmDialog}
       </td>
     </tr>
   )

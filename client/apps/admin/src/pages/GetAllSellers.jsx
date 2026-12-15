@@ -8,6 +8,7 @@ import {
   suspendSellerThunk
 } from '@shared/redux/thunks/seller.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
@@ -31,6 +32,7 @@ const STATUS_STYLES = {
 }
 
 const GetAllSellers = () => {
+  const [confirm, confirmDialog] = useConfirm()
   const dispatch = useDispatch()
   const { sellers, pagination, loading, error, dashboardStats } = useSelector(state => state.seller)
   const [page, setPage] = useState(1)
@@ -54,14 +56,24 @@ const GetAllSellers = () => {
     dispatch(approveSellerThunk(seller._id))
   }
 
-  const handleReject = seller => {
-    if (window.confirm(`Reject the application from ${seller.storeName}?`)) {
+  const handleReject = async seller => {
+    const ok = await confirm({
+      title: 'Reject this application?',
+      message: `${seller.storeName} will be told their application was rejected.`,
+      confirmLabel: 'Reject'
+    })
+    if (ok) {
       dispatch(rejectSellerThunk(seller._id))
     }
   }
 
-  const handleSuspend = seller => {
-    if (window.confirm(`Suspend ${seller.storeName}? They will not be able to sell.`)) {
+  const handleSuspend = async seller => {
+    const ok = await confirm({
+      title: `Suspend ${seller.storeName}?`,
+      message: 'They will not be able to sell until you restore access.',
+      confirmLabel: 'Suspend'
+    })
+    if (ok) {
       dispatch(suspendSellerThunk(seller._id))
     }
   }
@@ -74,6 +86,7 @@ const GetAllSellers = () => {
   const lastRow = firstRow + sellers.length - 1
 
   return (
+    <>
     <TablePanel
       icon={FiBriefcase}
       title='Sellers'
@@ -225,6 +238,8 @@ const GetAllSellers = () => {
         />
       )}
     </TablePanel>
+    {confirmDialog}
+    </>
   )
 }
 

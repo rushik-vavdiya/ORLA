@@ -7,13 +7,19 @@ import {
   block,
   unblock,
   getUsersController,
+  changePasswordController,
+  updateProfilePhotoController,
+  removeProfilePhotoController,
 } from "./user.controller.js";
 import {
   registerUserSchema,
   userIdSchema,
   getUsersQuerySchema,
+  changePasswordSchema,
 } from "./user.validation.js";
 
+import { upload as uploadImage, validateImageFile } from "../../middlewares/upload.middleware.js";
+import { authLimiter } from "../../config/security.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
   authenticate,
@@ -35,6 +41,26 @@ router.get(
   authenticate,
   getMe
 );
+
+// Private: change own password
+router.patch(
+  "/me/password",
+  authenticate,
+  authLimiter,
+  validate(changePasswordSchema),
+  changePasswordController
+);
+
+// Private: add or change own profile photo, or remove it
+router.patch(
+  "/me/photo",
+  authenticate,
+  uploadImage.single("photo"),
+  validateImageFile,
+  updateProfilePhotoController
+);
+
+router.delete("/me/photo", authenticate, removeProfilePhotoController);
 
 router.patch(
   "/admin/:userId/block",

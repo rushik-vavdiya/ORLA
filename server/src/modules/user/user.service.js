@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs'
 import { ApiError } from '../../utils/ApiError.js'
 import User from './user.model.js'
 import Session from '../auth/session.model.js'
+import { uploadToCloudinary, deleteFromCloudinary } from '../upload/upload.service.js'
+import { logger } from '../../config/logger.js'
 
 // Escapes special characters so the search text is matched literally
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -134,4 +136,97 @@ export const getUsers = async ({
       hasPrevPage: page > 1
     }
   }
+}
+
+
+// Checks the current password, saves the new one and logs the user out everywhere
+export const changePassword = async ({ userId, currentPassword, newPassword }) => {
+  const user = await User.findById(userId).select('+password')
+
+  if (!user) {
+    throw new ApiError(404, 'User not found')
+  }
+
+  // Google-only accounts have no password to change
+  if (!user.password) {
+    throw new ApiError(400, 'This account signs in with Google and has no password')
+  }
+
+  const matches = await bcrypt.compare(currentPassword, user.password)
+
+  if (!matches) {
+    throw new ApiError(400, 'Current password is incorrect')
+  }
+
+  user.password = await bcrypt.hash(newPassword, 12)
+  await user.save()
+
+  await Session.updateMany(
+    { user: userId, revokedAt: null },
+    { $set: { revokedAt: new Date() } }
+  )
+}
+
+
+const toProfileUser = user => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  avatar: user.profileImage?.url ?? null
+})
+
+// Removes an image we uploaded earlier; a failure here must not fail the request
+const removeStoredAvatar = async publicId => {
+  if (!publicId) return
+
+  try {
+    await deleteFromCloudinary(publicId)
+  } catch (error) {
+    logger.error({ err: error, publicId }, 'Failed to delete previous profile photo')
+  }
+}
+
+// Adds or replaces the profile photo
+export const updateProfilePhoto = async ({ userId, file }) => {
+  if (!file?.buffer) {
+    throw new ApiError(400, 'Profile photo is required')
+  }
+
+  const user = await User.findById(userId)
+
+  if (!user) {
+    throw new ApiError(404, 'User not found')
+  }
+
+  const uploaded = await uploadToCloudinary(file.buffer, 'markethub/users')
+  const oldPublicId = user.profileImage?.publicId
+
+  try {
+    user.profileImage = { url: uploaded.url, publicId: uploaded.publicId }
+    await user.save()
+  } catch (error) {
+    await removeStoredAvatar(uploaded.publicId)
+    throw error
+  }
+
+  await removeStoredAvatar(oldPublicId)
+
+  return toProfileUser(user)
+}
+
+export const removeProfilePhoto = async userId => {
+  const user = await User.findById(userId)
+
+  if (!user) {
+    throw new ApiError(404, 'User not found')
+  }
+
+  const oldPublicId = user.profileImage?.publicId
+
+  user.profileImage = { url: null, publicId: null }
+  await user.save()
+  await removeStoredAvatar(oldPublicId)
+
+  return toProfileUser(user)
 }

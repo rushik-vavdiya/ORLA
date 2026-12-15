@@ -4,6 +4,9 @@ import {
   getUserById,
   changeUserStatus,
   getUsers,
+  changePassword,
+  updateProfilePhoto,
+  removeProfilePhoto,
 } from "./user.service.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 
@@ -51,4 +54,31 @@ export const getUsersController = asyncHandler(async (req, res) => {
   const result = await getUsers(req.validated.query);
 
   return sendResponse(req, res, 200, "Users fetched successfully", result);
+});
+
+export const changePasswordController = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.validated.body;
+
+  await changePassword({
+    userId: req.auth.userId,
+    currentPassword,
+    newPassword,
+  });
+
+  return sendResponse(req, res, 200, "Password changed successfully", null);
+});
+
+export const updateProfilePhotoController = asyncHandler(async (req, res) => {
+  const user = await updateProfilePhoto({
+    userId: req.auth.userId,
+    file: req.file,
+  });
+
+  return sendResponse(req, res, 200, "Profile photo updated successfully", { user });
+});
+
+export const removeProfilePhotoController = asyncHandler(async (req, res) => {
+  const user = await removeProfilePhoto(req.auth.userId);
+
+  return sendResponse(req, res, 200, "Profile photo removed successfully", { user });
 });

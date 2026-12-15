@@ -132,6 +132,12 @@ export const Api = axios.create({
   }
 })
 
+// Pass as the third argument when sending a FormData (files). Without it the
+// default JSON header would turn the form into JSON and the files would be lost.
+export const multipartConfig = {
+  headers: { 'Content-Type': 'multipart/form-data' }
+}
+
 Api.interceptors.request.use((config) => {
   const accessToken = getAccessToken()
 

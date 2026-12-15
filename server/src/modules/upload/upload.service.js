@@ -1,10 +1,11 @@
 import { Readable } from 'node:stream'
 import cloudinary from '../../config/cloudinary.js'
 
-// Uploads an image buffer to Cloudinary and returns its url and publicId
-export const uploadToCloudinary = (buffer, folder) => {
+// Uploads a file buffer to Cloudinary and returns its url and publicId.
+// resourceType is 'image' (default) or 'video'.
+export const uploadToCloudinary = (buffer, folder, resourceType = 'image') => {
   return new Promise((resolve, reject) => {
-    const options = { folder, resource_type: 'image' }
+    const options = { folder, resource_type: resourceType }
 
     const uploadStream = cloudinary.uploader.upload_stream(
       options,
@@ -28,9 +29,9 @@ export const uploadToCloudinary = (buffer, folder) => {
   })
 }
 
-// Deletes an image from Cloudinary (does nothing when there is no publicId)
-export const deleteFromCloudinary = async publicId => {
+// Deletes a file from Cloudinary (does nothing when there is no publicId)
+export const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   if (!publicId) return null
 
-  return cloudinary.uploader.destroy(publicId, { resource_type: 'image' })
+  return cloudinary.uploader.destroy(publicId, { resource_type: resourceType })
 }

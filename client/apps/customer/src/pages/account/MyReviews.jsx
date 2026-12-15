@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FiEdit2, FiTrash2 } from 'react-icons/fi'
+import { FiEdit2, FiStar, FiTrash2 } from 'react-icons/fi'
 import {
   createReview,
   deleteReview,
@@ -7,6 +7,9 @@ import {
   updateReview
 } from '@shared/api/websiteReview.api.js'
 import { formatDate } from '@shared/utils/format.js'
+import { buildReviewFormData, emptyMedia } from '@shared/utils/reviewForm.js'
+import ReviewMedia from '../../components/reviews/ReviewMedia.jsx'
+import ReviewMediaPicker from '../../components/reviews/ReviewMediaPicker.jsx'
 
 const MAX_LENGTH = 1000
 const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent']
@@ -31,6 +34,7 @@ const ReviewForm = ({ id, initial, submitLabel, onSubmit, onCancel }) => {
   const [rating, setRating] = useState(initial?.rating || 0)
   const [hovered, setHovered] = useState(0)
   const [message, setMessage] = useState(initial?.message || '')
+  const [media, setMedia] = useState(emptyMedia)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -46,10 +50,11 @@ const ReviewForm = ({ id, initial, submitLabel, onSubmit, onCancel }) => {
     setError('')
 
     try {
-      await onSubmit({ rating, message: message.trim() })
+      await onSubmit({ rating, message: message.trim(), media })
       if (!initial) {
         setRating(0)
         setMessage('')
+        setMedia(emptyMedia)
       }
     } catch (requestError) {
       setError(getErrorMessage(requestError))
@@ -92,7 +97,9 @@ const ReviewForm = ({ id, initial, submitLabel, onSubmit, onCancel }) => {
         <p className='mt-1 text-right text-xs tabular-nums text-ink-soft'>{message.length}/{MAX_LENGTH}</p>
       </div>
 
-      {error && <p role='alert' className='border-l-2 border-bad bg-bad/10 px-4 py-3 text-sm text-bad'>{error}</p>}
+      <ReviewMediaPicker existing={initial?.media} value={media} onChange={setMedia} disabled={saving} />
+
+      {error && <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
 
       <div className='flex flex-wrap gap-3'>
         <button type='submit' disabled={saving} className={primaryButtonClass}>
@@ -113,6 +120,7 @@ const MyReviews = () => {
   const [status, setStatus] = useState('loading')
   const [editingId, setEditingId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [confirmId, setConfirmId] = useState(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
 
@@ -136,15 +144,15 @@ const MyReviews = () => {
     }
   }, [])
 
-  const handleCreate = async data => {
-    const response = await createReview(data)
+  const handleCreate = async ({ rating, message, media }) => {
+    const response = await createReview(buildReviewFormData({ rating, message }, media))
     setReviews(current => [response.data.data, ...current])
     setNotice('Thank you — your review has been posted.')
     setError('')
   }
 
-  const handleUpdate = async (id, data) => {
-    const response = await updateReview(id, data)
+  const handleUpdate = async (id, { rating, message, media }) => {
+    const response = await updateReview(id, buildReviewFormData({ rating, message }, media))
     setReviews(current => current.map(review => (review._id === id ? response.data.data : review)))
     setEditingId(null)
     setNotice('Your review has been updated.')
@@ -152,8 +160,6 @@ const MyReviews = () => {
   }
 
   const handleDelete = async id => {
-    if (!window.confirm('Delete this review? This cannot be undone.')) return
-
     setDeletingId(id)
     setNotice('')
     setError('')
@@ -166,39 +172,57 @@ const MyReviews = () => {
       setError(getErrorMessage(requestError))
     } finally {
       setDeletingId(null)
+      setConfirmId(null)
     }
   }
 
+  const average = reviews.length
+    ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
+    : null
+
   return (
     <div className='grid gap-6'>
-      <div>
-        <h2 className='text-xl font-semibold tracking-[-0.02em]'>Write a review</h2>
-        <p className='mt-1 text-sm text-ink-soft'>Tell other shoppers about your experience with ORLA.</p>
-      </div>
+      <header className='flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6'>
+        <div>
+          <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>Reviews</h2>
+          <p className='mt-2 text-sm text-ink-soft'>Tell other shoppers about your experience with ORLA.</p>
+        </div>
+        {status === 'ready' && reviews.length > 0 && (
+          <p className='text-sm text-ink-soft'>
+            <span className='font-display text-2xl font-semibold tabular-nums text-ink'>{reviews.length}</span> reviews ·{' '}
+            <span className='font-display text-2xl font-semibold tabular-nums text-ink'>{average}</span> average
+          </p>
+        )}
+      </header>
 
-      {notice && <p role='status' className='border-l-2 border-ok bg-ok/10 px-4 py-3 text-sm text-ok'>{notice}</p>}
-      {error && <p role='alert' className='border-l-2 border-bad bg-bad/10 px-4 py-3 text-sm text-bad'>{error}</p>}
+      {notice && <p role='status' className='border border-ok/30 bg-ok/5 px-4 py-3 text-sm text-ok'>{notice}</p>}
+      {error && <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
 
-      <section aria-label='New review' className='relative border border-line bg-white p-5 sm:p-7'>
-        <span aria-hidden='true' className='absolute left-0 top-0 h-1 w-20 bg-clay' />
+      <section aria-label='New review' className='border border-line bg-white p-5 sm:p-7'>
+        <h3 className='mb-5 text-lg font-semibold tracking-[-0.02em]'>Write a review</h3>
         <ReviewForm id='new-review' submitLabel='Post review' onSubmit={handleCreate} />
       </section>
 
-      <section aria-labelledby='your-reviews' className='border border-line bg-white'>
-        <header className='flex items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-7'>
+      <section aria-labelledby='your-reviews' className='grid gap-4'>
+        <header className='flex items-center justify-between gap-4'>
           <h3 id='your-reviews' className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Your reviews</h3>
           {status === 'ready' && <p className='text-sm text-ink-soft'>{reviews.length} total</p>}
         </header>
 
-        {status === 'loading' && <p role='status' className='px-5 py-12 text-center text-sm text-ink-soft'>Loading your reviews…</p>}
-        {status === 'error' && <p className='px-5 py-12 text-center text-sm text-ink-soft'>Your reviews could not be loaded. Refresh the page to try again.</p>}
+        {status === 'loading' && <p role='status' className='border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Loading your reviews…</p>}
+        {status === 'error' && <p className='border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Your reviews could not be loaded. Refresh the page to try again.</p>}
         {status === 'ready' && reviews.length === 0 && (
-          <p className='px-5 py-12 text-center text-sm text-ink-soft'>You have not written a review yet.</p>
+          <div className='border border-dashed border-ink/25 bg-white px-5 py-12 text-center'>
+            <span className='mx-auto grid size-12 place-items-center rounded-full bg-ivory'>
+              <FiStar aria-hidden='true' className='size-5 text-clay' />
+            </span>
+            <p className='mt-3 text-sm text-ink-soft'>You have not written a review yet. Your first one goes above.</p>
+          </div>
         )}
 
-        <ul className='divide-y divide-line'>
+        <ul className='grid gap-4'>
           {reviews.map(review => (
-            <li key={review._id} className='px-5 py-5 sm:px-7'>
+            <li key={review._id} className='border border-line bg-white p-5 sm:p-6'>
               {editingId === review._id ? (
                 <ReviewForm
                   id={`edit-${review._id}`}
@@ -210,20 +234,36 @@ const MyReviews = () => {
               ) : (
                 <article>
                   <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <Stars rating={review.rating} />
+                    <div className='flex items-center gap-3'>
+                      <Stars rating={review.rating} />
+                      <span className='text-xs font-medium text-ink-soft'>{RATING_WORDS[review.rating]}</span>
+                    </div>
                     <div className='flex items-center gap-3 text-xs text-ink-soft'>
                       {review.isHidden && <span className='rounded-full bg-stone px-3 py-1 font-medium'>Not shown on the website</span>}
                       <time dateTime={review.createdAt}>{formatDate(review.createdAt)}</time>
                     </div>
                   </div>
                   <p className='mt-3 whitespace-pre-wrap break-words text-sm leading-6'>{review.message}</p>
-                  <div className='mt-4 flex flex-wrap gap-2'>
-                    <button type='button' onClick={() => { setEditingId(review._id); setNotice('') }} className={secondaryButtonClass}>
-                      <FiEdit2 aria-hidden='true' className='size-3.5' /> Edit
-                    </button>
-                    <button type='button' onClick={() => handleDelete(review._id)} disabled={deletingId === review._id} className={`${secondaryButtonClass} text-bad hover:border-bad`}>
-                      <FiTrash2 aria-hidden='true' className='size-3.5' /> {deletingId === review._id ? 'Deleting…' : 'Delete'}
-                    </button>
+                  <ReviewMedia media={review.media} className='mt-4' />
+                  <div className='mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4'>
+                    {confirmId === review._id ? (
+                      <>
+                        <span className='text-xs text-ink-soft'>Delete this review? This cannot be undone.</span>
+                        <button type='button' onClick={() => handleDelete(review._id)} disabled={deletingId === review._id} className='ml-auto min-h-10 bg-bad px-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-white disabled:opacity-60'>
+                          {deletingId === review._id ? 'Deleting…' : 'Yes, delete'}
+                        </button>
+                        <button type='button' onClick={() => setConfirmId(null)} className={secondaryButtonClass}>Keep</button>
+                      </>
+                    ) : (
+                      <>
+                        <button type='button' onClick={() => { setEditingId(review._id); setNotice('') }} className={secondaryButtonClass}>
+                          <FiEdit2 aria-hidden='true' className='size-3.5' /> Edit
+                        </button>
+                        <button type='button' onClick={() => setConfirmId(review._id)} className={`${secondaryButtonClass} text-bad hover:border-bad`}>
+                          <FiTrash2 aria-hidden='true' className='size-3.5' /> Delete
+                        </button>
+                      </>
+                    )}
                   </div>
                 </article>
               )}

@@ -24,9 +24,9 @@ const WebsitesReviews = () => {
   const pendingReviewIndex = useRef(0)
   const transitionTimeout = useRef(null)
   const review = reviews[reviewIndex]
-  const reviewImages = Array.isArray(review?.images)
-    ? review.images.filter(image => typeof image === 'string' && image.trim())
-    : []
+  const reviewMedia = Array.isArray(review?.media) ? review.media : []
+  const reviewImages = reviewMedia.filter(item => item.kind === 'image').map(item => item.url)
+  const reviewVideo = reviewMedia.find(item => item.kind === 'video')?.url
   const reviewImage = reviewImages[0] || reviewFallbackImage
   const reviewerName = review?.userId?.name || 'ORLA customer'
   const rating = Math.min(5, Math.max(0, Math.round(Number(review?.rating) || 0)))
@@ -98,9 +98,9 @@ const WebsitesReviews = () => {
         <div className='relative h-[320px] overflow-hidden bg-stone sm:h-[400px] md:h-auto md:min-h-[460px]'>
           {loading ? (
             <Skeleton dark className='absolute inset-0' />
-          ) : review?.video ? (
+          ) : reviewVideo ? (
             <video
-              src={review.video}
+              src={reviewVideo}
               poster={reviewImage}
               controls
               aria-label='Review video'

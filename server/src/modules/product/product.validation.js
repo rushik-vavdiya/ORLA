@@ -57,7 +57,7 @@ export const getAllProductsQuerySchema = z.object({
   minPrice: z.coerce.number().finite().min(0).optional(),
   maxPrice: z.coerce.number().finite().min(0).optional(),
   inStock: z.enum(["true", "false"]).optional(),
-  sortBy: z.enum(["publishedAt", "price"]).default("publishedAt"),
+  sortBy: z.enum(["publishedAt", "price", "rating"]).default("publishedAt"),
   order: z.enum(["asc", "desc"]).default("desc"),
 }).strict().refine(
   ({ minPrice, maxPrice }) =>

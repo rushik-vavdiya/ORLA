@@ -3,10 +3,8 @@ import {
   cancelOrderThunk,
   confirmSellerOrderThunk,
   createOrderThunk,
-  getAllOrdersThunk,
   getMyOrdersThunk,
   getOrderByIdThunk,
-  getSellerOrderByIdThunk,
   getSellerOrdersThunk,
   processSellerOrderThunk
 } from '../thunks/orders.thunk.js'
@@ -68,19 +66,9 @@ const ordersSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getAllOrdersThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getAllOrdersThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.orders = action.payload.orders
-        state.pagination = action.payload.pagination
-      })
-      .addCase(getAllOrdersThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
       .addCase(getOrderByIdThunk.pending, state => {
         state.loading = true
         state.error = null
@@ -118,18 +106,9 @@ const ordersSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getSellerOrderByIdThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getSellerOrderByIdThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.order = action.payload
-      })
-      .addCase(getSellerOrderByIdThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
       .addCase(confirmSellerOrderThunk.pending, state => {
         state.loading = true
         state.error = null

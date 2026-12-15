@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import Container from '../common/Container.jsx'
 import logo from '@shared/assets/images/logo.svg'
+import SearchOverlay from './SearchOverlay.jsx'
 import CartDrawer from '../cart/CartDrawer.jsx'
 import WishlistDrawer from '../wishlist/WishlistDrawer.jsx'
 import { logoutThunk } from '@shared/redux/thunks/auth.thunk.js'
@@ -62,7 +63,11 @@ const Navbar = () => {
     }
   }, [menuOpen])
 
+  // Sellers and admins land on their own dashboard; everyone else sees the customer profile
+  const profilePath = user?.role === 'seller' ? '/seller' : user?.role === 'admin' ? '/admin' : '/profile'
+
   const closeMenu = () => setMenuOpen(false)
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
   const closeWishlist = useCallback(() => setWishlistOpen(false), [])
   const closeCart = useCallback(() => setCartOpen(false), [])
   const handleLogout = async () => {
@@ -107,7 +112,7 @@ const Navbar = () => {
   const submitSearch = (event) => {
     event.preventDefault()
     const query = search.trim()
-    if (query) navigate(`/?search=${encodeURIComponent(query)}#new`)
+    if (query) navigate(`/collection?search=${encodeURIComponent(query)}`)
     setSearchOpen(false)
   }
 
@@ -181,16 +186,16 @@ const Navbar = () => {
             {user ? (
               <>
                 <div className="group relative max-[600px]:hidden">
-                  <Link to="/profile" aria-label="My profile" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]">
+                  <Link to={profilePath} aria-label="My profile" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]">
                     <Icon name="account" />
                     <span className="max-[1100px]:hidden">Profile</span>
                   </Link>
                   <div className="invisible absolute right-0 top-full z-[101] w-48 translate-y-2 border border-[var(--line)] bg-[var(--ivory)] p-2 text-[13px] opacity-0 shadow-lg transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
                     <Link
-                      to="/profile"
+                      to={profilePath}
                       className="block px-3 py-2.5 transition-colors hover:bg-[var(--stone)]"
                     >
-                      My profile
+                      {user.role === 'customer' ? 'My profile' : 'Dashboard'}
                     </Link>
                     <button
                       type="button"
@@ -221,16 +226,7 @@ const Navbar = () => {
           </p>
         )}
 
-        {searchOpen && <div className="absolute left-0 right-0 top-full z-[100] border-b border-[var(--line)] bg-[var(--white)] shadow-lg">
-          <Container className="py-7">
-            <form onSubmit={submitSearch} role="search" className="flex items-center gap-5 border-b border-[var(--ink)]">
-              <label htmlFor="site-search" className="sr-only">Search products</label>
-              <input id="site-search" value={search} onChange={(event) => setSearch(event.target.value)} autoFocus type="search" placeholder="Search products, labels or categories." className="min-w-0 flex-1 bg-transparent py-3 font-[Inter_Tight,Inter,sans-serif] text-[clamp(24px,4vw,46px)] outline-none placeholder:text-black/30" />
-              <button type="button" onClick={() => setSearchOpen(false)} className="text-xs uppercase tracking-widest">Close</button>
-            </form>
-            <div className="mt-5 flex flex-wrap items-center gap-3 text-sm"><span className="mr-2 text-[var(--ink-soft)]">Popular searches</span>{['Coat', 'Blazer', 'Knit', 'Boot', 'Maison Vey'].map((term) => <button key={term} type="button" onClick={() => setSearch(term)} className="border border-[var(--line)] px-4 py-2 transition-colors hover:border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--ivory)]">{term}</button>)}</div>
-          </Container>
-        </div>}
+        <SearchOverlay open={searchOpen} onClose={closeSearch} />
       </header>
 
       {menuOpen && <div className="fixed inset-0 z-[110] bg-[rgba(23,22,20,.45)]" onClick={closeMenu} aria-hidden="true" />}
@@ -260,12 +256,12 @@ const Navbar = () => {
         {/* Account (moved here from the top bar on phones) */}
         {user ? (
           <Link
-            to="/profile"
+            to={profilePath}
             onClick={closeMenu}
             className="mx-7 mt-3 flex items-center gap-3 border border-[var(--line)] px-4 py-3.5 font-[Inter,system-ui,sans-serif] text-[15px] font-medium transition-colors hover:border-[var(--ink)]"
           >
             <Icon name="account" />
-            <span className="flex-1">My account</span>
+            <span className="flex-1">{user.role === 'customer' ? 'My account' : 'Dashboard'}</span>
             <span aria-hidden="true">→</span>
           </Link>
         ) : (

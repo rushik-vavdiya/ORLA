@@ -1,12 +1,10 @@
-import { createSlice } from '@reduxjs/toolkit'
 import {
-  createReviewThunk,
-  deleteReviewThunk,
+  createSlice
+} from '@reduxjs/toolkit'
+import {
   getAdminReviewsThunk,
-  getReviewByIdThunk,
   getReviewsThunk,
-  setReviewVisibilityThunk,
-  updateReviewThunk
+  setReviewVisibilityThunk
 } from '../thunks/websiteReview.thunk.js'
 
 const initialState = {
@@ -62,68 +60,18 @@ const websiteReviewSlice = createSlice({
       .addCase(setReviewVisibilityThunk.rejected, (state, action) => {
         state.error = action.payload
       })
-      .addCase(getReviewByIdThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getReviewByIdThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.review = action.payload
-      })
-      .addCase(getReviewByIdThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
-      .addCase(createReviewThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(createReviewThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.reviews.unshift(action.payload)
-      })
-      .addCase(createReviewThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
-      .addCase(updateReviewThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(updateReviewThunk.fulfilled, (state, action) => {
-        state.loading = false
-        const index = state.reviews.findIndex(
-          review => getReviewId(review) === getReviewId(action.payload)
-        )
 
-        if (index !== -1) {
-          state.reviews[index] = action.payload
-        }
 
-        state.review = action.payload
-      })
-      .addCase(updateReviewThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
-      .addCase(deleteReviewThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(deleteReviewThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.reviews = state.reviews.filter(
-          review => getReviewId(review) !== action.payload
-        )
 
-        if (getReviewId(state.review) === action.payload) {
-          state.review = null
-        }
-      })
-      .addCase(deleteReviewThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
+
+
+
+
+
+
   }
 })
 

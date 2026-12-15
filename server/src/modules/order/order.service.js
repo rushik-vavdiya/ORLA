@@ -442,3 +442,151 @@ export const getAllOrders = async ({ page = 1, limit = 10 }) => {
     }
   }
 }
+
+// A whole-day range in UTC; both dates are optional (no dates = all time)
+const dayStart = date => new Date(`${date}T00:00:00.000Z`)
+const dayAfter = date => new Date(dayStart(date).getTime() + 24 * 60 * 60 * 1000)
+const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// One call for the admin Orders dashboard. The filters apply to the totals,
+// the graphs and the table alike, so every number on the page agrees.
+export const getAdminOrderOverview = async ({
+  startDate,
+  endDate,
+  status,
+  paymentStatus,
+  search,
+  page = 1,
+  limit = 10
+}) => {
+  const match = {}
+
+  if (startDate && endDate) {
+    match.createdAt = mongoose.trusted({ $gte: dayStart(startDate), $lt: dayAfter(endDate) })
+  }
+  // The status counts ignore the status filter, so every status stays visible
+  const matchAnyStatus = { ...match }
+  if (status) match.orderStatus = status
+  if (paymentStatus) match.paymentStatus = paymentStatus
+  if (paymentStatus) matchAnyStatus.paymentStatus = paymentStatus
+  if (search) {
+    match.orderNumber = mongoose.trusted({ $regex: escapeRegex(search), $options: 'i' })
+    matchAnyStatus.orderNumber = match.orderNumber
+  }
+
+  const [overview, statuses, orders] = await Promise.all([
+    Order.aggregate([
+      { $match: match },
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                orders: { $sum: 1 },
+                valuePaise: { $sum: '$totalPaise' },
+                paidPaise: {
+                  $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$totalPaise', 0] }
+                },
+                items: { $sum: { $sum: '$items.quantity' } },
+                customers: { $addToSet: '$user' }
+              }
+            },
+            {
+              $project: {
+                _id: 0,
+                orders: 1,
+                valuePaise: 1,
+                paidPaise: 1,
+                items: 1,
+                customers: { $size: '$customers' },
+                averagePaise: { $round: [{ $divide: ['$valuePaise', '$orders'] }, 0] }
+              }
+            }
+          ],
+          daily: [
+            {
+              $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } },
+                orders: { $sum: 1 },
+                valuePaise: { $sum: '$totalPaise' }
+              }
+            },
+            { $sort: { _id: 1 } },
+            { $project: { _id: 0, date: '$_id', orders: 1, valuePaise: 1 } }
+          ],
+          payments: [
+            { $group: { _id: '$paymentStatus', orders: { $sum: 1 }, valuePaise: { $sum: '$totalPaise' } } },
+            { $project: { _id: 0, key: '$_id', orders: 1, valuePaise: 1 } }
+          ],
+          cities: [
+            { $group: { _id: '$shippingAddress.city', orders: { $sum: 1 }, valuePaise: { $sum: '$totalPaise' } } },
+            { $sort: { orders: -1, _id: 1 } },
+            { $limit: 6 },
+            { $project: { _id: 0, city: '$_id', orders: 1, valuePaise: 1 } }
+          ],
+          sellers: [
+            { $unwind: '$items' },
+            {
+              $group: {
+                _id: '$items.seller',
+                valuePaise: { $sum: '$items.lineTotalPaise' },
+                units: { $sum: '$items.quantity' }
+              }
+            },
+            { $sort: { valuePaise: -1 } },
+            { $limit: 6 },
+            {
+              $lookup: {
+                from: 'sellers',
+                localField: '_id',
+                foreignField: '_id',
+                pipeline: [{ $project: { storeName: 1 } }],
+                as: 'seller'
+              }
+            },
+            {
+              $project: {
+                _id: 0,
+                name: { $ifNull: [{ $arrayElemAt: ['$seller.storeName', 0] }, 'Unknown store'] },
+                valuePaise: 1,
+                units: 1
+              }
+            }
+          ],
+          total: [{ $count: 'count' }]
+        }
+      }
+    ]),
+    Order.aggregate([
+      { $match: matchAnyStatus },
+      { $group: { _id: '$orderStatus', orders: { $sum: 1 }, valuePaise: { $sum: '$totalPaise' } } },
+      { $project: { _id: 0, key: '$_id', orders: 1, valuePaise: 1 } }
+    ]),
+    Order.find(match)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(getSkip(page, limit))
+      .limit(limit)
+      .populate('user', 'name email')
+      .lean()
+  ])
+
+  const facets = overview[0] || {}
+  const totalOrders = facets.total?.[0]?.count ?? 0
+
+  return {
+    summary: facets.summary?.[0] || { orders: 0, valuePaise: 0, paidPaise: 0, items: 0, customers: 0, averagePaise: 0 },
+    daily: facets.daily || [],
+    statuses,
+    payments: facets.payments || [],
+    cities: facets.cities || [],
+    sellers: facets.sellers || [],
+    orders: orders.map(serializeOrder),
+    pagination: {
+      currentPage: page,
+      limit,
+      totalOrders,
+      totalPages: Math.ceil(totalOrders / limit)
+    }
+  }
+}

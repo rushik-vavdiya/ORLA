@@ -9,7 +9,7 @@ const clientDir = fileURLToPath(new URL('.', import.meta.url))
 const basePort = Number(process.env.PORT_BASE) || 5173
 export const ports = { customer: basePort, seller: basePort + 1, admin: basePort + 2 }
 
-export const apiProxy = {
+const apiProxy = {
   '/api': {
     target: 'http://localhost:5000',
     changeOrigin: true,

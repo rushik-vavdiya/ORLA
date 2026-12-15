@@ -1,10 +1,10 @@
-import { createSlice } from '@reduxjs/toolkit'
+import {
+  createSlice
+} from '@reduxjs/toolkit'
 import {
   getAllCategoriesThunk,
-  getCategoryByIdThunk,
   createCategoryThunk,
-  updateCategoryThunk,
-  deleteCategoryThunk
+  updateCategoryThunk
 } from '../thunks/category.thunk.js'
 
 const initialState = {
@@ -32,18 +32,9 @@ const categorySlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getCategoryByIdThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getCategoryByIdThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.category = action.payload
-      })
-      .addCase(getCategoryByIdThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
       .addCase(createCategoryThunk.pending, state => {
         state.loading = true
         state.error = null
@@ -73,20 +64,9 @@ const categorySlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(deleteCategoryThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(deleteCategoryThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.categories = state.categories.filter(
-          category => category.id !== action.payload.id
-        )
-      })
-      .addCase(deleteCategoryThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
   }
 })
 

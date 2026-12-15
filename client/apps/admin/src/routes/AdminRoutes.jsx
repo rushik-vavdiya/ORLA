@@ -8,6 +8,7 @@ import GetAllNewsletterSignups from '../pages/GetAllNewsletterSignups.jsx'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import ComingSoonPage from '../pages/AdminComingSoonPage.jsx'
 import DashboardPage from '../pages/AdminDashboardPage.jsx'
+import AdminOrdersPage from '../pages/AdminOrdersPage.jsx'
 import AdminRoute from './AdminRoute.jsx'
 
 // Everything under /admin. Add a page: create it in ./pages, add a <Route>
@@ -22,6 +23,7 @@ const AdminRoutes = () => (
       }
     >
       <Route index element={<DashboardPage />} />
+      <Route path='orders' element={<AdminOrdersPage />} />
       <Route path='categories' element={<GetAllCategories />} />
       <Route path='customers' element={<GetAllUsers />} />
       <Route path='reviews' element={<GetAllReviews />} />

@@ -6,14 +6,17 @@ export const applyForSeller = sellerData =>
 export const getMySellerProfile = () =>
   Api.get('/sellers/me')
 
-export const getSellerWorkspace = () =>
-  Api.get('/sellers/workspace')
+export const followSeller = sellerId =>
+  Api.post(`/sellers/${sellerId}/follow`)
+
+export const unfollowSeller = sellerId =>
+  Api.delete(`/sellers/${sellerId}/follow`)
+
+export const getFollowedStores = () =>
+  Api.get('/sellers/following')
 
 export const getSellers = (params = {}) =>
   Api.get('/sellers/admin', { params })
-
-export const getPendingSellers = () =>
-  Api.get('/sellers/admin/pending')
 
 export const approveSeller = sellerId =>
   Api.patch(`/sellers/admin/${sellerId}/approve`)
@@ -26,17 +29,3 @@ export const suspendSeller = sellerId =>
 
 export const getSellerDashboardStats = () =>
   Api.get('/sellers/admin/dashboard')
-
-export const updateSellerLogo = file => {
-  const formData = new FormData()
-  formData.append('logo', file)
-
-  return Api.patch('/sellers/logo', formData)
-}
-
-export const updateSellerProfileImage = file => {
-  const formData = new FormData()
-  formData.append('profileImage', file)
-
-  return Api.patch('/sellers/profile-image', formData)
-}

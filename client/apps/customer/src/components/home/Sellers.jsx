@@ -1,11 +1,17 @@
 
 import { useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { A11y, Keyboard, Navigation, Scrollbar } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import 'swiper/css'
 import 'swiper/css/scrollbar'
 import { getFeaturedSellerGroups } from '@shared/api/products.api.js'
+import {
+  followSeller,
+  getFollowedStores,
+  unfollowSeller
+} from '@shared/api/seller.api.js'
 import { formatUsdPrice } from '@shared/utils/formatPrice.js'
 import Container from '../common/Container.jsx'
 import { Skeleton } from '../common/Skeleton.jsx'
@@ -18,10 +24,16 @@ const getProductPrice = product =>
     : formatUsdPrice(product.pricePaise / 100)
 
 const Sellers = () => {
+  const user = useSelector(state => state.auth.user)
+  const userId = user?._id || user?.id || ''
   const [sellerGroups, setSellerGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [followedSellers, setFollowedSellers] = useState({})
+  const [followStatusUserId, setFollowStatusUserId] = useState('')
+  const [updatingSellers, setUpdatingSellers] = useState({})
+  const [followError, setFollowError] = useState('')
+  const followingLoading = Boolean(userId && followStatusUserId !== userId)
 
   useEffect(() => {
     let active = true
@@ -47,6 +59,82 @@ const Sellers = () => {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    let active = true
+
+    if (!userId) {
+      return () => {
+        active = false
+      }
+    }
+
+    getFollowedStores()
+      .then(response => {
+        if (!active) return
+        setFollowedSellers(
+          Object.fromEntries(
+            response.data.data.stores.map(store => [store._id, true])
+          )
+        )
+        setFollowError('')
+      })
+      .catch(requestError => {
+        if (active) {
+          setFollowError(
+            requestError.response?.data?.message ||
+              'Unable to load followed stores.'
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setFollowStatusUserId(userId)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [userId])
+
+  const handleFollow = async sellerId => {
+    if (!user || updatingSellers[sellerId]) return
+
+    const isFollowing = Boolean(followedSellers[sellerId])
+    setUpdatingSellers(current => ({ ...current, [sellerId]: true }))
+    setFollowError('')
+
+    try {
+      const response = isFollowing
+        ? await unfollowSeller(sellerId)
+        : await followSeller(sellerId)
+      const updatedSeller = response.data.data.seller
+
+      setFollowedSellers(current => ({
+        ...current,
+        [sellerId]: !isFollowing
+      }))
+      setSellerGroups(current =>
+        current.map(group =>
+          group.seller._id === sellerId
+            ? {
+                ...group,
+                seller: {
+                  ...group.seller,
+                  followerCount: updatedSeller.followerCount
+                }
+              }
+            : group
+        )
+      )
+    } catch (requestError) {
+      setFollowError(
+        requestError.response?.data?.message ||
+          'Unable to update store follow status.'
+      )
+    } finally {
+      setUpdatingSellers(current => ({ ...current, [sellerId]: false }))
+    }
+  }
 
   return (
     <section
@@ -161,6 +249,11 @@ const Sellers = () => {
           </p>
         ) : (
           <>
+            {followError && (
+              <p role="alert" className="mb-4 text-sm text-bad">
+                {followError}
+              </p>
+            )}
             <Swiper
               aria-label="Featured sellers"
               modules={[A11y, Keyboard, Navigation, Scrollbar]}
@@ -226,23 +319,33 @@ const Sellers = () => {
                       {group.seller.storeAddress.city}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    aria-pressed={Boolean(followedSellers[group.seller._id])}
-                    onClick={() =>
-                      setFollowedSellers(current => ({
-                        ...current,
-                        [group.seller._id]: !current[group.seller._id]
-                      }))
-                    }
-                    className={`absolute right-4 top-3 z-30 rounded-full border border-ivory/70 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] backdrop-blur-sm transition-colors ${
-                      followedSellers[group.seller._id]
-                        ? 'bg-ivory text-ink'
-                        : 'bg-ink/20 text-ivory hover:bg-ivory hover:text-ink'
-                    }`}
-                  >
-                    {followedSellers[group.seller._id] ? 'Following' : 'Follow'}
-                  </button>
+                  {user ? (
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(followedSellers[group.seller._id])}
+                      disabled={followingLoading || updatingSellers[group.seller._id]}
+                      onClick={() => handleFollow(group.seller._id)}
+                      className={`absolute right-4 top-3 z-30 rounded-full border border-ivory/70 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] backdrop-blur-sm transition-colors disabled:cursor-wait disabled:opacity-70 ${
+                        followedSellers[group.seller._id]
+                          ? 'bg-ivory text-ink'
+                          : 'bg-ink/20 text-ivory hover:bg-ivory hover:text-ink'
+                      }`}
+                    >
+                      {updatingSellers[group.seller._id]
+                        ? 'Updating'
+                        : followedSellers[group.seller._id]
+                          ? 'Following'
+                          : 'Follow'}
+                    </button>
+                  ) : (
+                    <Link
+                      to="/login"
+                      aria-label={`Sign in to follow ${group.seller.storeName || 'this store'}`}
+                      className="absolute right-4 top-3 z-30 rounded-full border border-ivory/70 bg-ink/20 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-ivory backdrop-blur-sm transition-colors hover:bg-ivory hover:text-ink"
+                    >
+                      Follow
+                    </Link>
+                  )}
                   <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex items-end gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ivory text-[11px] font-semibold uppercase text-ink">
                       {group.seller.storeName?.slice(0, 2) || 'OR'}
@@ -294,7 +397,12 @@ const Sellers = () => {
                 </div>
 
                 <footer className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[10px] uppercase tracking-[0.1em] text-ink-soft">
-                  <span>{group.products.length} pieces</span>
+                  <span>
+                    {group.products.length} pieces
+                    <span className="ml-2">
+                      {group.seller.followerCount ?? 0} followers
+                    </span>
+                  </span>
                   {group.seller.storeSlug ? (
                     <Link
                       to={`/sellers/${encodeURIComponent(group.seller.storeSlug)}`}

@@ -2,18 +2,26 @@ import { z } from 'zod'
 
 const reviewId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid review ID')
 
+// Photos and videos arrive in a multipart form, so numbers come as text
+// and the list of files to remove comes as a JSON list or a single value
+const removeMedia = z.preprocess(value => {
+  if (value === undefined || value === '') return []
+  if (Array.isArray(value)) return value
+  if (typeof value === 'string' && value.trim().startsWith('[')) {
+    try { return JSON.parse(value) } catch { return value }
+  }
+  return [value]
+}, z.array(z.string().min(1).max(300)).max(10))
+
 export const createReviewSchema = z.object({
-  rating: z.number().int().min(1).max(5),
-  message: z.string().trim().min(1),
-  images: z.array(z.string()).optional(),
-  video: z.string().optional()
+  rating: z.coerce.number().int().min(1).max(5),
+  message: z.string().trim().min(1)
 }).strict()
 
 export const updateReviewSchema = z.object({
-  rating: z.number().int().min(1).max(5).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
   message: z.string().trim().min(1).optional(),
-  images: z.array(z.string()).optional(),
-  video: z.string().optional()
+  removeMedia: removeMedia.optional()
 }).strict().refine(
   data => Object.keys(data).length > 0,
   'At least one field is required'

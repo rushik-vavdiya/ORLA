@@ -1,16 +1,14 @@
-import { createAsyncThunk } from '@reduxjs/toolkit'
+import {
+  createAsyncThunk
+} from '@reduxjs/toolkit'
 import {
   applyForSeller,
   approveSeller,
   getMySellerProfile,
-  getPendingSellers,
   getSellerDashboardStats,
-  getSellerWorkspace,
   getSellers,
   rejectSeller,
-  suspendSeller,
-  updateSellerLogo,
-  updateSellerProfileImage
+  suspendSeller
 } from '../../api/seller.api.js'
 
 const getErrorMessage = error =>
@@ -40,35 +38,11 @@ export const getMySellerProfileThunk = createAsyncThunk(
   }
 )
 
-export const getSellerWorkspaceThunk = createAsyncThunk(
-  'seller/getSellerWorkspace',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await getSellerWorkspace()
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
 export const getSellersThunk = createAsyncThunk(
   'seller/getSellers',
   async (params = {}, { rejectWithValue }) => {
     try {
       const response = await getSellers(params)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const getPendingSellersThunk = createAsyncThunk(
-  'seller/getPendingSellers',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await getPendingSellers()
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))
@@ -117,30 +91,6 @@ export const getSellerDashboardStatsThunk = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await getSellerDashboardStats()
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const updateSellerLogoThunk = createAsyncThunk(
-  'seller/updateSellerLogo',
-  async (file, { rejectWithValue }) => {
-    try {
-      const response = await updateSellerLogo(file)
-      return response.data.data
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
-export const updateSellerProfileImageThunk = createAsyncThunk(
-  'seller/updateSellerProfileImage',
-  async (file, { rejectWithValue }) => {
-    try {
-      const response = await updateSellerProfileImage(file)
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

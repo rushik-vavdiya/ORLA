@@ -1,19 +1,29 @@
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import Review from './review.model.js'
+import {
+  assertMediaLimits,
+  deleteReviewMedia,
+  uploadReviewFiles
+} from '../upload/review-media.service.js'
+
+const MEDIA_FOLDER = 'orla/reviews/website'
 
 const throwNotFound = () => {
   throw new ApiError(404, 'Review not found')
 }
 
-export const createReview = async ({
-  userId,
-  rating,
-  message,
-  images = [],
-  video = ''
-}) => {
-  return Review.create({ userId, rating, message, images, video })
+export const createReview = async ({ userId, rating, message, files = [] }) => {
+  assertMediaLimits(files.map(({ kind }) => ({ kind })))
+
+  const media = await uploadReviewFiles(files, MEDIA_FOLDER)
+
+  try {
+    return await Review.create({ userId, rating, message, media })
+  } catch (error) {
+    await deleteReviewMedia(media)
+    throw error
+  }
 }
 
 // Reviews saved before the isHidden field existed do not have it, so match "not hidden"
@@ -63,32 +73,45 @@ export const getReviewById = async reviewId => {
   return review
 }
 
-export const updateReview = async (reviewId, userId, updateData) => {
-  // Only update the fields that were actually sent
-  const updates = {}
-  const fields = ['rating', 'message', 'images', 'video']
-
-  for (const field of fields) {
-    if (updateData[field] !== undefined) {
-      updates[field] = updateData[field]
-    }
-  }
-
-  const review = await Review.findOneAndUpdate(
-    { _id: reviewId, userId },
-    { $set: updates },
-    { new: true, runValidators: true }
-  ).populate('userId', 'name')
+export const updateReview = async (
+  reviewId,
+  userId,
+  { rating, message, removeMedia = [], files = [] }
+) => {
+  const review = await Review.findOne({ _id: reviewId, userId })
 
   if (!review) throwNotFound()
 
-  return review
+  // Keep the files that were not removed, then add the new ones
+  const removed = review.media.filter(item => removeMedia.includes(item.publicId))
+  const kept = review.media.filter(item => !removeMedia.includes(item.publicId))
+
+  assertMediaLimits([...kept, ...files.map(({ kind }) => ({ kind }))])
+
+  const added = await uploadReviewFiles(files, MEDIA_FOLDER)
+
+  try {
+    if (rating !== undefined) review.rating = rating
+    if (message !== undefined) review.message = message
+    review.media = [...kept.map(item => item.toObject()), ...added]
+
+    await review.save()
+  } catch (error) {
+    await deleteReviewMedia(added)
+    throw error
+  }
+
+  await deleteReviewMedia(removed)
+
+  return review.populate('userId', 'name')
 }
 
 export const deleteReview = async (reviewId, userId) => {
   const review = await Review.findOneAndDelete({ _id: reviewId, userId })
 
   if (!review) throwNotFound()
+
+  await deleteReviewMedia(review.media)
 
   return review
 }

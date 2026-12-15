@@ -13,8 +13,6 @@ export const getFeaturedOffers = () => Api.get('/products/offers')
 // Newest product of every seller
 export const getFeaturedProducts = () => Api.get('/products/featured')
 
-export const getProductById = id => Api.get(`/products/${id}`)
-
 export const getPublicProductBySlug = slug =>
   Api.get(`/products/public/${encodeURIComponent(slug)}`)
 
@@ -42,3 +40,6 @@ export const addProductImage = (id, file, altText = '') => {
 
   return Api.post(`/products/${id}/images`, formData)
 }
+
+// One best product per seller: most ordered, most reviewed, best rated
+export const getBestSellers = () => Api.get('/products/best-sellers')

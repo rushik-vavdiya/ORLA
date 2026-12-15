@@ -4,6 +4,7 @@ import { sendResponse } from '../../utils/sendResponse.js'
 import {
   createOrder,
   getAllOrders,
+  getAdminOrderOverview,
   getMyOrders,
   getOrderById,
   cancelOrder,
@@ -89,4 +90,10 @@ export const processOrderBySellerController = asyncHandler(async (req, res) => {
   })
 
   return sendResponse(req, res, 200, 'Order processing started successfully', order)
+})
+
+export const getAdminOrderOverviewController = asyncHandler(async (req, res) => {
+  const result = await getAdminOrderOverview(req.validated.query)
+
+  return sendResponse(req, res, 200, 'Order overview fetched successfully', result)
 })

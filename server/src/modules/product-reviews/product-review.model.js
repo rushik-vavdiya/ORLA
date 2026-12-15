@@ -3,6 +3,16 @@ import mongoose from "mongoose";
 
 
 
+// Photos and video added to a review (stored on Cloudinary)
+const reviewMediaSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: ["image", "video"], required: true },
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+  },
+  { _id: false }
+);
+
 const productReviewSchema = new mongoose.Schema(
   {
     userId: {
@@ -35,6 +45,10 @@ const productReviewSchema = new mongoose.Schema(
         type: String,
         trim: true,
         maxlength: 1000,
+    },
+    media: {
+        type: [reviewMediaSchema],
+        default: [],
     },
   },
   {

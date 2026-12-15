@@ -2,9 +2,7 @@ import { createSlice } from '@reduxjs/toolkit'
 import {
   createProductReviewThunk,
   deleteProductReviewThunk,
-  getProductReviewByIdThunk,
   getProductReviewsThunk,
-  getUserProductReviewsThunk,
   updateProductReviewThunk
 } from '../thunks/productReviews.thunk.js'
 
@@ -54,30 +52,12 @@ const productReviewsSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(getUserProductReviewsThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getUserProductReviewsThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.userReviews = action.payload
-      })
-      .addCase(getUserProductReviewsThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
-      .addCase(getProductReviewByIdThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(getProductReviewByIdThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.review = action.payload
-      })
-      .addCase(getProductReviewByIdThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
+
+
+
+
+
+
       .addCase(createProductReviewThunk.pending, state => {
         state.loading = true
         state.error = null

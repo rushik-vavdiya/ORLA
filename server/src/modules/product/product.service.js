@@ -7,12 +7,16 @@ import {
   CARD_VARIANT_FIELDS
 } from '../variants/variant.service.js'
 import Seller from '../seller/seller.model.js'
+import Order from '../order/order.model.js'
+import ProductReview from '../product-reviews/product-review.model.js'
+import SellerReview from '../seller-reviews/seller-review.model.js'
+import { getSellerReviewSummary } from '../seller-reviews/seller-review.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
 const PRICE_RATE = 8500
 const PRODUCT_STATUSES = ['draft', 'active', 'archived']
 const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
-const PUBLIC_SELLER_PROFILE_FIELDS =
+const PRODUCT_PAGE_SELLER_FIELDS =
   'storeName storeSlug description sellerType storeAddress.city logo.url'
 const CATEGORY_FIELDS = 'name slug'
 
@@ -21,6 +25,38 @@ const SELLER_PRODUCT_FIELDS = 'title slug status categories images sku pricePais
 // Fields returned by the public product list
 const LIST_FIELDS =
   'seller title slug description categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
+
+// Average star rating (one decimal) and review count for each product, as a
+// map keyed by product id. Products without reviews are not in the map.
+const getRatingsByProduct = async productIds => {
+  if (!productIds.length) return new Map()
+
+  const rows = await ProductReview.aggregate([
+    { $match: { productId: inList(productIds) } },
+    { $group: { _id: '$productId', average: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ])
+
+  return new Map(
+    rows.map(row => [String(row._id), { rating: Math.round(row.average * 10) / 10, reviewCount: row.count }])
+  )
+}
+
+const withRatings = async products => {
+  const ratings = await getRatingsByProduct(products.map(product => product._id))
+
+  return products.map(product => ({
+    ...product,
+    rating: ratings.get(String(product._id))?.rating ?? 0,
+    reviewCount: ratings.get(String(product._id))?.reviewCount ?? 0
+  }))
+}
+
+// A rating score that pulls products with few reviews toward the middle, so one
+// 5-star review does not beat many good reviews. Unreviewed products score 0.
+const PRIOR_REVIEWS = 4
+const PRIOR_RATING = 3.5
+const ratingScore = (average, count) =>
+  count ? (average * count + PRIOR_RATING * PRIOR_REVIEWS) / (count + PRIOR_REVIEWS) : 0
 
 // A card shows two photos: the first one, and on hover the last one of the same
 // colour (catalogue file names are "<product>-<colour>-image-NN")
@@ -105,12 +141,35 @@ export const getSellerProductById = async ({ productId, sellerId }) => {
 
 export const getPublicProductBySlug = async slug => {
   const product = await Product.findOne({ slug, status: 'active' })
-    .populate('seller', SELLER_FIELDS)
+    .populate('seller', PRODUCT_PAGE_SELLER_FIELDS)
     .populate('categories', CATEGORY_FIELDS)
     .lean()
 
   if (!product) {
     throw new ApiError(404, 'Product not found')
+  }
+
+  if (product.seller) {
+    const [[sellerStats], productCount, reviewSummary] = await Promise.all([
+      Seller.aggregate([
+        { $match: { _id: product.seller._id } },
+        {
+          $project: {
+            followerCount: { $size: { $ifNull: ['$followers', []] } }
+          }
+        }
+      ]),
+      Product.countDocuments({
+        seller: product.seller._id,
+        status: 'active'
+      }),
+      getSellerReviewSummary(product.seller._id)
+    ])
+
+    product.seller.followerCount = sellerStats?.followerCount ?? 0
+    product.seller.productCount = productCount
+    product.seller.averageRating = reviewSummary.averageRating
+    product.seller.reviewCount = reviewSummary.reviewCount
   }
 
   const [productWithVariants] = await attachVariants([product])
@@ -175,10 +234,52 @@ export const changeProductStatus = async ({ productId, sellerId, status }) => {
 export const getProductSellers = async () => {
   const sellerIds = await Product.distinct('seller', { status: 'active' })
 
-  return Seller.find({ _id: inList(sellerIds) })
-    .select(PUBLIC_SELLER_PROFILE_FIELDS)
-    .sort({ storeName: 1 })
-    .lean()
+  return Seller.aggregate([
+    {
+      $match: {
+        _id: inList(sellerIds),
+        approvalStatus: 'approved'
+      }
+    },
+    {
+      $lookup: {
+        from: SellerReview.collection.name,
+        localField: '_id',
+        foreignField: 'sellerId',
+        pipeline: [
+          {
+            $group: {
+              _id: null,
+              averageRating: { $avg: '$rating' },
+              reviewCount: { $sum: 1 }
+            }
+          }
+        ],
+        as: 'reviewSummary'
+      }
+    },
+    {
+      $project: {
+        storeName: 1,
+        storeSlug: 1,
+        description: 1,
+        sellerType: 1,
+        storeAddress: 1,
+        logo: 1,
+        followerCount: { $size: { $ifNull: ['$followers', []] } },
+        averageRating: {
+          $round: [
+            { $ifNull: [{ $arrayElemAt: ['$reviewSummary.averageRating', 0] }, 0] },
+            1
+          ]
+        },
+        reviewCount: {
+          $ifNull: [{ $arrayElemAt: ['$reviewSummary.reviewCount', 0] }, 0]
+        }
+      }
+    },
+    { $sort: { storeName: 1, _id: 1 } }
+  ])
 }
 
 export const getFeaturedSellerGroups = async () =>
@@ -222,11 +323,13 @@ export const getFeaturedSellerGroups = async () =>
         localField: '_id',
         foreignField: '_id',
         pipeline: [
+          { $match: { approvalStatus: 'approved' } },
           {
             $project: {
               storeName: 1,
               storeSlug: 1,
-              'storeAddress.city': 1
+              'storeAddress.city': 1,
+              followerCount: { $size: { $ifNull: ['$followers', []] } }
             }
           }
         ],
@@ -368,7 +471,82 @@ export const getFeaturedProducts = async () => {
     })
     .filter(Boolean)
 
-  return ordered
+  return withRatings(ordered)
+}
+
+// "Best sellers": one product per seller. A product ranks by its review rating
+// first (best rated on top, from 5 reviews up), then by units ordered (not counting cancelled or
+// returned orders), then by number of reviews. A product without a real photo
+// is left out. Every seller shows only its own best product.
+const MIN_REVIEWS_TO_RANK = 5
+
+export const getBestSellers = async ({ limit = 10 } = {}) => {
+  const [active, sold, rated] = await Promise.all([
+    Product.find({ status: 'active' }).select('_id seller images').lean(),
+    Order.aggregate([
+      { $match: { orderStatus: { $nin: ['cancelled', 'returned'] } } },
+      { $unwind: '$items' },
+      { $group: { _id: '$items.product', units: { $sum: '$items.quantity' } } }
+    ]),
+    ProductReview.aggregate([
+      { $group: { _id: '$productId', average: { $avg: '$rating' }, count: { $sum: 1 } } }
+    ])
+  ])
+
+  const units = new Map(sold.map(row => [String(row._id), row.units]))
+  const reviews = new Map(rated.map(row => [String(row._id), row]))
+
+  const ranked = active.filter(product => product.seller && /^https?:/.test(product.images?.[0]?.url || '')).map(product => ({
+    id: product._id,
+    seller: String(product.seller),
+    units: units.get(String(product._id)) ?? 0,
+    reviewCount: reviews.get(String(product._id))?.count ?? 0,
+    // The average to one decimal, as shown on the card. Under 5 reviews is too
+    // little to rank on, so those products come after the well-reviewed ones.
+    score:
+      (reviews.get(String(product._id))?.count ?? 0) >= MIN_REVIEWS_TO_RANK
+        ? Math.round(reviews.get(String(product._id)).average * 10) / 10
+        : 0
+  }))
+  ranked.sort((a, b) => b.score - a.score || b.units - a.units || b.reviewCount - a.reviewCount)
+
+  // The list is sorted best first, so the first product seen for a seller is its best
+  const seen = new Set()
+  const picks = []
+  for (const item of ranked) {
+    if (seen.has(item.seller)) continue
+    seen.add(item.seller)
+    picks.push(item)
+    if (picks.length === limit) break
+  }
+
+  const [products, variantLists] = await Promise.all([
+    Product.find({ _id: inList(picks.map(pick => pick.id)) })
+      .select(LIST_FIELDS)
+      .populate('seller', SELLER_FIELDS)
+      .populate('categories', CATEGORY_FIELDS)
+      .lean(),
+    attachVariants(picks.map(pick => ({ _id: pick.id })), CARD_VARIANT_FIELDS)
+  ])
+
+  const byId = new Map(products.map(product => [String(product._id), product]))
+  const variantsById = new Map(variantLists.map(item => [String(item._id), item.variants]))
+
+  const ordered = picks
+    .map(pick => {
+      const product = byId.get(String(pick.id))
+      return (
+        product && {
+          ...product,
+          images: cardImages(product.images),
+          variants: variantsById.get(String(pick.id)),
+          unitsSold: pick.units
+        }
+      )
+    })
+    .filter(Boolean)
+
+  return withRatings(ordered)
 }
 
 // ---------- Product list filters ----------
@@ -421,6 +599,27 @@ const findSellerFilter = async seller => {
     .lean()
 
   return inList(sellers.map(record => record._id))
+}
+
+// Products sorted by rating. The score pulls products with few reviews toward
+// the middle, so one 5-star review does not beat many good reviews.
+const findTopRated = async ({ filter, page, limit }) => {
+  const matching = await Product.find(filter).select('_id publishedAt').lean()
+  const ratings = await getRatingsByProduct(matching.map(product => product._id))
+
+  const scored = matching
+    .map(product => {
+      const { rating = 0, reviewCount = 0 } = ratings.get(String(product._id)) || {}
+
+      return { id: product._id, score: ratingScore(rating, reviewCount), publishedAt: product.publishedAt }
+    })
+    .sort((a, b) => b.score - a.score || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0))
+
+  const pageIds = scored.slice((page - 1) * limit, page * limit).map(item => item.id)
+  const found = await Product.find({ _id: inList(pageIds) }).select(LIST_FIELDS).lean()
+  const byId = new Map(found.map(product => [String(product._id), product]))
+
+  return [pageIds.map(id => byId.get(String(id))).filter(Boolean), scored.length]
 }
 
 export const getAllProducts = async ({
@@ -483,15 +682,18 @@ export const getAllProducts = async ({
       ? { pricePaise: direction, _id: -1 }
       : { publishedAt: direction, _id: -1 }
 
-  const [products, totalProducts] = await Promise.all([
-    Product.find(filter)
-      .select(LIST_FIELDS)
-      .sort(sort)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    Product.countDocuments(filter)
-  ])
+  const [products, totalProducts] =
+    sortBy === 'rating'
+      ? await findTopRated({ filter, page, limit })
+      : await Promise.all([
+          Product.find(filter)
+            .select(LIST_FIELDS)
+            .sort(sort)
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .lean(),
+          Product.countDocuments(filter)
+        ])
 
   // Seller, categories and variants do not depend on each other
   const [, variantLists] = await Promise.all([
@@ -506,11 +708,13 @@ export const getAllProducts = async ({
   ])
 
   return {
-    products: products.map((product, index) => ({
-      ...product,
-      images: cardImages(product.images),
-      variants: variantLists[index].variants
-    })),
+    products: await withRatings(
+      products.map((product, index) => ({
+        ...product,
+        images: cardImages(product.images),
+        variants: variantLists[index].variants
+      }))
+    ),
     pagination: buildPagination(page, limit, totalProducts)
   }
 }
