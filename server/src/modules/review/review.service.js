@@ -27,6 +27,11 @@ export const getReviews = async () => {
     .lean()
 }
 
+// The signed-in user's own reviews, hidden ones too, so they can manage them
+export const getReviewsByUser = async userId => {
+  return Review.find({ userId }).sort({ createdAt: -1 }).lean()
+}
+
 // Admin list: every review, hidden or not
 export const getAllReviewsForAdmin = async () => {
   return Review.find()

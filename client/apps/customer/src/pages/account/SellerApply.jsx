@@ -1,0 +1,43 @@
+import { Link } from 'react-router-dom'
+import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
+import Footer from '../../components/layout/Footer.jsx'
+import Navbar from '../../components/layout/Navbar.jsx'
+import Container from '../../components/common/Container.jsx'
+import SellerApplication from '../../components/account/SellerApplication.jsx'
+
+const SellerApplyPage = () => (
+  <>
+    <AnnouncementBar />
+    <Navbar />
+    <main id='main' className='min-h-[70vh] pb-20'>
+      <div className='border-b border-line bg-white'>
+        <Container className='py-8 sm:py-12'>
+          <nav
+            aria-label='Breadcrumb'
+            className='mb-4 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-soft'
+          >
+            <Link to='/' className='transition-colors hover:text-ink'>Home</Link>
+            <span aria-hidden='true'>/</span>
+            <span className='text-ink'>Sell on ORLA</span>
+          </nav>
+          <h1 className='font-display text-[clamp(32px,4.2vw,52px)] font-semibold leading-none tracking-[-0.045em]'>
+            Become a seller
+            <span className='text-clay'>.</span>
+          </h1>
+          <p className='mt-3 max-w-[56ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]'>
+            Open your store on ORLA in three short steps. Our team reviews every application.
+          </p>
+        </Container>
+      </div>
+
+      <Container className='mt-8 sm:mt-10'>
+        <div className='mx-auto max-w-5xl'>
+          <SellerApplication />
+        </div>
+      </Container>
+    </main>
+    <Footer />
+  </>
+)
+
+export default SellerApplyPage

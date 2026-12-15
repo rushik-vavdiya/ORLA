@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { FiUsers } from 'react-icons/fi'
+import {
+  blockAdminUserThunk,
+  getAdminUsersThunk,
+  unblockAdminUserThunk
+} from '@shared/redux/thunks/admin.thunk.js'
+import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import PanelError from '@shared/components/panel/PanelError.jsx'
+import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import Pagination from '@shared/components/panel/Pagination.jsx'
+import StatusPill from '@shared/components/panel/StatusPill.jsx'
+import { thClass } from '@shared/components/panel/tableStyles.js'
+import { formatDate, getInitials } from '@shared/utils/format.js'
+
+const GetAllUsers = () => {
+  const dispatch = useDispatch()
+  const { users, pagination, loading, error } = useSelector(state => state.admin)
+  const [page, setPage] = useState(1)
+
+  // Load only the users whose role is customer
+  useEffect(() => {
+    dispatch(getAdminUsersThunk({ role: 'customer', page, limit: 10 }))
+  }, [dispatch, page])
+
+  // Blocking asks first; unblocking happens at once
+  const handleChangeStatus = user => {
+    if (user.status === 'active') {
+      if (window.confirm(`Block ${user.name}? They will be logged out.`)) {
+        dispatch(blockAdminUserThunk(user._id))
+      }
+    } else {
+      dispatch(unblockAdminUserThunk(user._id))
+    }
+  }
+
+  const firstRow = pagination ? (pagination.page - 1) * pagination.limit + 1 : 0
+  const lastRow = firstRow + users.length - 1
+
+  return (
+    <TablePanel
+      icon={FiUsers}
+      title='Customers'
+      description='Everyone who has signed up to shop on ORLA'
+      count={pagination?.totalUsers}
+      countLabel='Total customers'
+    >
+      {error && (
+        <PanelError>{error}</PanelError>
+      )}
+
+      <div className='table-wrap overflow-x-auto'>
+        <table className='stack-table w-full min-w-[540px] text-left text-sm'>
+          <thead className='border-b border-line bg-ivory/70'>
+            <tr>
+              <th className={thClass}>Customer</th>
+              <th className={thClass}>Status</th>
+              <th className={thClass}>Joined</th>
+              <th className={`${thClass} text-right`}>Action</th>
+            </tr>
+          </thead>
+
+          <tbody className='divide-y divide-line'>
+            {users.map(user => {
+              const isActive = user.status === 'active'
+
+              return (
+                <tr key={user._id} className='transition-colors hover:bg-ivory/60'>
+                  <td data-label='Customer' className='px-4 py-4 sm:px-6'>
+                    <div className='flex items-center gap-3.5'>
+                      <span
+                        aria-hidden='true'
+                        className={`grid size-10 shrink-0 place-items-center rounded-full font-display text-xs font-semibold tracking-wide ${
+                          isActive ? 'bg-ink text-ivory' : 'bg-stone text-ink-soft'
+                        }`}
+                      >
+                        {getInitials(user.name)}
+                      </span>
+                      <div className='min-w-0'>
+                        <p className='truncate font-medium'>{user.name}</p>
+                        <p className='truncate text-[13px] text-ink-soft'>{user.email}</p>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td data-label='Status' className='px-4 py-4 sm:px-6'>
+                    <StatusPill pill={isActive ? 'bg-ok/10 text-ok' : 'bg-bad/10 text-bad'} dot={isActive ? 'bg-ok' : 'bg-bad'}>
+                      {isActive ? 'Active' : 'Blocked'}
+                    </StatusPill>
+                  </td>
+
+                  <td data-label='Joined' data-end className='whitespace-nowrap px-4 py-4 sm:px-6 text-ink-soft'>
+                    {formatDate(user.createdAt)}
+                  </td>
+
+                  <td data-label='' className='px-4 py-4 sm:px-6 text-right'>
+                    <button
+                      type='button'
+                      onClick={() => handleChangeStatus(user)}
+                      disabled={loading}
+                      className={`min-w-[88px] border px-4 py-2 text-xs font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isActive
+                          ? 'border-bad/30 text-bad hover:border-bad hover:bg-bad hover:text-white'
+                          : 'border-ok/30 text-ok hover:border-ok hover:bg-ok hover:text-white'
+                      }`}
+                    >
+                      {isActive ? 'Block' : 'Unblock'}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+
+            {loading && users.length === 0 && (
+              <TableMessage colSpan={4}>Loading customers…</TableMessage>
+            )}
+
+            {!loading && !error && users.length === 0 && (
+              <TableMessage colSpan={4} title='No customers yet' hint='New sign-ups will appear here.' />
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {pagination && pagination.totalUsers > 0 && (
+        <Pagination
+          firstRow={firstRow}
+          lastRow={lastRow}
+          total={pagination.totalUsers}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          hasPrev={pagination.hasPrevPage}
+          hasNext={pagination.hasNextPage}
+          disabled={loading}
+          onPrev={() => setPage(page - 1)}
+          onNext={() => setPage(page + 1)}
+        />
+      )}
+    </TablePanel>
+  )
+}
+
+export default GetAllUsers

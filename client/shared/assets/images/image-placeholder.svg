@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200" viewBox="0 0 800 1200" role="img" aria-label="Photo coming soon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f3ec"/>
+      <stop offset="1" stop-color="#e9e1d5"/>
+    </linearGradient>
+    <linearGradient id="arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf9"/>
+      <stop offset="1" stop-color="#f1eadf"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1200" fill="url(#bg)"/>
+
+  <!-- Boutique arch -->
+  <path d="M190 850V500a210 210 0 0 1 420 0v350z" fill="url(#arch)"/>
+  <path d="M170 850V500a230 230 0 0 1 460 0v350" fill="none" stroke="#9a4f33" stroke-opacity=".28" stroke-width="2"/>
+  <line x1="120" y1="850" x2="680" y2="850" stroke="#1c1a17" stroke-opacity=".18" stroke-width="2"/>
+
+  <!-- Hanger -->
+  <g fill="none" stroke="#9a4f33" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M374 468a27 27 0 1 1 41 23c-10 6-15 13-15 25v18"/>
+    <path d="M400 534 268 626c-18 13-9 40 13 40h238c22 0 31-27 13-40z"/>
+  </g>
+
+  <text x="400" y="762" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="50" letter-spacing="16" fill="#1c1a17">ORLA</text>
+  <text x="400" y="807" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="19" letter-spacing="6" fill="#1c1a17" fill-opacity=".55">PHOTO COMING SOON</text>
+</svg>

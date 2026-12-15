@@ -2,7 +2,10 @@ import mongoose from 'mongoose'
 import Product from './product.model.js'
 import Category from '../category/category.model.js'
 import { checkActiveCategories } from '../category/category.service.js'
-import { attachVariants } from '../variants/variant.service.js'
+import {
+  attachVariants,
+  CARD_VARIANT_FIELDS
+} from '../variants/variant.service.js'
 import Seller from '../seller/seller.model.js'
 import { ApiError } from '../../utils/ApiError.js'
 
@@ -18,6 +21,20 @@ const SELLER_PRODUCT_FIELDS = 'title slug status categories images sku pricePais
 // Fields returned by the public product list
 const LIST_FIELDS =
   'seller title slug description categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
+
+// A card shows two photos: the first one, and on hover the last one of the same
+// colour (catalogue file names are "<product>-<colour>-image-NN")
+const cardImages = (images = []) => {
+  const [first] = images
+  if (!first) return []
+
+  const prefix = first.url.includes('-image-')
+    ? `${first.url.split('-image-')[0]}-image-`
+    : ''
+  const last = images.filter(image => image.url.startsWith(prefix)).at(-1)
+
+  return last && last.url !== first.url ? [first, last] : [first]
+}
 
 // A product is out of stock when its stock is tracked and nothing is left
 const OUT_OF_STOCK = { trackInventory: true, stockQuantity: 0 }
@@ -260,17 +277,20 @@ export const getFeaturedOffers = async () =>
     { $unwind: '$seller' }
   ])
 
-// Ids of a top-level category (by slug) and every category below it
-const findCategoryTreeIds = async slug => {
-  const root = await Category.findOne({ slug, parent: null }).select('_id').lean()
+// Ids of a top-level category (by slug) and every category below it.
+// All categories are read once, so the tree needs no query per level.
+const findCategoryTreeIds = (categories, slug) => {
+  const root = categories.find(category => category.slug === slug && !category.parent)
   if (!root) return []
 
   const ids = [root._id]
-  let level = [root._id]
-  while (level.length) {
-    const children = await Category.find({ parent: inList(level) }).select('_id').lean()
-    level = children.map(child => child._id)
-    ids.push(...level)
+  for (let i = 0; i < ids.length; i++) {
+    const parentId = String(ids[i])
+    ids.push(
+      ...categories
+        .filter(category => String(category.parent) === parentId)
+        .map(category => category._id)
+    )
   }
   return ids
 }
@@ -296,16 +316,21 @@ const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
 // "The ORLA edit": the newest women's and the newest men's product of every
 // seller, alternating women / men so both show from the first rows
 export const getFeaturedProducts = async () => {
-  const [womenIds, menIds] = await Promise.all([
-    findCategoryTreeIds('women'),
-    findCategoryTreeIds('men')
+  const categories = await Category.find().select('slug parent').lean()
+  const womenIds = findCategoryTreeIds(categories, 'women')
+  const menIds = findCategoryTreeIds(categories, 'men')
+
+  let [women, men] = await Promise.all([
+    findNewestPerSeller(womenIds),
+    findNewestPerSeller(menIds)
   ])
 
-  const women = await findNewestPerSeller(womenIds)
-  const men = await findNewestPerSeller(
-    menIds,
-    women.map(item => item.productId)
-  )
+  // A product in both trees is shown only once, under women. Only then is the
+  // men's list read again without the products already picked.
+  const womenPicks = new Set(women.map(item => String(item.productId)))
+  if (men.some(item => womenPicks.has(String(item.productId)))) {
+    men = await findNewestPerSeller(menIds, women.map(item => item.productId))
+  }
 
   const picks = []
   for (let i = 0; i < Math.max(women.length, men.length); i++) {
@@ -313,35 +338,72 @@ export const getFeaturedProducts = async () => {
     if (men[i]) picks.push({ id: men[i].productId, audience: 'Men' })
   }
 
-  const products = await Product.find({ _id: inList(picks.map(pick => pick.id)) })
-    .select(LIST_FIELDS)
-    .populate('seller', SELLER_FIELDS)
-    .populate('categories', CATEGORY_FIELDS)
-    .lean()
+  const [products, variantLists] = await Promise.all([
+    Product.find({ _id: inList(picks.map(pick => pick.id)) })
+      .select(LIST_FIELDS)
+      .populate('seller', SELLER_FIELDS)
+      .populate('categories', CATEGORY_FIELDS)
+      .lean(),
+    attachVariants(
+      picks.map(pick => ({ _id: pick.id })),
+      CARD_VARIANT_FIELDS
+    )
+  ])
 
+  const variantsById = new Map(
+    variantLists.map(item => [String(item._id), item.variants])
+  )
   const byId = new Map(products.map(product => [String(product._id), product]))
   const ordered = picks
     .map(pick => {
       const product = byId.get(String(pick.id))
-      return product && { ...product, audience: pick.audience }
+      return (
+        product && {
+          ...product,
+          images: cardImages(product.images),
+          audience: pick.audience,
+          variants: variantsById.get(String(pick.id))
+        }
+      )
     })
     .filter(Boolean)
 
-  return attachVariants(ordered)
+  return ordered
 }
 
 // ---------- Product list filters ----------
 
 // Finds the category by name or slug. Returns a filter value for `categories`.
 const findCategoryFilter = async category => {
-  const record = await Category.findOne({
+  const records = await Category.find({
     status: 'active',
     $or: [{ name: category }, { slug: category.toLowerCase() }]
   })
-    .select('_id')
+    .select('_id slug')
     .lean()
 
-  return record ? record._id : inList([])
+  // A slug names one category; a name such as "Footwear" may match several
+  const bySlug = records.filter(record => record.slug === category.toLowerCase())
+
+  return withSubcategories((bySlug.length ? bySlug : records).map(record => record._id))
+}
+
+// A filter matching these categories and every active category below them, so
+// "Footwear" also finds the products filed under Heels or Sneakers
+const withSubcategories = async categoryIds => {
+  const found = new Map(categoryIds.map(id => [String(id), id]))
+  let level = categoryIds
+
+  while (level.length) {
+    const children = await Category.find({ status: 'active', parent: inList(level) })
+      .select('_id')
+      .lean()
+
+    level = children.map(child => child._id).filter(id => !found.has(String(id)))
+    level.forEach(id => found.set(String(id), id))
+  }
+
+  return inList([...found.values()])
 }
 
 // `seller` can hold several stores separated by commas (names or slugs).
@@ -378,7 +440,7 @@ export const getAllProducts = async ({
   const andFilters = []
 
   if (categories.length) {
-    filter.categories = inList(
+    filter.categories = await withSubcategories(
       categories.map(categoryId => new mongoose.Types.ObjectId(categoryId))
     )
   }
@@ -424,8 +486,6 @@ export const getAllProducts = async ({
   const [products, totalProducts] = await Promise.all([
     Product.find(filter)
       .select(LIST_FIELDS)
-      .populate('seller', SELLER_FIELDS)
-      .populate('categories', CATEGORY_FIELDS)
       .sort(sort)
       .skip((page - 1) * limit)
       .limit(limit)
@@ -433,8 +493,24 @@ export const getAllProducts = async ({
     Product.countDocuments(filter)
   ])
 
+  // Seller, categories and variants do not depend on each other
+  const [, variantLists] = await Promise.all([
+    Product.populate(products, [
+      { path: 'seller', select: SELLER_FIELDS, options: { lean: true } },
+      { path: 'categories', select: CATEGORY_FIELDS, options: { lean: true } }
+    ]),
+    attachVariants(
+      products.map(product => ({ _id: product._id })),
+      CARD_VARIANT_FIELDS
+    )
+  ])
+
   return {
-    products: await attachVariants(products),
+    products: products.map((product, index) => ({
+      ...product,
+      images: cardImages(product.images),
+      variants: variantLists[index].variants
+    })),
     pagination: buildPagination(page, limit, totalProducts)
   }
 }

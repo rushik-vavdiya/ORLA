@@ -10,6 +10,9 @@ import Variant from './variant.model.js'
 const VARIANT_FIELDS =
   'productId variantName sku price comparablePrice stock images'
 
+// Product cards only offer colour / size choices, so lists skip the photos
+export const CARD_VARIANT_FIELDS = 'productId variantName price stock'
+
 // The product keeps a summary of its variants (cheapest price, total stock)
 // so lists, filters and sorting do not have to look at variants.
 // Call this after a variant is created, changed, deleted or sold.
@@ -38,13 +41,13 @@ export const syncProductSummary = async (productId, session = null) => {
 }
 
 // Adds a "variants" list to every product (one query for all of them)
-export const attachVariants = async products => {
+export const attachVariants = async (products, fields = VARIANT_FIELDS) => {
   const productIds = products.map(product => product._id)
 
   const variants = await Variant.find({
     productId: mongoose.trusted({ $in: productIds })
   })
-    .select(VARIANT_FIELDS)
+    .select(fields)
     .sort({ createdAt: 1, _id: 1 })
     .lean()
 

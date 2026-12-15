@@ -48,18 +48,3 @@ export const connectDB = async () => {
     throw error;
   }
 };
-
-export const disconnectDatabase = async () => {
-  try {
-    await mongoose.disconnect();
-
-    logger.info("MongoDB disconnected successfully");
-  } catch (error) {
-    logger.error(
-      { err: error },
-      "MongoDB disconnection failed"
-    );
-
-    throw error;
-  }
-};

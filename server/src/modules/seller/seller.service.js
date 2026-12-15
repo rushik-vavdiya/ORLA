@@ -56,21 +56,6 @@ export const applyForSeller = async ({
   })
 }
 
-export const getSellerById = async sellerId => {
-  checkSellerId(sellerId)
-
-  const seller = await Seller.findById(sellerId).populate(
-    'user',
-    'name email status'
-  )
-
-  if (!seller) {
-    throw new ApiError(404, 'Seller not found')
-  }
-
-  return seller
-}
-
 export const getSellerByUserId = async userId => {
   const seller = await Seller.findOne({ user: userId })
 
@@ -249,21 +234,6 @@ export const getSellerDashboardStats = async () => {
     approvalStatistics: stats.approvalStatistics,
     recentSellers: stats.recentSellers
   }
-}
-
-export const getSellerDetails = async sellerId => {
-  const seller = await Seller.findById(sellerId)
-    .select(
-      'storeName storeSlug sellerType storeAddress description approvalStatus user profileImage createdAt'
-    )
-    .populate('user', 'name email status')
-    .lean()
-
-  if (!seller) {
-    throw new ApiError(404, 'Seller not found')
-  }
-
-  return seller
 }
 
 // Uploads a new seller image (logo or profile image) and removes the old one

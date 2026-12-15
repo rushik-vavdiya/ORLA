@@ -5,6 +5,7 @@ import {
   createReviewController,
   deleteReviewController,
   getAllReviewsForAdminController,
+  getMyReviewsController,
   getReviewByIdController,
   getReviewsController,
   setReviewVisibilityController,
@@ -20,6 +21,9 @@ import {
 const router = Router()
 
 router.get('/', getReviewsController)
+
+// The signed-in user's own reviews (before the /:reviewId routes)
+router.get('/mine', authenticate, getMyReviewsController)
 
 // Admin: see every review and show or hide it (before the /:reviewId routes)
 router.get(

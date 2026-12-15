@@ -6,6 +6,7 @@ import {
   getAllReviewsForAdmin,
   getReviewById,
   getReviews,
+  getReviewsByUser,
   setReviewVisibility,
   updateReview
 } from './review.service.js'
@@ -21,6 +22,12 @@ export const createReviewController = asyncHandler(async (req, res) => {
 
 export const getReviewsController = asyncHandler(async (req, res) => {
   const reviews = await getReviews()
+
+  return sendResponse(req, res, 200, 'Reviews fetched successfully', reviews)
+})
+
+export const getMyReviewsController = asyncHandler(async (req, res) => {
+  const reviews = await getReviewsByUser(req.auth.userId)
 
   return sendResponse(req, res, 200, 'Reviews fetched successfully', reviews)
 })

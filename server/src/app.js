@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import { requestLogger } from "./config/logger.js";
 import { notFoundMiddleware } from "./middlewares/notFound.middleware.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
+import { compressMiddleware } from "./middlewares/compress.middleware.js";
 import v1Router from "./routes/v1.routes.js";
 import { apiLimiter, corsMiddleware, helmetMiddleware } from "./config/security.js";
 
@@ -31,6 +32,7 @@ app.use(cookieParser());
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(apiLimiter);
+app.use(compressMiddleware);
 
 
 // 3. Health endpoint
