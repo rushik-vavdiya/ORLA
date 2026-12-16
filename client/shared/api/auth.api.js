@@ -38,6 +38,9 @@ export const logoutUser = () => Api.post('/auth/logout')
 export const changePassword = (passwords) =>
   Api.patch('/users/me/password', passwords)
 
+export const updateProfileDetails = (details) =>
+  Api.patch('/users/me', details)
+
 // Add or change the profile photo (form field "photo"), or remove it
 export const updateProfilePhoto = (formData) =>
   Api.patch('/users/me/photo', formData, multipartConfig)

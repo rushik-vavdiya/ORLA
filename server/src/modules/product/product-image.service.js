@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import Product from './product.model.js'
 import { ApiError } from '../../utils/ApiError.js'
 import {
@@ -7,16 +8,11 @@ import {
 
 const MAX_IMAGES = 10
 
-export const addProductImage = async ({
-  productId,
-  sellerId,
-  file,
-  altText = ''
-}) => {
+export const addProductImage = async ({ productId, sellerId, file, altText = '' }) => {
   const product = await Product.findOne({
     _id: productId,
     seller: sellerId,
-    status: { $ne: 'archived' }
+    status: mongoose.trusted({ $ne: 'archived' }) // $ne = not equal
   })
 
   if (!product) {
@@ -27,23 +23,21 @@ export const addProductImage = async ({
     throw new ApiError(400, 'Maximum 10 images allowed')
   }
 
-  const uploadedImage = await uploadToCloudinary(
-    file.buffer,
-    'markethub/products'
-  )
+  const image = await uploadToCloudinary(file.buffer, 'markethub/products')
 
   try {
     product.images.push({
-      ...uploadedImage,
-      altText,
+      url: image.url,
+      publicId: image.publicId,
+      altText: altText,
       position: product.images.length
     })
 
     await product.save()
   } catch (error) {
-    // Remove the uploaded file so it is not left behind without a product
+    // Saving failed, so remove the uploaded file
     try {
-      await deleteFromCloudinary(uploadedImage.publicId)
+      await deleteFromCloudinary(image.publicId)
     } catch {
       // Ignore cleanup failure
     }

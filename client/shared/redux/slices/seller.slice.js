@@ -4,6 +4,7 @@ import {
 import {
   applyForSellerThunk,
   approveSellerThunk,
+  getMySellerDashboardThunk,
   getMySellerProfileThunk,
   getSellerDashboardStatsThunk,
   getSellersThunk,
@@ -17,6 +18,9 @@ const initialState = {
   pendingSellers: [],
   pagination: null,
   dashboardStats: null,
+  myDashboard: null,
+  myDashboardLoading: false,
+  myDashboardError: null,
   loading: false,
   error: null
 }
@@ -96,6 +100,18 @@ const sellerSlice = createSlice({
       .addCase(getMySellerProfileThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
+      })
+      .addCase(getMySellerDashboardThunk.pending, state => {
+        state.myDashboardLoading = true
+        state.myDashboardError = null
+      })
+      .addCase(getMySellerDashboardThunk.fulfilled, (state, action) => {
+        state.myDashboardLoading = false
+        state.myDashboard = action.payload
+      })
+      .addCase(getMySellerDashboardThunk.rejected, (state, action) => {
+        state.myDashboardLoading = false
+        state.myDashboardError = action.payload
       })
 
 

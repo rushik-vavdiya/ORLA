@@ -6,7 +6,8 @@ import {
   getCategoryByIdController,
   updateCategoryController,
   deleteCategoryController,
-  addCategoryImageController,
+  uploadCategoryImageController,
+  deleteCategoryImageController,
 } from "./category.controller.js";
 
 import { authenticate, authorizeRoles } from "../../middlewares/auth.middleware.js";
@@ -20,7 +21,7 @@ import {
   createCategorySchema,
   updateCategorySchema,
   categoryIdSchema,
-  addCategoryImageSchema,
+  categoryImageSchema,
 } from "./category.validation.js";
 
 const router = Router();
@@ -60,15 +61,23 @@ router.delete(
   deleteCategoryController
 );
 
-router.post(
-  "/:categoryId/images",
+// Banner and main image (:type is "banner" or "main")
+router.put(
+  "/:categoryId/images/:type",
   authenticate,
   authorizeRoles("admin"),
-  validate(categoryIdSchema, "params"),
+  validate(categoryImageSchema, "params"),
   uploadImage.single("image"),
   validateImageFile,
-  validate(addCategoryImageSchema, "body"),
-  addCategoryImageController
+  uploadCategoryImageController
+);
+
+router.delete(
+  "/:categoryId/images/:type",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(categoryImageSchema, "params"),
+  deleteCategoryImageController
 );
 
 export default router;

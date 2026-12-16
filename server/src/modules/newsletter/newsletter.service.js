@@ -1,7 +1,14 @@
 import Newsletter from './newsletter.model.js'
 
-export const createNewsletterSignup = email =>
-  Newsletter.create({ email })
+export const createNewsletterSignup = async email => {
+  const signup = await Newsletter.create({ email: email })
 
-export const getAllNewsletterSignups = () =>
-  Newsletter.find().sort({ createdAt: -1 }).lean()
+  return signup
+}
+
+// Newest first
+export const getAllNewsletterSignups = async () => {
+  const signups = await Newsletter.find().sort({ createdAt: -1 }).lean()
+
+  return signups
+}

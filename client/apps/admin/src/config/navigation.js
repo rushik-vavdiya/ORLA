@@ -3,6 +3,7 @@ import {
   FiBriefcase,
   FiGrid,
   FiMail,
+  FiMessageCircle,
   FiSend,
   FiSettings,
   FiStar,
@@ -39,6 +40,7 @@ export const adminNavigation = [
   {
     title: 'System',
     items: [
+      { label: 'Live chat', to: `${ADMIN_BASE_PATH}/chats`, icon: FiMessageCircle, badge: 'unreadChats' },
       { label: 'Contact messages', to: `${ADMIN_BASE_PATH}/contacts`, icon: FiMail },
       { label: 'Newsletter signups', to: `${ADMIN_BASE_PATH}/newsletter`, icon: FiSend },
       { label: 'Reviews', to: `${ADMIN_BASE_PATH}/reviews`, icon: FiStar },

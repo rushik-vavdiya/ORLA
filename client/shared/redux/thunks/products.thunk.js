@@ -4,11 +4,10 @@ import {
 import {
   addProductImage,
   createProduct,
-  deleteProduct,
+  changeProductStatus,
   getAllProducts,
   getSellerProductById,
   getSellerProducts,
-  publishProduct,
   updateProduct
 } from '../../api/products.api.js'
 
@@ -51,18 +50,6 @@ export const updateProductThunk = createAsyncThunk(
   }
 )
 
-export const deleteProductThunk = createAsyncThunk(
-  'product/deleteProduct',
-  async (id, { rejectWithValue }) => {
-    try {
-      await deleteProduct(id)
-      return id
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  }
-)
-
 export const getSellerProductsThunk = createAsyncThunk(
   'product/getSellerProducts',
   async ({ page = 1, limit = 10 } = {}, { rejectWithValue }) => {
@@ -87,11 +74,11 @@ export const getSellerProductByIdThunk = createAsyncThunk(
   }
 )
 
-export const publishProductThunk = createAsyncThunk(
-  'product/publishProduct',
-  async (id, { rejectWithValue }) => {
+export const changeProductStatusThunk = createAsyncThunk(
+  'product/changeStatus',
+  async ({ id, status }, { rejectWithValue }) => {
     try {
-      const response = await publishProduct(id)
+      const response = await changeProductStatus(id, status)
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

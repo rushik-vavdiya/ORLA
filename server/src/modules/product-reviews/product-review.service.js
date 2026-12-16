@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import Product from '../product/product.model.js'
 import ProductReview from './product-review.model.js'
 import { ApiError } from '../../utils/ApiError.js'
@@ -8,9 +9,14 @@ import {
 } from '../upload/review-media.service.js'
 
 const MEDIA_FOLDER = 'orla/reviews/products'
+const VISIBLE_REVIEWS = { isHidden: mongoose.trusted({ $ne: true }) }
 
-const throwNotFound = () => {
-  throw new ApiError(404, 'Product review not found')
+const checkProductExists = async productId => {
+  const productExists = await Product.exists({ _id: productId })
+
+  if (!productExists) {
+    throw new ApiError(404, 'Product not found')
+  }
 }
 
 export const createProductReview = async ({
@@ -21,101 +27,151 @@ export const createProductReview = async ({
   comment,
   files = []
 }) => {
-  const productExists = await Product.exists({ _id: productId })
-
-  if (!productExists) {
-    throw new ApiError(404, 'Product not found')
-  }
-
-  assertMediaLimits(files.map(({ kind }) => ({ kind })))
+  await checkProductExists(productId)
+  assertMediaLimits(files)
 
   const media = await uploadReviewFiles(files, MEDIA_FOLDER)
+  let review
 
   try {
-    const review = await ProductReview.create({
-      userId,
-      productId,
-      rating,
-      headline,
-      comment,
-      media
-    })
-
-    return review.populate('userId', 'name')
+    review = await ProductReview.create({ userId, productId, rating, headline, comment, media })
   } catch (error) {
+    // Saving failed, so remove the uploaded files
     await deleteReviewMedia(media)
     throw error
   }
+
+  return review.populate('userId', 'name')
 }
 
 export const getProductReviews = async productId => {
-  const productExists = await Product.exists({ _id: productId })
+  await checkProductExists(productId)
 
-  if (!productExists) {
-    throw new ApiError(404, 'Product not found')
-  }
-
-  return ProductReview.find({ productId })
+  const reviews = await ProductReview.find({ productId: productId, ...VISIBLE_REVIEWS })
     .populate('userId', 'name')
     .sort({ createdAt: -1 })
     .lean()
+
+  return reviews
 }
 
-export const getUserProductReviews = userId =>
-  ProductReview.find({ userId })
-    .populate('productId', 'title slug images')
-    .sort({ createdAt: -1 })
-    .lean()
+export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit = 10 }) => {
+  const productIds = await Product.distinct('_id', { seller: sellerId })
+  const filter = { productId: mongoose.trusted({ $in: productIds }) }
+  const [reviews, totalReviews] = await Promise.all([
+    ProductReview.find(filter)
+      .populate('userId', 'name')
+      .populate('productId', 'title slug')
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    ProductReview.countDocuments(filter)
+  ])
 
-export const getProductReviewById = async reviewId => {
-  const review = await ProductReview.findById(reviewId)
+  return {
+    reviews,
+    pagination: {
+      page,
+      limit,
+      totalReviews,
+      totalPages: Math.ceil(totalReviews / limit),
+      hasNextPage: page * limit < totalReviews,
+      hasPrevPage: page > 1
+    }
+  }
+}
+
+export const setProductReviewVisibility = async ({ reviewId, sellerId, isHidden }) => {
+  const productIds = await Product.distinct('_id', { seller: sellerId })
+  const review = await ProductReview.findOneAndUpdate(
+    { _id: reviewId, productId: mongoose.trusted({ $in: productIds }) },
+    { $set: { isHidden } },
+    { new: true, runValidators: true }
+  )
     .populate('userId', 'name')
-    .populate('productId', 'title slug images')
-    .lean()
+    .populate('productId', 'title slug')
 
-  if (!review) throwNotFound()
+  if (!review) {
+    throw new ApiError(404, 'Product review not found')
+  }
 
   return review
 }
 
-export const updateProductReview = async (
-  reviewId,
-  userId,
-  { rating, headline, comment, removeMedia = [], files = [] }
-) => {
-  const review = await ProductReview.findOne({ _id: reviewId, userId })
+export const getUserProductReviews = async userId => {
+  const reviews = await ProductReview.find({ userId: userId })
+    .populate('productId', 'title slug images')
+    .sort({ createdAt: -1 })
+    .lean()
 
-  if (!review) throwNotFound()
+  return reviews
+}
 
-  // Keep the files that were not removed, then add the new ones
-  const removed = review.media.filter(item => removeMedia.includes(item.publicId))
-  const kept = review.media.filter(item => !removeMedia.includes(item.publicId))
+export const getProductReviewById = async reviewId => {
+  const review = await ProductReview.findOne({ _id: reviewId, ...VISIBLE_REVIEWS })
+    .populate('userId', 'name')
+    .populate('productId', 'title slug images')
+    .lean()
 
-  assertMediaLimits([...kept, ...files.map(({ kind }) => ({ kind }))])
+  if (!review) {
+    throw new ApiError(404, 'Product review not found')
+  }
 
-  const added = await uploadReviewFiles(files, MEDIA_FOLDER)
+  return review
+}
+
+export const updateProductReview = async (reviewId, userId, data) => {
+  const { rating, headline, comment, removeMedia = [], files = [] } = data
+
+  const review = await ProductReview.findOne({ _id: reviewId, userId: userId })
+
+  if (!review) {
+    throw new ApiError(404, 'Product review not found')
+  }
+
+  // Split the old files into "keep" and "remove"
+  const keptFiles = []
+  const removedFiles = []
+
+  for (const item of review.media) {
+    if (removeMedia.includes(item.publicId)) {
+      removedFiles.push(item)
+    } else {
+      keptFiles.push(item)
+    }
+  }
+
+  assertMediaLimits(keptFiles.concat(files))
+
+  const newFiles = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
+    // Change only the fields that were sent
     if (rating !== undefined) review.rating = rating
     if (headline !== undefined) review.headline = headline
     if (comment !== undefined) review.comment = comment
-    review.media = [...kept.map(item => item.toObject()), ...added]
+
+    const keptObjects = keptFiles.map(item => item.toObject())
+    review.media = keptObjects.concat(newFiles)
 
     await review.save()
   } catch (error) {
-    await deleteReviewMedia(added)
+    await deleteReviewMedia(newFiles)
     throw error
   }
 
-  await deleteReviewMedia(removed)
+  await deleteReviewMedia(removedFiles)
 
   return review.populate('userId', 'name')
 }
 
 export const deleteProductReview = async (reviewId, userId) => {
-  const review = await ProductReview.findOneAndDelete({ _id: reviewId, userId })
+  const review = await ProductReview.findOneAndDelete({ _id: reviewId, userId: userId })
 
-  if (!review) throwNotFound()
+  if (!review) {
+    throw new ApiError(404, 'Product review not found')
+  }
 
   await deleteReviewMedia(review.media)
 

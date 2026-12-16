@@ -11,6 +11,15 @@ export const sellerReviewIdSchema = z.object({
   reviewId: objectId
 }).strict()
 
+export const sellerReviewListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10)
+}).strict()
+
+export const sellerReviewVisibilitySchema = z.object({
+  isHidden: z.boolean()
+}).strict()
+
 export const createSellerReviewSchema = z.object({
   sellerId: objectId,
   rating,

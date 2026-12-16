@@ -12,8 +12,7 @@ import {
   getSellerProductsController,
   getSellerProductByIdController,
   updateProductController,
-  archiveProductController,
-  publishProductController,
+  changeProductStatusController,
   addProductImageController
 } from './product.controller.js'
 
@@ -31,6 +30,7 @@ import {
   createProductSchema,
   productIdSchema,
   updateProductSchema,
+  productStatusSchema,
   getSellerProductsQuerySchema,
   getAllProductsQuerySchema,
   productSlugSchema,
@@ -87,9 +87,10 @@ router.patch(
 )
 
 router.patch(
-  '/:productId/publish',
+  '/:productId/status',
   validate(productIdSchema, 'params'),
-  publishProductController
+  validate(productStatusSchema, 'body'),
+  changeProductStatusController
 )
 
 router.post(
@@ -99,12 +100,6 @@ router.post(
   validateImageFile,
   validate(addProductImageSchema, 'body'),
   addProductImageController
-)
-
-router.delete(
-  '/:productId',
-  validate(productIdSchema, 'params'),
-  archiveProductController
 )
 
 export default router

@@ -12,6 +12,7 @@ import {
   refreshThunk,
   registerThunk,
   removeProfilePhotoThunk,
+  updateProfileDetailsThunk,
   updateProfilePhotoThunk
 } from '../thunks/auth.thunk.js'
 
@@ -131,6 +132,9 @@ const authSlice = createSlice({
       .addCase(logoutThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload || action.error.message
+      })
+      .addCase(updateProfileDetailsThunk.fulfilled, (state, action) => {
+        if (state.user) Object.assign(state.user, action.payload)
       })
 
       // A new or removed profile photo updates the signed-in user

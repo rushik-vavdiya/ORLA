@@ -1,6 +1,14 @@
 import Contact from './contact.model.js'
 
-export const createContact = contactData => Contact.create(contactData)
+export const createContact = async contactData => {
+  const contact = await Contact.create(contactData)
 
-export const getAllContacts = () =>
-  Contact.find().sort({ createdAt: -1 }).lean()
+  return contact
+}
+
+// Newest first
+export const getAllContacts = async () => {
+  const contacts = await Contact.find().sort({ createdAt: -1 }).lean()
+
+  return contacts
+}

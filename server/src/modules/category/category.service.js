@@ -4,27 +4,24 @@ import Product from '../product/product.model.js'
 import Category from './category.model.js'
 
 const CATEGORY_LIST_FIELDS =
-  'userId name slug description parent bannerImage mainImage images status createdAt updatedAt'
+  'userId name slug description parent bannerImage mainImage status createdAt updatedAt'
 
-// Makes sure the parent category exists and is active
+// The parent category must exist and be active
 const checkParentCategory = async parentId => {
-  const parentCategory = await Category.findOne({
-    _id: parentId,
-    status: 'active'
-  })
+  const parent = await Category.findOne({ _id: parentId, status: 'active' })
 
-  if (!parentCategory) {
+  if (!parent) {
     throw new ApiError(400, 'Parent category not found or inactive')
   }
 }
 
-// Throws if any of the category ids does not exist or is not active
+// All the given category ids must be active (products use this)
 export const checkActiveCategories = async (
   categoryIds,
   message = 'One or more categories are invalid or inactive'
 ) => {
   const activeCount = await Category.countDocuments({
-    _id: mongoose.trusted({ $in: categoryIds }),
+    _id: mongoose.trusted({ $in: categoryIds }), // $in means "any of these"
     status: 'active'
   })
 
@@ -34,37 +31,41 @@ export const checkActiveCategories = async (
 }
 
 export const createCategory = async ({ userId, name, slug, description, parent }) => {
-  const existingCategory = await Category.findOne({ slug })
+  const existingCategory = await Category.findOne({ slug: slug })
 
   if (existingCategory) {
     throw new ApiError(400, 'Category with this slug already exists')
   }
 
+  let parentId = null
+
   if (parent) {
     await checkParentCategory(parent)
+    parentId = parent
   }
 
-  return Category.create({
+  const category = await Category.create({
     userId,
     name,
     slug,
     description,
-    parent: parent ?? null
+    parent: parentId
   })
+
+  return category
 }
 
 export const getCategories = async () => {
-  return Category.find({ status: 'active' })
+  const categories = await Category.find({ status: 'active' })
     .select(CATEGORY_LIST_FIELDS)
-    .sort({ name: 1 })
+    .sort({ name: 1 }) // A to Z
     .lean()
+
+  return categories
 }
 
 export const getCategoryById = async categoryId => {
-  const category = await Category.findOne({
-    _id: categoryId,
-    status: 'active'
-  }).lean()
+  const category = await Category.findOne({ _id: categoryId, status: 'active' }).lean()
 
   if (!category) {
     throw new ApiError(404, 'Category not found or inactive')
@@ -80,20 +81,22 @@ export const updateCategory = async (categoryId, updateData) => {
     throw new ApiError(404, 'Category not found')
   }
 
-  if (updateData.parent != null) {
-    const isOwnParent = updateData.parent.toString() === category._id.toString()
-
-    if (isOwnParent) {
+  if (updateData.parent) {
+    if (updateData.parent.toString() === category._id.toString()) {
       throw new ApiError(400, 'A category cannot be its own parent')
     }
 
     await checkParentCategory(updateData.parent)
   }
 
+  // Copy the new values onto the category
   Object.assign(category, updateData)
-  return category.save()
+  await category.save()
+
+  return category
 }
 
+// We do not remove the category, we only make it inactive
 export const deleteCategory = async categoryId => {
   const category = await Category.findById(categoryId)
 
@@ -101,27 +104,20 @@ export const deleteCategory = async categoryId => {
     throw new ApiError(404, 'Category not found')
   }
 
-  const hasActiveChild = await Category.exists({
-    parent: categoryId,
-    status: 'active'
-  })
+  const hasActiveChild = await Category.exists({ parent: categoryId, status: 'active' })
 
   if (hasActiveChild) {
-    throw new ApiError(
-      409,
-      'Cannot deactivate category with active child categories'
-    )
+    throw new ApiError(409, 'Cannot deactivate category with active child categories')
   }
 
-  const hasActiveProduct = await Product.exists({
-    categories: categoryId,
-    status: 'active'
-  })
+  const hasActiveProduct = await Product.exists({ categories: categoryId, status: 'active' })
 
   if (hasActiveProduct) {
     throw new ApiError(409, 'Cannot deactivate category with active products')
   }
 
   category.status = 'inactive'
-  return category.save()
+  await category.save()
+
+  return category
 }

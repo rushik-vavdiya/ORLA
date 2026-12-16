@@ -35,6 +35,7 @@ export const corsMiddleware = cors({
     "Content-Type",
     "Authorization",
     "X-Request-ID",
+    "X-Chat-Guest",
   ],
 
   optionsSuccessStatus: 204,

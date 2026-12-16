@@ -1,4 +1,4 @@
-import { Api } from './client.js'
+import { Api, multipartConfig } from './client.js'
 
 export const getAllProducts = (page = 1, limit = 10, params = {}) =>
   Api.get('/products/all', { params: { page, limit, ...params } })
@@ -22,23 +22,21 @@ export const createProduct = productData =>
 export const updateProduct = (id, productData) =>
   Api.patch(`/products/${id}`, productData)
 
-export const deleteProduct = id => Api.delete(`/products/${id}`)
-
 export const getSellerProducts = (page = 1, limit = 10) =>
   Api.get(`/products?page=${page}&limit=${limit}`)
 
 export const getSellerProductById = productId =>
   Api.get(`/products/${productId}`)
 
-export const publishProduct = id =>
-  Api.patch(`/products/${id}/publish`)
+export const changeProductStatus = (id, status) =>
+  Api.patch(`/products/${id}/status`, { status })
 
 export const addProductImage = (id, file, altText = '') => {
   const formData = new FormData()
   formData.append('image', file)
   formData.append('altText', altText)
 
-  return Api.post(`/products/${id}/images`, formData)
+  return Api.post(`/products/${id}/images`, formData, multipartConfig)
 }
 
 // One best product per seller: most ordered, most reviewed, best rated

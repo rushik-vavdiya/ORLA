@@ -8,46 +8,49 @@ import { ApiError } from '../../utils/ApiError.js'
 const PRODUCT_FIELDS =
   'title slug images status sku pricePaise compareAtPricePaise stockQuantity trackInventory'
 
-const emptyCart = () => ({ items: [], subtotalPaise: 0, totalItems: 0 })
-
-const isValidPrice = price => Number.isInteger(price) && price > 0
-
-// Two variant ids are the same when both are empty or both have the same value
-const isSameVariant = (variantA, variantB) => {
-  if (variantA == null || variantB == null) return variantA == variantB
-
-  return variantA.toString() === variantB.toString()
+// A price must be a whole number above 0
+const isValidPrice = price => {
+  return Number.isInteger(price) && price > 0
 }
 
-// Uses the price and stock saved on the product itself (for products without variants)
-const productToVariant = product => ({
-  _id: null,
-  sku: product.sku,
-  pricePaise: product.pricePaise,
-  compareAtPricePaise: product.compareAtPricePaise,
-  stockQuantity: product.stockQuantity,
-  trackInventory: product.trackInventory
-})
+// Two variant ids are the same when both are empty, or both have the same value
+const isSameVariant = (first, second) => {
+  if (first == null || second == null) {
+    return first == second
+  }
 
-// Finds a product and checks that the chosen variant can be bought
+  return first.toString() === second.toString()
+}
+
+// A product without variants uses its own price and stock
+const productToVariant = product => {
+  return {
+    _id: null,
+    sku: product.sku,
+    pricePaise: product.pricePaise,
+    compareAtPricePaise: product.compareAtPricePaise,
+    stockQuantity: product.stockQuantity,
+    trackInventory: product.trackInventory
+  }
+}
+
+// Finds the product and the chosen variant, and checks they can be bought
 const getValidProductVariant = async (productId, variantId) => {
-  const isBadProductId = !mongoose.isValidObjectId(productId)
-  const isBadVariantId = variantId != null && !mongoose.isValidObjectId(variantId)
-
-  if (isBadProductId || isBadVariantId) {
+  if (!mongoose.isValidObjectId(productId)) {
     throw new ApiError(400, 'Invalid product or variant ID')
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    status: 'active'
-  }).select(PRODUCT_FIELDS)
+  if (variantId != null && !mongoose.isValidObjectId(variantId)) {
+    throw new ApiError(400, 'Invalid product or variant ID')
+  }
+
+  const product = await Product.findOne({ _id: productId, status: 'active' }).select(PRODUCT_FIELDS)
 
   if (!product) {
     throw new ApiError(404, 'Product not found or unavailable')
   }
 
-  const hasVariants = await Variant.exists({ productId })
+  const hasVariants = await Variant.exists({ productId: productId })
 
   // Product without variants: buy it as it is
   if (!hasVariants) {
@@ -66,13 +69,13 @@ const getValidProductVariant = async (productId, variantId) => {
     throw new ApiError(400, 'Variant ID is required for products with variants')
   }
 
-  const variantRecord = await Variant.findOne({ _id: variantId, productId })
+  const savedVariant = await Variant.findOne({ _id: variantId, productId: productId })
 
-  if (!variantRecord) {
+  if (!savedVariant) {
     throw new ApiError(404, 'Product variant not found')
   }
 
-  const variant = toBuyable(variantRecord)
+  const variant = toBuyable(savedVariant)
 
   if (!isValidPrice(variant.pricePaise)) {
     throw new ApiError(400, 'Product has an invalid price')
@@ -81,38 +84,55 @@ const getValidProductVariant = async (productId, variantId) => {
   return { product, variant }
 }
 
-// Checks the quantity, and the stock when inventory tracking is on
-const validateStock = (variant, quantity) => {
+const checkQuantity = quantity => {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
     throw new ApiError(400, 'Quantity must be between 1 and 99')
   }
+}
+
+// Checks the quantity, and the stock when stock is tracked
+const validateStock = (variant, quantity) => {
+  checkQuantity(quantity)
 
   if (variant.trackInventory && variant.stockQuantity < quantity) {
     throw new ApiError(409, 'Insufficient stock')
   }
 }
 
-// Gets the user's cart, or creates it (one cart per user)
+// Each user has one cart. Create it if it does not exist yet.
 const getOrCreateCart = async userId => {
   try {
-    return await Cart.findOneAndUpdate(
+    const cart = await Cart.findOneAndUpdate(
       { user: userId },
       { $setOnInsert: { user: userId, items: [] } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     )
+
+    return cart
   } catch (error) {
-    // Two first requests at the same time: the other one created the cart already
+    // 11000 = two requests at once, and the other one created the cart
     if (error.code === 11000) {
       const cart = await Cart.findOne({ user: userId })
 
-      if (cart) return cart
+      if (cart) {
+        return cart
+      }
     }
 
     throw error
   }
 }
 
-// Finds a cart item or throws 404
+const findCart = async userId => {
+  const cart = await Cart.findOne({ user: userId })
+
+  if (!cart) {
+    throw new ApiError(404, 'Cart not found')
+  }
+
+  return cart
+}
+
 const findCartItem = (cart, itemId) => {
   const item = cart.items.id(itemId)
 
@@ -123,24 +143,36 @@ const findCartItem = (cart, itemId) => {
   return item
 }
 
-// Turns one saved cart item into the object sent to the client (null if it cannot be shown)
-// variantsById holds the variants of all cart items
+// Makes one line of the cart for the client. Returns null if it cannot be shown.
 const buildCartLine = (item, variantsById) => {
   const product = item.product
 
-  if (!product || product.status !== 'active') return null
-
-  let variant
-
-  if (item.variant == null) {
-    variant = { ...productToVariant(product), name: '' }
-  } else {
-    const variantRecord = variantsById.get(item.variant.toString())
-
-    variant = variantRecord && toBuyable(variantRecord)
+  if (!product || product.status !== 'active') {
+    return null
   }
 
-  if (!variant || variant.pricePaise == null) return null
+  let variant = null
+
+  if (item.variant == null) {
+    variant = productToVariant(product)
+    variant.name = ''
+  } else {
+    const savedVariant = variantsById.get(item.variant.toString())
+
+    if (savedVariant) {
+      variant = toBuyable(savedVariant)
+    }
+  }
+
+  if (!variant || variant.pricePaise == null) {
+    return null
+  }
+
+  let image = null
+
+  if (product.images && product.images[0]) {
+    image = product.images[0].url
+  }
 
   return {
     itemId: item._id,
@@ -148,7 +180,7 @@ const buildCartLine = (item, variantsById) => {
     variantId: variant._id,
     title: product.title,
     slug: product.slug,
-    image: product.images?.[0]?.url ?? null,
+    image: image,
     name: variant.name,
     sku: variant.sku,
     pricePaise: variant.pricePaise,
@@ -160,68 +192,72 @@ const buildCartLine = (item, variantsById) => {
   }
 }
 
-// GET CART WITH CURRENT PRODUCT DETAILS AND PRICES
+// The cart with the latest product details and prices
 export const getCart = async userId => {
   const cart = await Cart.findOne({ user: userId })
     .populate({ path: 'items.product', select: PRODUCT_FIELDS })
     .lean()
 
-  if (!cart) return emptyCart()
+  if (!cart) {
+    return { items: [], subtotalPaise: 0, totalItems: 0 }
+  }
 
-  const variantIds = cart.items
-    .map(item => item.variant)
-    .filter(Boolean)
+  // Load all the variants of the cart in one query
+  const variantIds = []
 
-  const variants = await Variant.find({
-    _id: mongoose.trusted({ $in: variantIds })
-  }).lean()
+  for (const item of cart.items) {
+    if (item.variant) {
+      variantIds.push(item.variant)
+    }
+  }
 
-  const variantsById = new Map(
-    variants.map(variant => [variant._id.toString(), variant])
-  )
+  const variants = await Variant.find({ _id: mongoose.trusted({ $in: variantIds }) }).lean()
+
+  // A Map lets us find a variant quickly by its id
+  const variantsById = new Map()
+
+  for (const variant of variants) {
+    variantsById.set(variant._id.toString(), variant)
+  }
 
   const items = []
   let subtotalPaise = 0
   let totalItems = 0
 
-  for (const cartItem of cart.items) {
-    const line = buildCartLine(cartItem, variantsById)
+  for (const item of cart.items) {
+    const line = buildCartLine(item, variantsById)
 
-    if (!line) continue
-
-    items.push(line)
-    subtotalPaise += line.lineTotalPaise
-    totalItems += line.quantity
+    if (line) {
+      items.push(line)
+      subtotalPaise = subtotalPaise + line.lineTotalPaise
+      totalItems = totalItems + line.quantity
+    }
   }
 
   return { items, subtotalPaise, totalItems }
 }
 
-// ADD ITEM TO CART
 export const addToCart = async ({ userId, productId, variantId, quantity }) => {
-  validateStock({ trackInventory: false }, quantity)
+  checkQuantity(quantity)
 
-  const { product, variant } = await getValidProductVariant(
-    productId,
-    variantId
-  )
-
+  const { product, variant } = await getValidProductVariant(productId, variantId)
   const cart = await getOrCreateCart(userId)
 
-  const existingItem = cart.items.find(
-    item =>
-      item.product.toString() === product._id.toString() &&
-      isSameVariant(item.variant, variant._id)
-  )
+  // Is this product (with this variant) already in the cart?
+  const existingItem = cart.items.find(item => {
+    const sameProduct = item.product.toString() === product._id.toString()
 
-  const newQuantity = existingItem ? existingItem.quantity + quantity : quantity
-
-  validateStock(variant, newQuantity)
+    return sameProduct && isSameVariant(item.variant, variant._id)
+  })
 
   if (existingItem) {
+    const newQuantity = existingItem.quantity + quantity
+
+    validateStock(variant, newQuantity)
     existingItem.quantity = newQuantity
   } else {
-    cart.items.push({ product: product._id, variant: variant._id, quantity })
+    validateStock(variant, quantity)
+    cart.items.push({ product: product._id, variant: variant._id, quantity: quantity })
   }
 
   await cart.save()
@@ -229,14 +265,8 @@ export const addToCart = async ({ userId, productId, variantId, quantity }) => {
   return getCart(userId)
 }
 
-// UPDATE CART ITEM QUANTITY
 export const updateCartItem = async ({ userId, itemId, quantity }) => {
-  const cart = await Cart.findOne({ user: userId })
-
-  if (!cart) {
-    throw new ApiError(404, 'Cart not found')
-  }
-
+  const cart = await findCart(userId)
   const item = findCartItem(cart, itemId)
 
   const { variant } = await getValidProductVariant(item.product, item.variant)
@@ -248,18 +278,12 @@ export const updateCartItem = async ({ userId, itemId, quantity }) => {
   return getCart(userId)
 }
 
-// REMOVE ONE CART ITEM
 export const removeCartItem = async ({ userId, itemId }) => {
   if (!mongoose.isValidObjectId(itemId)) {
     throw new ApiError(400, 'Invalid cart item ID')
   }
 
-  const cart = await Cart.findOne({ user: userId })
-
-  if (!cart) {
-    throw new ApiError(404, 'Cart not found')
-  }
-
+  const cart = await findCart(userId)
   const item = findCartItem(cart, itemId)
 
   item.deleteOne()
@@ -268,11 +292,12 @@ export const removeCartItem = async ({ userId, itemId }) => {
   return getCart(userId)
 }
 
-// CLEAR ENTIRE CART
 export const clearCart = async userId => {
   const cart = await Cart.findOne({ user: userId })
 
-  if (!cart) return emptyCart()
+  if (!cart) {
+    return { items: [], subtotalPaise: 0, totalItems: 0 }
+  }
 
   cart.items = []
   await cart.save()

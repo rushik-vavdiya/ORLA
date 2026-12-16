@@ -1,21 +1,43 @@
 import { Router } from 'express'
 import { authenticate } from '../../middlewares/auth.middleware.js'
+import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 import {
   createSellerReviewController,
   deleteSellerReviewController,
+  getSellerManagedReviewsController,
   getMySellerReviewController,
   getSellerReviewsController,
+  setSellerReviewVisibilityController,
   updateSellerReviewController
 } from './seller-review.controller.js'
 import {
   createSellerReviewSchema,
+  sellerReviewListQuerySchema,
   sellerIdSchema,
   sellerReviewIdSchema,
+  sellerReviewVisibilitySchema,
   updateSellerReviewSchema
 } from './seller-review.validation.js'
 
 const router = Router()
+
+router.get(
+  '/manage',
+  authenticate,
+  requireApprovedSeller,
+  validate(sellerReviewListQuerySchema, 'query'),
+  getSellerManagedReviewsController
+)
+
+router.patch(
+  '/manage/:reviewId/visibility',
+  authenticate,
+  requireApprovedSeller,
+  validate(sellerReviewIdSchema, 'params'),
+  validate(sellerReviewVisibilitySchema, 'body'),
+  setSellerReviewVisibilityController
+)
 
 router.get(
   '/store/:sellerId',

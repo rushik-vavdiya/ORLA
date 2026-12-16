@@ -110,29 +110,21 @@ export const updateProductController = asyncHandler(
   }
 );
 
-export const archiveProductController = asyncHandler(
-  async (req, res) => {
-    const product = await changeProductStatus({
-      productId: req.validated.params.productId,
-      sellerId: req.seller._id,
-      status: "archived",
-    });
+export const changeProductStatusController = asyncHandler(async (req, res) => {
+  const product = await changeProductStatus({
+    productId: req.validated.params.productId,
+    sellerId: req.seller._id,
+    status: req.validated.body.status,
+  });
 
-    return sendResponse(req, res, 200, "Product archived successfully", product);
-  }
-);
-
-export const publishProductController = asyncHandler(
-  async (req, res) => {
-    const product = await changeProductStatus({
-      productId: req.validated.params.productId,
-      sellerId: req.seller._id,
-      status: "active",
-    });
-
-    return sendResponse(req, res, 200, "Product published successfully", product);
-  }
-);
+  return sendResponse(
+    req,
+    res,
+    200,
+    `Product status changed to ${product.status}`,
+    product
+  );
+});
 
 export const addProductImageController = asyncHandler(
   async (req, res) => {

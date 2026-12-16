@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { FiBox, FiEdit2, FiLayers, FiPlus } from 'react-icons/fi'
+import { FiBox, FiChevronDown, FiEdit2, FiLayers, FiPlus } from 'react-icons/fi'
 import {
-  deleteProductThunk,
-  getSellerProductsThunk,
-  publishProductThunk
+  changeProductStatusThunk,
+  getSellerProductsThunk
 } from '@shared/redux/thunks/products.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
-import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
 
 const STATUS_STYLES = {
@@ -44,28 +42,37 @@ const GetAllProducts = () => {
     dispatch(getSellerProductsThunk({ page, limit: 10 })).then(() => setLoaded(true))
   }, [dispatch, page])
 
-  // Publish or archive, then reload the list so the status is up to date
-  const changeStatus = async (thunk, product) => {
+  const changeStatus = async (product, status) => {
     setMessage('')
-    const result = await dispatch(thunk(product._id))
+    const result = await dispatch(changeProductStatusThunk({
+      id: product._id,
+      status
+    }))
 
     if (result.error) {
       setMessage(result.payload || 'Something went wrong')
       return
     }
 
-    dispatch(getSellerProductsThunk({ page, limit: 10 }))
+    const refreshed = await dispatch(getSellerProductsThunk({ page, limit: 10 }))
+    if (refreshed.error) {
+      setMessage(refreshed.payload || 'Status updated, but the product list could not refresh')
+    }
   }
 
-  const handleArchive = async product => {
-    const ok = await confirm({
-      title: `Archive ${product.title}?`,
-      message: 'It will be removed from the store. You can restore it later.',
-      confirmLabel: 'Archive'
-    })
-    if (ok) {
-      changeStatus(deleteProductThunk, product)
+  const handleStatusChange = async (product, status) => {
+    if (status === product.status) return
+
+    if (status === 'archived') {
+      const ok = await confirm({
+        title: `Archive ${product.title}?`,
+        message: 'It will be removed from the store. You can restore it later.',
+        confirmLabel: 'Archive'
+      })
+      if (!ok) return
     }
+
+    await changeStatus(product, status)
   }
 
   const firstRow = pagination ? (pagination.page - 1) * pagination.limit + 1 : 0
@@ -137,7 +144,30 @@ const GetAllProducts = () => {
                   </td>
 
                   <td data-label='Status' className='px-4 py-4 sm:px-6'>
-                    <StatusPill {...style} className='capitalize'>{product.status}</StatusPill>
+                    <div className={`relative inline-flex items-center rounded-full border border-line ${style.pill} transition-colors focus-within:border-clay focus-within:ring-2 focus-within:ring-clay/20 ${loading ? 'opacity-60' : 'hover:border-ink/30'}`}>
+                      <span
+                        aria-hidden='true'
+                        className={`pointer-events-none absolute left-3 size-1.5 rounded-full ${style.dot}`}
+                      />
+                      <label className='sr-only' htmlFor={`status-${product._id}`}>
+                        Change status for {product.title}
+                      </label>
+                      <select
+                        id={`status-${product._id}`}
+                        value={product.status}
+                        onChange={event => handleStatusChange(product, event.target.value)}
+                        disabled={loading}
+                        className='min-w-[118px] cursor-pointer appearance-none rounded-full bg-transparent py-2 pl-7 pr-9 text-xs font-semibold capitalize focus:outline-none disabled:cursor-not-allowed'
+                      >
+                        <option value='draft'>Draft</option>
+                        <option value='active'>Active</option>
+                        <option value='archived'>Archived</option>
+                      </select>
+                      <FiChevronDown
+                        aria-hidden='true'
+                        className='pointer-events-none absolute right-3 size-3.5 text-ink-soft'
+                      />
+                    </div>
                   </td>
 
                   <td data-label='Price' data-end className='whitespace-nowrap px-4 py-4 sm:px-6'>
@@ -179,26 +209,6 @@ const GetAllProducts = () => {
                           <FiEdit2 aria-hidden='true' className='size-3.5' />
                           Edit
                         </Link>
-                      )}
-                      {product.status === 'draft' && (
-                        <button
-                          type='button'
-                          onClick={() => changeStatus(publishProductThunk, product)}
-                          disabled={loading}
-                          className={`${actionButtonClass} border-ok/30 text-ok hover:border-ok hover:bg-ok hover:text-white`}
-                        >
-                          Publish
-                        </button>
-                      )}
-                      {product.status === 'active' && (
-                        <button
-                          type='button'
-                          onClick={() => handleArchive(product)}
-                          disabled={loading}
-                          className={`${actionButtonClass} border-bad/30 text-bad hover:border-bad hover:bg-bad hover:text-white`}
-                        >
-                          Archive
-                        </button>
                       )}
                     </div>
                   </td>

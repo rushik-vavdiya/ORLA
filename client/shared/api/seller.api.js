@@ -29,3 +29,9 @@ export const suspendSeller = sellerId =>
 
 export const getSellerDashboardStats = () =>
   Api.get('/sellers/admin/dashboard')
+
+export const getMySellerDashboard = () =>
+  Api.get('/sellers/dashboard')
+
+export const getMySellerFollowers = (params = {}) =>
+  Api.get('/sellers/followers', { params })

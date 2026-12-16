@@ -5,6 +5,7 @@ import {
   changeUserStatus,
   getUsers,
   changePassword,
+  updateUserProfile,
   updateProfilePhoto,
   removeProfilePhoto,
 } from "./user.service.js";
@@ -28,6 +29,15 @@ export const getMe = asyncHandler(async (req, res) => {
   const user = await getUserById(req.auth.userId);
 
   sendResponse(req, res, 200, "User profile retrieved successfully", { user });
+});
+
+export const updateMyProfileController = asyncHandler(async (req, res) => {
+  const user = await updateUserProfile({
+    userId: req.auth.userId,
+    ...req.validated.body,
+  });
+
+  sendResponse(req, res, 200, "Profile details updated successfully", { user });
 });
 
 export const block = asyncHandler(async (req, res) => {

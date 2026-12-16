@@ -11,7 +11,7 @@ import {
   getRefreshTokenExpiry
 } from './token.service.js'
 
-// Creates a new refresh-token session and returns the plain refresh token
+// Saves a new login session and returns its refresh token
 const createSession = async userId => {
   const refreshToken = generateRefreshToken()
 
@@ -21,19 +21,39 @@ const createSession = async userId => {
     expiresAt: getRefreshTokenExpiry()
   })
 
-  return { refreshToken, sessionId: session._id }
+  return { refreshToken: refreshToken, sessionId: session._id }
 }
 
 // The user fields that are safe to send to the client
-const toAuthUser = user => ({
-  id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  avatar: user.profileImage?.url ?? null
-})
+const toAuthUser = user => {
+  let avatar = null
 
-// Login
+  if (user.profileImage && user.profileImage.url) {
+    avatar = user.profileImage.url
+  }
+
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    avatar: avatar
+  }
+}
+
+// What the client receives after a successful login
+const startLogin = async user => {
+  const accessToken = generateAccessToken(user)
+  const session = await createSession(user._id)
+
+  return {
+    accessToken: accessToken,
+    refreshToken: session.refreshToken,
+    user: toAuthUser(user)
+  }
+}
+
+// Login with email and password
 export const loginUser = async ({ email, password }) => {
   const user = await User.findByEmail(email).select('+password')
 
@@ -45,105 +65,110 @@ export const loginUser = async ({ email, password }) => {
     throw new ApiError(403, 'Your account is not active')
   }
 
-  // Google-only accounts have no password to compare against
-  const passwordMatches =
-    Boolean(user.password) && (await bcrypt.compare(password, user.password))
+  // Google-only accounts have no password
+  if (!user.password) {
+    throw new ApiError(401, 'Invalid email or password')
+  }
+
+  const passwordMatches = await bcrypt.compare(password, user.password)
 
   if (!passwordMatches) {
     throw new ApiError(401, 'Invalid email or password')
   }
 
-  const accessToken = generateAccessToken(user)
-  const session = await createSession(user._id)
+  return startLogin(user)
+}
 
-  return {
-    accessToken,
-    refreshToken: session.refreshToken,
-    user: toAuthUser(user)
+// Creates an account for someone who signs in with Google the first time
+const createGoogleUser = async google => {
+  // We never connect Google to an existing email account automatically
+  const emailUser = await User.findByEmail(google.email)
+
+  if (emailUser) {
+    throw new ApiError(
+      409,
+      'An account with this email already exists. Please sign in with your email and password'
+    )
+  }
+
+  let name = google.name.trim().slice(0, 80)
+
+  if (!name) {
+    name = google.email.split('@')[0]
+  }
+
+  try {
+    const user = await User.create({
+      name: name,
+      email: google.email,
+      googleId: google.googleId
+    })
+
+    return user
+  } catch (error) {
+    // 11000 = already saved. Two logins came at once and the other one won.
+    if (error.code !== 11000) {
+      throw error
+    }
+
+    const user = await User.findOne({ googleId: google.googleId })
+
+    if (!user) {
+      throw new ApiError(409, 'An account with this email already exists')
+    }
+
+    return user
   }
 }
 
-// Google login: sign in, or create a new account for a first-time Google user.
-// An existing email/password account is never linked automatically.
 export const googleLoginUser = async ({ credential }) => {
   const google = await verifyGoogleToken(credential)
 
   let user = await User.findOne({ googleId: google.googleId })
 
   if (!user) {
-    if (await User.findByEmail(google.email)) {
-      throw new ApiError(
-        409,
-        'An account with this email already exists. Please sign in with your email and password'
-      )
-    }
-
-    try {
-      user = await User.create({
-        name: google.name.trim().slice(0, 80) || google.email.split('@')[0],
-        email: google.email,
-        googleId: google.googleId
-      })
-    } catch (error) {
-      // Two first-time logins at once: the other request created the account
-      if (error.code !== 11000) throw error
-
-      user = await User.findOne({ googleId: google.googleId })
-
-      if (!user) {
-        throw new ApiError(409, 'An account with this email already exists')
-      }
-    }
+    user = await createGoogleUser(google)
   }
 
   if (user.status !== 'active') {
     throw new ApiError(403, 'Your account is not active')
   }
 
-  const accessToken = generateAccessToken(user)
-  const session = await createSession(user._id)
-
-  return {
-    accessToken,
-    refreshToken: session.refreshToken,
-    user: toAuthUser(user)
-  }
+  return startLogin(user)
 }
 
-// Refresh access token and rotate refresh token
+// Gives a new access token and a new refresh token. The old one stops working.
 export const refreshUserSession = async refreshToken => {
   const tokenHash = hashRefreshToken(refreshToken)
 
-  const existingSession = await Session.findOne({
+  const oldSession = await Session.findOne({
     refreshTokenHash: tokenHash
   }).select('+refreshTokenHash')
 
-  if (!existingSession) {
+  if (!oldSession) {
     throw new ApiError(401, 'Invalid refresh token')
   }
 
-  // A used token was sent again, so revoke every session of this user
-  if (existingSession.revokedAt) {
+  // An already used token means it may be stolen: log out everywhere
+  if (oldSession.revokedAt) {
     await Session.updateMany(
-      { user: existingSession.user, revokedAt: null },
+      { user: oldSession.user, revokedAt: null },
       { $set: { revokedAt: new Date() } }
     )
 
     throw new ApiError(401, 'Refresh token reuse detected. Please log in again')
   }
 
-  if (existingSession.expiresAt <= new Date()) {
+  if (oldSession.expiresAt <= new Date()) {
     throw new ApiError(401, 'Refresh token has expired')
   }
 
-  // Revoke this session in one step, so two refreshes at the same time
-  // cannot both rotate the same token
+  // Find and revoke in one step, so two requests cannot use the same token
   const claimedSession = await Session.findOneAndUpdate(
     {
-      _id: existingSession._id,
+      _id: oldSession._id,
       revokedAt: null,
-      // Mongoose removes query operators unless they are marked as trusted
-      expiresAt: mongoose.trusted({ $gt: new Date() })
+      expiresAt: mongoose.trusted({ $gt: new Date() }) // $gt means "greater than"
     },
     { $set: { revokedAt: new Date() } },
     { new: false }
@@ -153,7 +178,7 @@ export const refreshUserSession = async refreshToken => {
     throw new ApiError(401, 'Refresh token is no longer valid')
   }
 
-  const user = await User.findById(existingSession.user)
+  const user = await User.findById(oldSession.user)
 
   if (!user || user.status !== 'active') {
     throw new ApiError(401, 'User account is unavailable')
@@ -162,18 +187,18 @@ export const refreshUserSession = async refreshToken => {
   const accessToken = generateAccessToken(user)
   const newSession = await createSession(user._id)
 
-  await Session.findByIdAndUpdate(existingSession._id, {
+  // Remember which session replaced the old one
+  await Session.findByIdAndUpdate(oldSession._id, {
     $set: { replacedBy: newSession.sessionId }
   })
 
   return {
-    accessToken,
+    accessToken: accessToken,
     refreshToken: newSession.refreshToken,
     user: toAuthUser(user)
   }
 }
 
-// Logout current refresh-token session
 export const logoutUser = async refreshToken => {
   const tokenHash = hashRefreshToken(refreshToken)
 

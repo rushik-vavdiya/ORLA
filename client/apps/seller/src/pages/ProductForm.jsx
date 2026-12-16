@@ -9,8 +9,15 @@ import {
   getSellerProductByIdThunk,
   updateProductThunk
 } from '@shared/redux/thunks/products.thunk.js'
+import { FileDrop, UploadHint } from '@shared/components/common/FileDrop.jsx'
+import PreviewTile from '@shared/components/common/PreviewTile.jsx'
+import { checkImageFile } from '@shared/utils/imageFile.js'
+import { IMAGE_ACCEPT } from '@shared/utils/reviewForm.js'
+import usePreviews from '@shared/utils/usePreviews.js'
 import CategoryPicker from '../components/CategoryPicker.jsx'
 import { finalCategoryIds } from '../utils/categoryPath.js'
+
+const MAX_IMAGES = 10
 
 const emptyForm = {
   title: '',
@@ -52,6 +59,8 @@ const ProductForm = () => {
   const [slugEdited, setSlugEdited] = useState(isEdit)
   const [images, setImages] = useState([]) // images the product already has
   const [newFiles, setNewFiles] = useState([]) // images chosen to upload
+  const [fileError, setFileError] = useState('')
+  const previews = usePreviews(newFiles)
   const [loaded, setLoaded] = useState(!isEdit)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -107,6 +116,18 @@ const ProductForm = () => {
     if (name === 'slug') setSlugEdited(true)
     setForm(current => ({ ...current, [name]: value }))
   }
+
+  // Adds the picked images to the ones already chosen
+  const addFiles = files => {
+    const valid = files.filter(file => !checkImageFile(file))
+    const room = MAX_IMAGES - images.length - newFiles.length
+    const problem = files.map(checkImageFile).find(Boolean)
+
+    setFileError(problem || (valid.length > room ? `A product can have up to ${MAX_IMAGES} images.` : ''))
+    setNewFiles([...newFiles, ...valid.slice(0, room)])
+  }
+
+  const removeFile = index => setNewFiles(newFiles.filter((_, position) => position !== index))
 
   const handleSubmit = async event => {
     event.preventDefault()
@@ -275,24 +296,42 @@ const ProductForm = () => {
           <p className='mt-1 text-sm text-ink-soft'>A product needs at least one image before it can be published.</p>
         </div>
 
-        {images.length > 0 && (
-          <div className='flex flex-wrap gap-3'>
+        {(images.length > 0 || newFiles.length > 0) && (
+          <ul className='grid grid-cols-3 gap-3 sm:grid-cols-5'>
             {images.map(image => (
-              <img loading='lazy' key={image._id} src={image.url} alt={image.altText} className='size-20 border border-line bg-stone object-cover' />
+              <PreviewTile key={image._id} src={image.url} alt={image.altText} />
             ))}
-          </div>
+            {newFiles.map((file, index) => (
+              <PreviewTile
+                key={previews[index]}
+                src={previews[index]}
+                isNew
+                disabled={saving}
+                onRemove={() => removeFile(index)}
+                removeLabel={`Remove ${file.name}`}
+              />
+            ))}
+          </ul>
         )}
 
-        <input
-          type='file'
-          accept='image/*'
-          multiple
-          onChange={event => setNewFiles([...event.target.files])}
-          className='block w-full text-sm file:mr-4 file:cursor-pointer file:border file:border-line file:bg-ivory file:px-4 file:py-2.5 file:text-sm file:font-medium hover:file:border-ink'
-        />
-        {newFiles.length > 0 && (
-          <p className='text-sm text-ink-soft'>{newFiles.length} new image{newFiles.length === 1 ? '' : 's'} will be uploaded when you save.</p>
+        {images.length + newFiles.length < MAX_IMAGES && (
+          <FileDrop
+            accept={IMAGE_ACCEPT}
+            multiple
+            disabled={saving}
+            onFiles={addFiles}
+            label='Add product images'
+            className='border-dashed bg-ivory/40'
+          >
+            <UploadHint title='Click or drag images here' hint='JPEG, PNG or WEBP, up to 5 MB each' />
+          </FileDrop>
         )}
+
+        {fileError && <p role='alert' className='text-sm text-bad'>{fileError}</p>}
+        <p className='text-sm text-ink-soft'>
+          {images.length + newFiles.length}/{MAX_IMAGES} images
+          {newFiles.length > 0 && `. New images are uploaded when you save.`}
+        </p>
       </div>
 
       {error && (

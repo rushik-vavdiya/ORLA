@@ -8,7 +8,10 @@ import {
   updateCategory,
   deleteCategory
 } from './category.service.js'
-import { addCategoryImage } from './category-image.service.js'
+import {
+  uploadCategoryImage,
+  deleteCategoryImage
+} from './category-image.service.js'
 
 export const createCategoryController = asyncHandler(async (req, res) => {
   const category = await createCategory({
@@ -46,12 +49,18 @@ export const deleteCategoryController = asyncHandler(async (req, res) => {
   return sendResponse(req, res, 200, 'Category deactivated successfully')
 })
 
-export const addCategoryImageController = asyncHandler(async (req, res) => {
-  const images = await addCategoryImage({
+export const uploadCategoryImageController = asyncHandler(async (req, res) => {
+  const category = await uploadCategoryImage({
     categoryId: req.validated.params.categoryId,
-    file: req.file,
-    altText: req.validated.body.altText ?? "",
+    type: req.validated.params.type,
+    file: req.file
   })
 
-  return sendResponse(req, res, 201, 'Category image uploaded successfully', images)
+  return sendResponse(req, res, 200, 'Category image uploaded successfully', category)
+})
+
+export const deleteCategoryImageController = asyncHandler(async (req, res) => {
+  const category = await deleteCategoryImage(req.validated.params)
+
+  return sendResponse(req, res, 200, 'Category image deleted successfully', category)
 })

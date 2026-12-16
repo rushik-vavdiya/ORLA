@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import LeaveApp from '@shared/components/common/LeaveApp.jsx'
 import ScrollToTop from '@shared/components/common/ScrollToTop.jsx'
 import CartInitializer from './components/cart/CartInitializer.jsx'
+import ChatWidget from './components/chat/ChatWidget.jsx'
 import GuestRoute from './routes/GuestRoute.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
 import WishlistInitializer from './components/wishlist/WishlistInitializer.jsx'
@@ -11,6 +12,7 @@ import Home from './pages/store/Home.jsx'
 
 // Home and the collection load straight away; other pages load when opened
 const Addresses = lazy(() => import('./pages/account/Addresses.jsx'))
+const ProfileDetails = lazy(() => import('./pages/account/ProfileDetails.jsx'))
 const ProfileOverview = lazy(() => import('./pages/account/ProfileOverview.jsx'))
 const MyReviews = lazy(() => import('./pages/account/MyReviews.jsx'))
 const LoginPage = lazy(() => import('./pages/account/Login.jsx'))
@@ -36,6 +38,7 @@ const App = () => (
     <ScrollToTop />
     <CartInitializer />
     <WishlistInitializer />
+    <ChatWidget />
     <Suspense fallback={<div className='min-h-screen' />}>
       <Routes>
         <Route path='/' element={<Home />} />
@@ -70,6 +73,7 @@ const App = () => (
           }
         >
           <Route index element={<ProfileOverview />} />
+          <Route path='details' element={<ProfileDetails />} />
           <Route path='orders' element={<Orders />} />
           <Route path='orders/:orderId' element={<OrderDetail />} />
           <Route path='security' element={<Security />} />

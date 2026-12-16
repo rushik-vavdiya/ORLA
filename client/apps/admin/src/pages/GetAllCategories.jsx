@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { FiEdit2, FiPlus, FiTag } from 'react-icons/fi'
-import { getAllCategoriesThunk } from '@shared/redux/thunks/category.thunk.js'
+import { FiEdit2, FiPlus, FiTag, FiTrash2 } from 'react-icons/fi'
+import {
+  getAllCategoriesThunk,
+  deleteCategoryThunk
+} from '@shared/redux/thunks/category.thunk.js'
+import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import CategoryFormModal from '../components/CategoryFormModal.jsx'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
@@ -18,6 +22,9 @@ const GetAllCategories = () => {
   // null = form closed, 'new' = create form, a category = edit form
   const [formTarget, setFormTarget] = useState(null)
 
+  const [deleteError, setDeleteError] = useState('')
+  const [confirm, confirmDialog] = useConfirm()
+
   useEffect(() => {
     dispatch(getAllCategoriesThunk())
   }, [dispatch])
@@ -30,6 +37,19 @@ const GetAllCategories = () => {
 
   // Reload so the list stays sorted by name after a save
   const handleSaved = () => dispatch(getAllCategoriesThunk())
+
+  const handleDelete = async category => {
+    const confirmed = await confirm({
+      title: `Delete ${category.name}?`,
+      message: 'The category is deactivated and no longer shown in the store or in this list.',
+      confirmLabel: 'Delete'
+    })
+    if (!confirmed) return
+
+    setDeleteError('')
+    const result = await dispatch(deleteCategoryThunk(category._id))
+    if (result.error) setDeleteError(result.payload)
+  }
 
   return (
     <TablePanel
@@ -52,6 +72,8 @@ const GetAllCategories = () => {
       {error && (
         <PanelError>{typeof error === 'string' ? error : error.message || 'Could not load categories'}</PanelError>
       )}
+
+      {deleteError && <PanelError>{deleteError}</PanelError>}
 
       <div className='table-wrap overflow-x-auto'>
         <table className='stack-table w-full min-w-[560px] text-left text-sm'>
@@ -125,6 +147,14 @@ const GetAllCategories = () => {
                       <FiEdit2 aria-hidden='true' className='size-3.5' />
                       Edit
                     </button>
+                    <button
+                      type='button'
+                      onClick={() => handleDelete(category)}
+                      className='ml-2 inline-flex items-center gap-2 border border-line px-4 py-2 text-xs font-semibold tracking-wide text-bad transition-colors hover:border-bad'
+                    >
+                      <FiTrash2 aria-hidden='true' className='size-3.5' />
+                      Delete
+                    </button>
                   </td>
                 </tr>
               )
@@ -145,12 +175,20 @@ const GetAllCategories = () => {
 
       {formTarget && (
         <CategoryFormModal
-          category={formTarget === 'new' ? null : formTarget}
+          // The list copy is the fresh one after an image changes
+          category={
+            formTarget === 'new'
+              ? null
+              : categories.find(item => item._id === formTarget._id) ?? formTarget
+          }
           categories={categories}
           onClose={() => setFormTarget(null)}
           onSaved={handleSaved}
+          onCreated={setFormTarget}
         />
       )}
+
+      {confirmDialog}
     </TablePanel>
   )
 }

@@ -14,3 +14,9 @@ export const updateSellerReview = (reviewId, review) =>
 
 export const deleteSellerReview = reviewId =>
   Api.delete(`/seller-reviews/${reviewId}`)
+
+export const getManagedSellerReviews = (params = {}) =>
+  Api.get('/seller-reviews/manage', { params })
+
+export const setManagedSellerReviewVisibility = (reviewId, isHidden) =>
+  Api.patch(`/seller-reviews/manage/${reviewId}/visibility`, { isHidden })

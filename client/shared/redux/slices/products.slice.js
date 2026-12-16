@@ -1,12 +1,11 @@
 import { createSlice } from '@reduxjs/toolkit'
 import {
   addProductImageThunk,
+  changeProductStatusThunk,
   createProductThunk,
-  deleteProductThunk,
   getAllProductsThunk,
   getSellerProductByIdThunk,
   getSellerProductsThunk,
-  publishProductThunk,
   updateProductThunk
 } from '../thunks/products.thunk.js'
 
@@ -106,15 +105,15 @@ const productSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(publishProductThunk.pending, state => {
+      .addCase(changeProductStatusThunk.pending, state => {
         state.loading = true
         state.error = null
       })
-      .addCase(publishProductThunk.fulfilled, (state, action) => {
+      .addCase(changeProductStatusThunk.fulfilled, (state, action) => {
         state.loading = false
         updateProductInState(state, action.payload)
       })
-      .addCase(publishProductThunk.rejected, (state, action) => {
+      .addCase(changeProductStatusThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
       })
@@ -138,24 +137,6 @@ const productSlice = createSlice({
         }
       })
       .addCase(addProductImageThunk.rejected, (state, action) => {
-        state.loading = false
-        state.error = action.payload
-      })
-      .addCase(deleteProductThunk.pending, state => {
-        state.loading = true
-        state.error = null
-      })
-      .addCase(deleteProductThunk.fulfilled, (state, action) => {
-        state.loading = false
-        state.products = state.products.filter(
-          product => getProductId(product) !== action.payload
-        )
-
-        if (getProductId(state.product) === action.payload) {
-          state.product = null
-        }
-      })
-      .addCase(deleteProductThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
       })

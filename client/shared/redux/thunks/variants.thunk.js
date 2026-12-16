@@ -1,7 +1,9 @@
 import { createAsyncThunk } from '@reduxjs/toolkit'
 import {
+  addVariantImage,
   createVariant,
   deleteVariant,
+  deleteVariantImage,
   getVariants,
   updateVariant
 } from '../../api/variants.api.js'
@@ -51,6 +53,31 @@ export const deleteVariantThunk = createAsyncThunk(
     try {
       await deleteVariant(id)
       return id
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  }
+)
+
+// Both return the variant's full, updated list of images
+export const addVariantImageThunk = createAsyncThunk(
+  'variants/addImage',
+  async ({ id, file }, { rejectWithValue }) => {
+    try {
+      const response = await addVariantImage(id, file)
+      return { id, images: response.data.data }
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  }
+)
+
+export const deleteVariantImageThunk = createAsyncThunk(
+  'variants/deleteImage',
+  async ({ id, imageId }, { rejectWithValue }) => {
+    try {
+      const response = await deleteVariantImage(id, imageId)
+      return { id, images: response.data.data }
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))
     }

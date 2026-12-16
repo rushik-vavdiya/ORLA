@@ -4,7 +4,10 @@ import {
 import {
   getAllCategories,
   createCategory,
-  updateCategory
+  updateCategory,
+  deleteCategory,
+  uploadCategoryImage,
+  deleteCategoryImage
 } from '../../api/category.api.js';
 
 
@@ -50,6 +53,54 @@ export const updateCategoryThunk = createAsyncThunk(
             const response = await updateCategory(id, categoryData);
             const result = response.data.data;
             return result;
+        }
+        catch (error) {
+            return rejectWithValue(
+                error.response?.data?.message || error.message || 'Request failed'
+            );
+        }
+    }
+);
+
+
+export const deleteCategoryThunk = createAsyncThunk(
+    "category/deleteCategory",
+    async (id, {rejectWithValue}) => {
+        try {
+            await deleteCategory(id);
+            return id;
+        }
+        catch (error) {
+            return rejectWithValue(
+                error.response?.data?.message || error.message || 'Request failed'
+            );
+        }
+    }
+);
+
+
+export const uploadCategoryImageThunk = createAsyncThunk(
+    "category/uploadImage",
+    async ({id, type, file}, {rejectWithValue}) => {
+        try {
+            const response = await uploadCategoryImage(id, type, file);
+            return response.data.data;
+        }
+        catch (error) {
+            return rejectWithValue(
+                error.response?.data?.message || error.message || 'Request failed'
+            );
+        }
+    }
+);
+
+
+export const deleteCategoryImageThunk = createAsyncThunk(
+    "category/deleteImage",
+    async ({id, type}, {rejectWithValue}) => {
+        try {
+            const response = await deleteCategoryImage(id, type);
+            return response.data.data;
         }
         catch (error) {
             return rejectWithValue(

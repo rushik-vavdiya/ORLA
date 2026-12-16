@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authenticate } from '../../middlewares/auth.middleware.js'
+import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 import {
   uploadReviewMedia,
@@ -10,17 +11,37 @@ import {
   deleteProductReviewController,
   getProductReviewByIdController,
   getProductReviewsController,
+  getSellerManagedProductReviewsController,
   getUserProductReviewsController,
+  setProductReviewVisibilityController,
   updateProductReviewController
 } from './product-review.controller.js'
 import {
   createProductReviewSchema,
+  productReviewVisibilitySchema,
   productIdSchema,
   productReviewIdSchema,
+  sellerProductReviewListQuerySchema,
   updateProductReviewSchema
 } from './product-review.validation.js'
 
 const router = Router()
+
+router.get(
+  '/seller/manage',
+  authenticate,
+  requireApprovedSeller,
+  validate(sellerProductReviewListQuerySchema, 'query'),
+  getSellerManagedProductReviewsController
+)
+router.patch(
+  '/seller/manage/:reviewId/visibility',
+  authenticate,
+  requireApprovedSeller,
+  validate(productReviewIdSchema, 'params'),
+  validate(productReviewVisibilitySchema, 'body'),
+  setProductReviewVisibilityController
+)
 
 router.get(
   '/product/:productId',

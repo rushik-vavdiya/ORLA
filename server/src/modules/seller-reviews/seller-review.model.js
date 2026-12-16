@@ -33,6 +33,10 @@ const sellerReviewSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 1000
+    },
+    isHidden: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }

@@ -8,6 +8,7 @@ import {
   unblock,
   getUsersController,
   changePasswordController,
+  updateMyProfileController,
   updateProfilePhotoController,
   removeProfilePhotoController,
 } from "./user.controller.js";
@@ -16,6 +17,7 @@ import {
   userIdSchema,
   getUsersQuerySchema,
   changePasswordSchema,
+  updateUserProfileSchema,
 } from "./user.validation.js";
 
 import { upload as uploadImage, validateImageFile } from "../../middlewares/upload.middleware.js";
@@ -40,6 +42,14 @@ router.get(
   "/me",
   authenticate,
   getMe
+);
+
+// Private: update the current user's name and email
+router.patch(
+  "/me",
+  authenticate,
+  validate(updateUserProfileSchema),
+  updateMyProfileController
 );
 
 // Private: change own password

@@ -1,37 +1,40 @@
 import { Readable } from 'node:stream'
 import cloudinary from '../../config/cloudinary.js'
 
-// Uploads a file buffer to Cloudinary and returns its url and publicId.
-// resourceType is 'image' (default) or 'video'.
+// Uploads a file to Cloudinary and returns { url, publicId }.
+// resourceType is 'image' or 'video'.
 export const uploadToCloudinary = (buffer, folder, resourceType = 'image') => {
+  // Cloudinary answers with a callback, so we wrap it in a Promise to use await
   return new Promise((resolve, reject) => {
-    const options = { folder, resource_type: resourceType }
+    const options = { folder: folder, resource_type: resourceType }
 
-    const uploadStream = cloudinary.uploader.upload_stream(
-      options,
-      (error, result) => {
-        if (error) {
-          return reject(error)
-        }
-
-        if (!result) {
-          return reject(new Error('No result returned from Cloudinary'))
-        }
-
-        resolve({
-          url: result.secure_url,
-          publicId: result.public_id
-        })
+    // This function runs when the upload is finished
+    const onFinish = (error, result) => {
+      if (error) {
+        reject(error)
+        return
       }
-    )
 
+      if (!result) {
+        reject(new Error('No result returned from Cloudinary'))
+        return
+      }
+
+      resolve({ url: result.secure_url, publicId: result.public_id })
+    }
+
+    const uploadStream = cloudinary.uploader.upload_stream(options, onFinish)
+
+    // Send the file to Cloudinary
     Readable.from(buffer).pipe(uploadStream)
   })
 }
 
-// Deletes a file from Cloudinary (does nothing when there is no publicId)
+// Deletes a file from Cloudinary
 export const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
-  if (!publicId) return null
+  if (!publicId) {
+    return null
+  }
 
   return cloudinary.uploader.destroy(publicId, { resource_type: resourceType })
 }

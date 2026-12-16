@@ -4,9 +4,11 @@ import { getReviewFiles } from '../upload/review-media.service.js'
 import {
   createProductReview,
   deleteProductReview,
+  getSellerManagedProductReviews,
   getProductReviewById,
   getProductReviews,
   getUserProductReviews,
+  setProductReviewVisibility,
   updateProductReview
 } from './product-review.service.js'
 
@@ -24,6 +26,25 @@ export const getProductReviewsController = asyncHandler(async (req, res) => {
   const reviews = await getProductReviews(req.validated.params.productId)
 
   return sendResponse(req, res, 200, 'Product reviews fetched successfully', reviews)
+})
+
+export const getSellerManagedProductReviewsController = asyncHandler(async (req, res) => {
+  const result = await getSellerManagedProductReviews({
+    sellerId: req.seller._id,
+    ...req.validated.query
+  })
+
+  return sendResponse(req, res, 200, 'Product reviews fetched successfully', result)
+})
+
+export const setProductReviewVisibilityController = asyncHandler(async (req, res) => {
+  const review = await setProductReviewVisibility({
+    reviewId: req.validated.params.reviewId,
+    sellerId: req.seller._id,
+    isHidden: req.validated.body.isHidden
+  })
+
+  return sendResponse(req, res, 200, 'Product review visibility updated successfully', { review })
 })
 
 export const getUserProductReviewsController = asyncHandler(async (req, res) => {

@@ -69,8 +69,7 @@ const mainCategoryRank = (category) => {
 const CategoryTile = ({ category, layoutIndex }) => {
   const image =
     category.mainImage ||
-    category.bannerImage ||
-    category.images?.[0]?.url
+    category.bannerImage
   const isFeature = layoutIndex < 2
   const layoutClass = tileLayouts[layoutIndex] || ''
   const imagePosition = imagePositions[layoutIndex] || 'object-center'
@@ -87,7 +86,7 @@ const CategoryTile = ({ category, layoutIndex }) => {
       {image && (
         <img
           src={resizedImage(image, 900)}
-          alt={category.images?.[0]?.altText || category.name}
+          alt={category.name}
           loading='lazy'
           className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.05] ${imagePosition}`}
         />

@@ -14,6 +14,12 @@ const apiProxy = {
     target: 'http://localhost:5000',
     changeOrigin: true,
   },
+  // Live chat (Socket.IO)
+  '/socket.io': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    ws: true,
+  },
 }
 
 export const appConfig = (app, { base = '/', proxy = {}, plugins = [] } = {}) => ({

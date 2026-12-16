@@ -4,7 +4,10 @@ import {
 import {
   getAllCategoriesThunk,
   createCategoryThunk,
-  updateCategoryThunk
+  updateCategoryThunk,
+  deleteCategoryThunk,
+  uploadCategoryImageThunk,
+  deleteCategoryImageThunk
 } from '../thunks/category.thunk.js'
 
 const initialState = {
@@ -12,6 +15,16 @@ const initialState = {
   category: null,
   loading: false,
   error: null
+}
+
+// Put the updated category back into the list
+const replaceCategory = (state, action) => {
+  const index = state.categories.findIndex(
+    category => category._id === action.payload._id
+  )
+  if (index !== -1) {
+    state.categories[index] = action.payload
+  }
 }
 
 const categorySlice = createSlice({
@@ -65,8 +78,14 @@ const categorySlice = createSlice({
         state.error = action.payload
       })
 
-
-
+      // Errors and progress for delete and images are shown where they happen
+      .addCase(deleteCategoryThunk.fulfilled, (state, action) => {
+        state.categories = state.categories.filter(
+          category => category._id !== action.payload
+        )
+      })
+      .addCase(uploadCategoryImageThunk.fulfilled, replaceCategory)
+      .addCase(deleteCategoryImageThunk.fulfilled, replaceCategory)
   }
 })
 

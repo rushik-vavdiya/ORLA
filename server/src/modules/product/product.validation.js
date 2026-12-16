@@ -42,6 +42,10 @@ export const updateProductSchema = createProductSchema
     "At least one field is required"
   );
 
+export const productStatusSchema = z.object({
+  status: z.enum(["draft", "active", "archived"]),
+}).strict();
+
 export const getSellerProductsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),

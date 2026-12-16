@@ -1,6 +1,8 @@
 import { createSlice } from '@reduxjs/toolkit'
 import {
+  addVariantImageThunk,
   createVariantThunk,
+  deleteVariantImageThunk,
   deleteVariantThunk,
   getVariantsThunk,
   updateVariantThunk
@@ -12,12 +14,20 @@ const initialState = {
   error: null
 }
 
+// Only the photos change, so the rest of the row (and any unsaved typing) stays
+const setImages = (state, action) => {
+  const variant = state.variants.find(item => item._id === action.payload.id)
+  if (variant) variant.images = action.payload.images
+}
+
 const variantSlice = createSlice({
   name: 'variants',
   initialState,
   reducers: {},
   extraReducers: builder => {
     builder
+      .addCase(addVariantImageThunk.fulfilled, setImages)
+      .addCase(deleteVariantImageThunk.fulfilled, setImages)
       .addCase(getVariantsThunk.pending, state => {
         state.loading = true
         state.error = null

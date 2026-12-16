@@ -7,23 +7,30 @@ import {
 } from '../upload/upload.service.js'
 import Variant from './variant.model.js'
 
-const VARIANT_FIELDS =
-  'productId variantName sku price comparablePrice stock images'
+const VARIANT_FIELDS = 'productId variantName sku price comparablePrice stock images'
 
-// Product cards only offer colour / size choices, so lists skip the photos
+// Product cards only show colour / size, so they skip the photos
 export const CARD_VARIANT_FIELDS = 'productId variantName price stock'
 
-// The product keeps a summary of its variants (cheapest price, total stock)
-// so lists, filters and sorting do not have to look at variants.
+// Copies the cheapest price and the total stock of the variants onto the product.
 // Call this after a variant is created, changed, deleted or sold.
 export const syncProductSummary = async (productId, session = null) => {
-  const variants = await Variant.find({ productId }).session(session).lean()
+  const variants = await Variant.find({ productId: productId }).session(session).lean()
 
-  if (variants.length === 0) return
+  if (variants.length === 0) {
+    return
+  }
 
-  const cheapest = variants.reduce((lowest, variant) =>
-    variant.price < lowest.price ? variant : lowest
-  )
+  let cheapest = variants[0]
+  let totalStock = 0
+
+  for (const variant of variants) {
+    if (variant.price < cheapest.price) {
+      cheapest = variant
+    }
+
+    totalStock = totalStock + variant.stock
+  }
 
   await Product.updateOne(
     { _id: productId },
@@ -32,7 +39,7 @@ export const syncProductSummary = async (productId, session = null) => {
         sku: cheapest.sku,
         pricePaise: cheapest.price,
         compareAtPricePaise: cheapest.comparablePrice || null,
-        stockQuantity: variants.reduce((total, variant) => total + variant.stock, 0),
+        stockQuantity: totalStock,
         trackInventory: true
       }
     },
@@ -40,46 +47,54 @@ export const syncProductSummary = async (productId, session = null) => {
   )
 }
 
-// Adds a "variants" list to every product (one query for all of them)
+// Adds a "variants" list to every product, using one query for all of them
 export const attachVariants = async (products, fields = VARIANT_FIELDS) => {
   const productIds = products.map(product => product._id)
 
-  const variants = await Variant.find({
-    productId: mongoose.trusted({ $in: productIds })
-  })
+  const variants = await Variant.find({ productId: mongoose.trusted({ $in: productIds }) })
     .select(fields)
     .sort({ createdAt: 1, _id: 1 })
     .lean()
 
+  // Group the variants by product id
   const variantsByProduct = new Map()
 
   for (const variant of variants) {
     const key = variant.productId.toString()
-    variantsByProduct.set(key, [...(variantsByProduct.get(key) || []), variant])
+
+    if (!variantsByProduct.has(key)) {
+      variantsByProduct.set(key, [])
+    }
+
+    variantsByProduct.get(key).push(variant)
   }
 
-  return products.map(product => ({
-    ...product,
-    variants: variantsByProduct.get(product._id.toString()) || []
-  }))
+  return products.map(product => {
+    const list = variantsByProduct.get(product._id.toString()) || []
+
+    return { ...product, variants: list }
+  })
 }
 
-// The same variant in the shape the cart and orders use
-export const toBuyable = variant => ({
-  _id: variant._id,
-  name: variant.variantName,
-  sku: variant.sku,
-  pricePaise: variant.price,
-  compareAtPricePaise: variant.comparablePrice || null,
-  stockQuantity: variant.stock,
-  trackInventory: true
-})
+// A variant in the shape the cart and orders use
+export const toBuyable = variant => {
+  return {
+    _id: variant._id,
+    name: variant.variantName,
+    sku: variant.sku,
+    pricePaise: variant.price,
+    compareAtPricePaise: variant.comparablePrice || null,
+    stockQuantity: variant.stock,
+    trackInventory: true
+  }
+}
 
-// A SKU can only be used once per product
+// A product cannot have two variants with the same SKU
 const saveVariant = async variant => {
   try {
     await variant.save()
   } catch (error) {
+    // 11000 = duplicate value
     if (error.code === 11000) {
       throw new ApiError(409, 'This product already has a variant with this SKU')
     }
@@ -89,7 +104,7 @@ const saveVariant = async variant => {
 }
 
 const getSellerVariant = async ({ variantId, sellerId }) => {
-  const variant = await Variant.findOne({ _id: variantId, sellerId })
+  const variant = await Variant.findOne({ _id: variantId, sellerId: sellerId })
 
   if (!variant) {
     throw new ApiError(404, 'Variant not found')
@@ -98,17 +113,20 @@ const getSellerVariant = async ({ variantId, sellerId }) => {
   return variant
 }
 
-export const createVariant = async ({ sellerId, variantData }) => {
-  const product = await Product.findOne({
-    _id: variantData.productId,
-    seller: sellerId
-  }).select('_id')
+// The product must belong to this seller
+const checkSellerProduct = async (productId, sellerId) => {
+  const product = await Product.findOne({ _id: productId, seller: sellerId }).select('_id')
 
   if (!product) {
     throw new ApiError(404, 'Product not found')
   }
+}
 
-  const variant = new Variant({ ...variantData, sellerId, images: [] })
+export const createVariant = async ({ sellerId, variantData }) => {
+  await checkSellerProduct(variantData.productId, sellerId)
+
+  const variant = new Variant({ ...variantData, sellerId: sellerId, images: [] })
+
   await saveVariant(variant)
   await syncProductSummary(variant.productId)
 
@@ -116,40 +134,33 @@ export const createVariant = async ({ sellerId, variantData }) => {
 }
 
 export const getVariants = async ({ sellerId, productId }) => {
-  const filter = { sellerId }
+  const filter = { sellerId: sellerId }
 
   if (productId) {
-    const product = await Product.findOne({
-      _id: productId,
-      seller: sellerId
-    }).select('_id')
-
-    if (!product) {
-      throw new ApiError(404, 'Product not found')
-    }
-
+    await checkSellerProduct(productId, sellerId)
     filter.productId = productId
   }
 
-  return Variant.find(filter)
+  const variants = await Variant.find(filter)
     .populate('productId', 'title slug')
     .sort({ createdAt: -1 })
     .lean()
+
+  return variants
 }
 
 export const getVariantById = async ({ variantId, sellerId }) => {
   const variant = await getSellerVariant({ variantId, sellerId })
+
   return variant.populate('productId', 'title slug')
 }
 
-export const updateVariant = async ({
-  variantId,
-  sellerId,
-  updateData
-}) => {
+export const updateVariant = async ({ variantId, sellerId, updateData }) => {
   const variant = await getSellerVariant({ variantId, sellerId })
 
+  // Copy the new values onto the variant
   Object.assign(variant, updateData)
+
   await saveVariant(variant)
   await syncProductSummary(variant.productId)
 
@@ -176,27 +187,21 @@ export const addVariantImage = async ({ variantId, sellerId, file }) => {
     throw new ApiError(400, 'Maximum 10 variant images allowed')
   }
 
-  const uploadedImage = await uploadToCloudinary(
-    file.buffer,
-    'markethub/variants'
-  )
+  const image = await uploadToCloudinary(file.buffer, 'markethub/variants')
 
   try {
-    variant.images.push(uploadedImage)
+    variant.images.push(image)
     await variant.save()
   } catch (error) {
-    await deleteFromCloudinary(uploadedImage.publicId)
+    // Saving failed, so remove the uploaded file
+    await deleteFromCloudinary(image.publicId)
     throw error
   }
 
   return variant.images
 }
 
-export const deleteVariantImage = async ({
-  variantId,
-  imageId,
-  sellerId
-}) => {
+export const deleteVariantImage = async ({ variantId, imageId, sellerId }) => {
   const variant = await getSellerVariant({ variantId, sellerId })
   const image = variant.images.id(imageId)
 

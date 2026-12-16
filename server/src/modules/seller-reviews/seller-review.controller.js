@@ -3,8 +3,10 @@ import { sendResponse } from '../../utils/sendResponse.js'
 import {
   createSellerReview,
   deleteSellerReview,
+  getSellerManagedReviews,
   getMySellerReview,
   getSellerReviews,
+  setSellerReviewVisibility,
   updateSellerReview
 } from './seller-review.service.js'
 
@@ -12,6 +14,25 @@ export const getSellerReviewsController = asyncHandler(async (req, res) => {
   const result = await getSellerReviews(req.validated.params.sellerId)
 
   return sendResponse(req, res, 200, 'Store reviews fetched successfully', result)
+})
+
+export const getSellerManagedReviewsController = asyncHandler(async (req, res) => {
+  const result = await getSellerManagedReviews({
+    sellerId: req.seller._id,
+    ...req.validated.query
+  })
+
+  return sendResponse(req, res, 200, 'Store reviews fetched successfully', result)
+})
+
+export const setSellerReviewVisibilityController = asyncHandler(async (req, res) => {
+  const review = await setSellerReviewVisibility({
+    reviewId: req.validated.params.reviewId,
+    sellerId: req.seller._id,
+    isHidden: req.validated.body.isHidden
+  })
+
+  return sendResponse(req, res, 200, 'Store review visibility updated successfully', { review })
 })
 
 export const getMySellerReviewController = asyncHandler(async (req, res) => {

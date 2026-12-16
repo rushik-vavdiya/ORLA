@@ -1,35 +1,5 @@
 import mongoose from 'mongoose';
 
-const categoryImageSchema = new mongoose.Schema(
-  {
-    url: {
-      type: String,
-      required: true,
-    },
-
-    publicId: {
-      type: String,
-      required: true,
-    },
-
-    altText: {
-      type: String,
-      trim: true,
-      maxlength: 150,
-      default: "",
-    },
-
-    position: {
-      type: Number,
-      min: 0,
-      default: 0,
-    },
-  },
-  {
-    _id: true,
-  }
-);
-
 const categorySchema = new mongoose.Schema(
   {
     userId: {
@@ -81,13 +51,14 @@ const categorySchema = new mongoose.Schema(
       default: "",
     },
 
-    images: {
-      type: [categoryImageSchema],
-      default: [],
-      validate: {
-        validator: images => images.length <= 10,
-        message: "Maximum 10 category images allowed",
-      },
+    // Cloudinary ids of the two images above, needed to delete the files
+    bannerImagePublicId: {
+      type: String,
+      default: "",
+    },
+    mainImagePublicId: {
+      type: String,
+      default: "",
     },
 
     status: {

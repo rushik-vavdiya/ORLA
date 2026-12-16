@@ -3,35 +3,19 @@ import bcrypt from 'bcryptjs'
 import { ApiError } from '../../utils/ApiError.js'
 import User from './user.model.js'
 import Session from '../auth/session.model.js'
-import { uploadToCloudinary, deleteFromCloudinary } from '../upload/upload.service.js'
+import {
+  uploadToCloudinary,
+  deleteFromCloudinary
+} from '../upload/upload.service.js'
 import { logger } from '../../config/logger.js'
 
-// Escapes special characters so the search text is matched literally
-const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-export const createCustomer = async ({ name, email, password }) => {
-  const normalizedEmail = email.trim().toLowerCase()
-
-  const existingUser = await User.findByEmail(normalizedEmail)
-
-  if (existingUser) {
-    throw new ApiError(409, 'An account with this email already exists')
-  }
-
-  const hashedPassword = await bcrypt.hash(password, 12)
-
-  const user = await User.create({
-    name,
-    email: normalizedEmail,
-    password: hashedPassword,
-    role: 'customer'
-  })
-
-  return user
+// Makes characters like . * ? normal text, so a search matches them as typed
+const escapeRegex = value => {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-export const getUserById = async userId => {
-  const user = await User.findById(userId).select('-password')
+const findUser = async userId => {
+  const user = await User.findById(userId)
 
   if (!user) {
     throw new ApiError(404, 'User not found')
@@ -40,8 +24,65 @@ export const getUserById = async userId => {
   return user
 }
 
-// Blocks (status "blocked") or unblocks (status "active") a user.
-// Admin accounts cannot be changed, and you cannot change your own.
+export const createCustomer = async ({ name, email, password }) => {
+  const cleanEmail = email.trim().toLowerCase()
+
+  const existingUser = await User.findByEmail(cleanEmail)
+
+  if (existingUser) {
+    throw new ApiError(409, 'An account with this email already exists')
+  }
+
+  // Never save the real password, only its hash
+  const hashedPassword = await bcrypt.hash(password, 12)
+
+  const user = await User.create({
+    name,
+    email: cleanEmail,
+    password: hashedPassword,
+    role: 'customer'
+  })
+
+  return user
+}
+
+export const getUserById = async userId => {
+  const user = await User.findById(userId).select('-password') // everything except password
+
+  if (!user) {
+    throw new ApiError(404, 'User not found')
+  }
+
+  return user
+}
+
+export const updateUserProfile = async ({ userId, name, email }) => {
+  const user = await findUser(userId)
+  const cleanEmail = email.trim().toLowerCase()
+
+  const existingUser = await User.findByEmail(cleanEmail)
+
+  if (existingUser && existingUser._id.toString() !== user._id.toString()) {
+    throw new ApiError(409, 'An account with this email already exists')
+  }
+
+  user.name = name
+  user.email = cleanEmail
+
+  try {
+    await user.save()
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new ApiError(409, 'An account with this email already exists')
+    }
+
+    throw error
+  }
+
+  return toProfileUser(user)
+}
+
+// Admin: block or unblock a user (status is 'blocked' or 'active')
 export const changeUserStatus = async ({ userId, adminId, status }) => {
   if (!mongoose.isValidObjectId(userId)) {
     throw new ApiError(400, 'Invalid user ID')
@@ -51,25 +92,36 @@ export const changeUserStatus = async ({ userId, adminId, status }) => {
     throw new ApiError(400, 'You cannot change your own account status')
   }
 
-  const currentStatus = status === 'blocked' ? 'active' : 'blocked'
+  // To block, the user must be active now. To unblock, the user must be blocked now.
+  let currentStatus = 'blocked'
+  let alreadyStatus = 'active'
+
+  if (status === 'blocked') {
+    currentStatus = 'active'
+    alreadyStatus = 'blocked'
+  }
+
+  // A transaction: all the steps are saved together, or none of them
   const session = await mongoose.startSession()
 
   try {
     let user = null
 
-    // Both steps succeed together or none of them is saved
     await session.withTransaction(async () => {
       user = await User.findOneAndUpdate(
-        { _id: userId, role: mongoose.trusted({ $ne: 'admin' }), status: currentStatus },
-        { $set: { status } },
+        {
+          _id: userId,
+          role: mongoose.trusted({ $ne: 'admin' }),
+          status: currentStatus
+        },
+        { $set: { status: status } },
         { new: true, runValidators: true, session }
       )
 
       if (!user) {
-        throw new ApiError(404, `User not found or already ${status === 'blocked' ? 'blocked' : 'active'}`)
+        throw new ApiError(404, `User not found or already ${alreadyStatus}`)
       }
 
-      // A blocked user is logged out everywhere
       if (status === 'blocked') {
         await Session.updateMany(
           { user: userId, revokedAt: null },
@@ -85,6 +137,7 @@ export const changeUserStatus = async ({ userId, adminId, status }) => {
   }
 }
 
+// Admin: list of users with search, filters and pages
 export const getUsers = async ({
   page,
   limit,
@@ -94,8 +147,6 @@ export const getUsers = async ({
   sortBy,
   order
 }) => {
-  const skip = (page - 1) * limit
-
   const filter = {}
 
   if (role) {
@@ -107,13 +158,15 @@ export const getUsers = async ({
   }
 
   if (search) {
-    filter.name = { $regex: escapeRegex(search), $options: 'i' }
+    filter.name = mongoose.trusted({ $regex: escapeRegex(search), $options: 'i' }) // i = ignore capitals
   }
 
-  const sort = {
-    [sortBy]: order === 'asc' ? 1 : -1,
-    _id: -1
-  }
+  // 1 = smallest first, -1 = biggest first
+  const sort = {}
+  sort[sortBy] = order === 'asc' ? 1 : -1
+  sort._id = -1
+
+  const skip = (page - 1) * limit
 
   const [users, totalUsers] = await Promise.all([
     User.find(filter)
@@ -138,18 +191,22 @@ export const getUsers = async ({
   }
 }
 
-
-// Checks the current password, saves the new one and logs the user out everywhere
-export const changePassword = async ({ userId, currentPassword, newPassword }) => {
+export const changePassword = async ({
+  userId,
+  currentPassword,
+  newPassword
+}) => {
   const user = await User.findById(userId).select('+password')
 
   if (!user) {
     throw new ApiError(404, 'User not found')
   }
 
-  // Google-only accounts have no password to change
   if (!user.password) {
-    throw new ApiError(400, 'This account signs in with Google and has no password')
+    throw new ApiError(
+      400,
+      'This account signs in with Google and has no password'
+    )
   }
 
   const matches = await bcrypt.compare(currentPassword, user.password)
@@ -167,46 +224,60 @@ export const changePassword = async ({ userId, currentPassword, newPassword }) =
   )
 }
 
+const toProfileUser = user => {
+  let avatar = null
 
-const toProfileUser = user => ({
-  id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  avatar: user.profileImage?.url ?? null
-})
+  if (user.profileImage && user.profileImage.url) {
+    avatar = user.profileImage.url
+  }
 
-// Removes an image we uploaded earlier; a failure here must not fail the request
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    avatar: avatar
+  }
+}
+
+const getAvatarId = user => {
+  if (user.profileImage) {
+    return user.profileImage.publicId
+  }
+
+  return null
+}
+
+// Deletes an old photo. If this fails we only write it in the log.
 const removeStoredAvatar = async publicId => {
-  if (!publicId) return
+  if (!publicId) {
+    return
+  }
 
   try {
     await deleteFromCloudinary(publicId)
   } catch (error) {
-    logger.error({ err: error, publicId }, 'Failed to delete previous profile photo')
+    logger.error(
+      { err: error, publicId },
+      'Failed to delete previous profile photo'
+    )
   }
 }
 
-// Adds or replaces the profile photo
 export const updateProfilePhoto = async ({ userId, file }) => {
-  if (!file?.buffer) {
+  if (!file || !file.buffer) {
     throw new ApiError(400, 'Profile photo is required')
   }
 
-  const user = await User.findById(userId)
-
-  if (!user) {
-    throw new ApiError(404, 'User not found')
-  }
-
-  const uploaded = await uploadToCloudinary(file.buffer, 'markethub/users')
-  const oldPublicId = user.profileImage?.publicId
+  const user = await findUser(userId)
+  const image = await uploadToCloudinary(file.buffer, 'markethub/users')
+  const oldPublicId = getAvatarId(user)
 
   try {
-    user.profileImage = { url: uploaded.url, publicId: uploaded.publicId }
+    user.profileImage = { url: image.url, publicId: image.publicId }
     await user.save()
   } catch (error) {
-    await removeStoredAvatar(uploaded.publicId)
+    await removeStoredAvatar(image.publicId)
     throw error
   }
 
@@ -216,13 +287,8 @@ export const updateProfilePhoto = async ({ userId, file }) => {
 }
 
 export const removeProfilePhoto = async userId => {
-  const user = await User.findById(userId)
-
-  if (!user) {
-    throw new ApiError(404, 'User not found')
-  }
-
-  const oldPublicId = user.profileImage?.publicId
+  const user = await findUser(userId)
+  const oldPublicId = getAvatarId(user)
 
   user.profileImage = { url: null, publicId: null }
   await user.save()

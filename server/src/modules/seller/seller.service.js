@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import User from '../user/user.model.js'
+import Product from '../product/product.model.js'
+import Order from '../order/order.model.js'
 import Seller from './seller.model.js'
 import { logger } from '../../config/logger.js'
 import {
@@ -8,8 +10,13 @@ import {
   uploadToCloudinary
 } from '../upload/upload.service.js'
 
-// Escapes special characters so the search text is matched literally
-const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Counts the followers of a store (0 when there is no list)
+const FOLLOWER_COUNT = { $size: { $ifNull: ['$followers', []] } }
+
+// Makes characters like . * ? normal text, so a search matches them as typed
+const escapeRegex = value => {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 const checkSellerId = sellerId => {
   if (!mongoose.isValidObjectId(sellerId)) {
@@ -17,6 +24,7 @@ const checkSellerId = sellerId => {
   }
 }
 
+// A customer asks to become a seller
 export const applyForSeller = async ({
   userId,
   storeName,
@@ -45,7 +53,7 @@ export const applyForSeller = async ({
     throw new ApiError(409, 'User already has a seller profile')
   }
 
-  return Seller.create({
+  const seller = await Seller.create({
     user: userId,
     storeName,
     description,
@@ -54,6 +62,8 @@ export const applyForSeller = async ({
     storeAddress,
     approvalStatus: 'pending'
   })
+
+  return seller
 }
 
 export const getSellerByUserId = async userId => {
@@ -66,18 +76,12 @@ export const getSellerByUserId = async userId => {
   return seller
 }
 
-const sellerFollowProjection = {
-  storeName: 1,
-  storeSlug: 1,
-  description: 1,
-  sellerType: 1,
-  storeAddress: 1,
-  logo: 1,
-  profileImage: 1,
-  followerCount: { $size: { $ifNull: ['$followers', []] } }
-}
+// ---------- Following stores ----------
 
-const updateSellerFollow = async ({ sellerId, userId, update }) => {
+// update adds or removes the user from the followers list
+const updateSellerFollow = async (sellerId, update) => {
+  checkSellerId(sellerId)
+
   const seller = await Seller.findOneAndUpdate(
     { _id: sellerId, approvalStatus: 'approved' },
     update,
@@ -88,66 +92,95 @@ const updateSellerFollow = async ({ sellerId, userId, update }) => {
     throw new ApiError(404, 'Approved store not found')
   }
 
-  const [result] = await Seller.aggregate([
+  const rows = await Seller.aggregate([
     { $match: { _id: seller._id } },
-    {
-      $project: {
-        _id: 1,
-        followerCount: { $size: { $ifNull: ['$followers', []] } }
-      }
-    }
+    { $project: { _id: 1, followerCount: FOLLOWER_COUNT } }
   ])
 
-  if (!result) {
+  if (!rows[0]) {
     throw new ApiError(404, 'Store not found')
   }
 
-  return result
+  return rows[0]
 }
 
 export const followSeller = async ({ sellerId, userId }) => {
-  checkSellerId(sellerId)
-
-  return updateSellerFollow({
-    sellerId,
-    userId,
-    update: { $addToSet: { followers: userId } }
-  })
+  // $addToSet adds the user only once
+  return updateSellerFollow(sellerId, { $addToSet: { followers: userId } })
 }
 
 export const unfollowSeller = async ({ sellerId, userId }) => {
-  checkSellerId(sellerId)
-
-  return updateSellerFollow({
-    sellerId,
-    userId,
-    update: { $pull: { followers: userId } }
-  })
+  // $pull removes the user from the list
+  return updateSellerFollow(sellerId, { $pull: { followers: userId } })
 }
 
-export const getFollowedStores = async userId =>
-  Seller.aggregate([
+export const getFollowedStores = async userId => {
+  const stores = await Seller.aggregate([
     {
       $match: {
         followers: new mongoose.Types.ObjectId(userId),
         approvalStatus: 'approved'
       }
     },
-    { $project: sellerFollowProjection },
+    {
+      $project: {
+        storeName: 1,
+        storeSlug: 1,
+        description: 1,
+        sellerType: 1,
+        storeAddress: 1,
+        logo: 1,
+        profileImage: 1,
+        followerCount: FOLLOWER_COUNT
+      }
+    },
     { $sort: { storeName: 1, _id: 1 } }
   ])
+
+  return stores
+}
+
+export const getMySellerFollowers = async ({ sellerId, page = 1, limit = 20 }) => {
+  const seller = await Seller.findById(sellerId).select('+followers').lean()
+
+  if (!seller) {
+    throw new ApiError(404, 'Seller not found')
+  }
+
+  const followerIds = seller.followers || []
+  const totalFollowers = followerIds.length
+  const pageIds = followerIds.slice((page - 1) * limit, page * limit)
+  const users = await User.find({ _id: mongoose.trusted({ $in: pageIds }) }).select('name').lean()
+  const usersById = new Map(users.map(user => [String(user._id), user]))
+
+  return {
+    followers: pageIds
+      .map(id => usersById.get(String(id)))
+      .filter(Boolean),
+    pagination: {
+      page,
+      limit,
+      totalFollowers,
+      totalPages: Math.ceil(totalFollowers / limit),
+      hasNextPage: page * limit < totalFollowers,
+      hasPrevPage: page > 1
+    }
+  }
+}
+
+// ---------- Admin ----------
 
 export const approveSeller = async sellerId => {
   checkSellerId(sellerId)
 
+  // A transaction: both steps are saved together, or none of them
   const session = await mongoose.startSession()
 
   try {
     let approvedSeller = null
 
-    // Both steps succeed together or none of them is saved
     await session.withTransaction(async () => {
-      // Step 1: approve the seller, only if the application is pending
+      // Step 1: approve a pending application
       approvedSeller = await Seller.findOneAndUpdate(
         { _id: sellerId, approvalStatus: 'pending' },
         { $set: { approvalStatus: 'approved' } },
@@ -155,14 +188,10 @@ export const approveSeller = async sellerId => {
       )
 
       if (!approvedSeller) {
-        throw new ApiError(
-          409,
-          'Seller application does not exist or is not pending'
-        )
+        throw new ApiError(409, 'Seller application does not exist or is not pending')
       }
 
-      // Step 2: make the owner a seller, only if the account
-      // is active and still has the customer role
+      // Step 2: change the owner from customer to seller
       const updatedUser = await User.findOneAndUpdate(
         { _id: approvedSeller.user, status: 'active', role: 'customer' },
         { $set: { role: 'seller' } },
@@ -170,10 +199,7 @@ export const approveSeller = async sellerId => {
       )
 
       if (!updatedUser) {
-        throw new ApiError(
-          409,
-          'Seller owner is unavailable or cannot be promoted'
-        )
+        throw new ApiError(409, 'Seller owner is unavailable or cannot be promoted')
       }
     })
 
@@ -183,40 +209,52 @@ export const approveSeller = async sellerId => {
   }
 }
 
-// Rejects a pending application. The owner stays a customer.
-export const rejectSeller = async sellerId => {
+// Changes a store from one approval status to another
+const changeApprovalStatus = async (sellerId, fromStatus, toStatus, errorMessage) => {
   checkSellerId(sellerId)
 
   const seller = await Seller.findOneAndUpdate(
-    { _id: sellerId, approvalStatus: 'pending' },
-    { $set: { approvalStatus: 'rejected' } },
+    { _id: sellerId, approvalStatus: fromStatus },
+    { $set: { approvalStatus: toStatus } },
     { new: true, runValidators: true }
   )
 
   if (!seller) {
-    throw new ApiError(409, 'Seller application does not exist or is not pending')
+    throw new ApiError(409, errorMessage)
   }
 
   return seller
 }
 
+export const rejectSeller = async sellerId => {
+  return changeApprovalStatus(
+    sellerId,
+    'pending',
+    'rejected',
+    'Seller application does not exist or is not pending'
+  )
+}
+
+export const suspendSeller = async sellerId => {
+  return changeApprovalStatus(
+    sellerId,
+    'approved',
+    'suspended',
+    'Seller does not exist or is not currently approved'
+  )
+}
+
 export const getPendingSellers = async () => {
-  return Seller.find({ approvalStatus: 'pending' })
+  const sellers = await Seller.find({ approvalStatus: 'pending' })
     .populate('user', 'name email')
     .sort({ createdAt: -1 })
     .limit(50)
     .lean()
+
+  return sellers
 }
 
-export const getSellers = async ({
-  page,
-  limit,
-  search,
-  approvalStatus,
-  sortBy,
-  order
-}) => {
-  const skip = (page - 1) * limit
+export const getSellers = async ({ page, limit, search, approvalStatus, sortBy, order }) => {
   const filter = {}
 
   if (approvalStatus) {
@@ -224,13 +262,15 @@ export const getSellers = async ({
   }
 
   if (search) {
-    filter.storeName = { $regex: escapeRegex(search), $options: 'i' }
+    filter.storeName = mongoose.trusted({ $regex: escapeRegex(search), $options: 'i' }) // i = ignore capitals
   }
 
-  const sort = {
-    [sortBy]: order === 'asc' ? 1 : -1,
-    _id: -1
-  }
+  // 1 = smallest first, -1 = biggest first
+  const sort = {}
+  sort[sortBy] = order === 'asc' ? 1 : -1
+  sort._id = -1
+
+  const skip = (page - 1) * limit
 
   const [sellers, totalSellers] = await Promise.all([
     Seller.find(filter)
@@ -255,27 +295,9 @@ export const getSellers = async ({
   }
 }
 
-export const suspendSeller = async sellerId => {
-  checkSellerId(sellerId)
-
-  const seller = await Seller.findOneAndUpdate(
-    { _id: sellerId, approvalStatus: 'approved' },
-    { $set: { approvalStatus: 'suspended' } },
-    { new: true, runValidators: true }
-  )
-
-  if (!seller) {
-    throw new ApiError(
-      409,
-      'Seller does not exist or is not currently approved'
-    )
-  }
-
-  return seller
-}
-
 export const getSellerDashboardStats = async () => {
-  const [stats] = await Seller.aggregate([
+  // $facet makes three reports with one query
+  const rows = await Seller.aggregate([
     {
       $facet: {
         totalSellers: [{ $count: 'count' }],
@@ -300,16 +322,196 @@ export const getSellerDashboardStats = async () => {
     }
   ])
 
+  const stats = rows[0]
+  let totalSellers = 0
+
+  if (stats.totalSellers[0]) {
+    totalSellers = stats.totalSellers[0].count
+  }
+
   return {
-    totalSellers: stats.totalSellers[0]?.count ?? 0,
+    totalSellers,
     approvalStatistics: stats.approvalStatistics,
     recentSellers: stats.recentSellers
   }
 }
 
-// Uploads a new seller image (logo or profile image) and removes the old one
+export const getMySellerDashboard = async sellerId => {
+  const [productReports, orderReports] = await Promise.all([
+    Product.aggregate([
+      { $match: { seller: sellerId } },
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalProducts: { $sum: 1 },
+                activeProducts: {
+                  $sum: { $cond: [{ $eq: ['$status', 'active'] }, 1, 0] }
+                },
+                draftProducts: {
+                  $sum: { $cond: [{ $eq: ['$status', 'draft'] }, 1, 0] }
+                },
+                lowStockProducts: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ['$status', 'active'] },
+                          { $eq: ['$trackInventory', true] },
+                          { $lte: ['$stockQuantity', 5] }
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                },
+                outOfStockProducts: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ['$status', 'active'] },
+                          { $eq: ['$trackInventory', true] },
+                          { $lte: ['$stockQuantity', 0] }
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          lowStockProducts: [
+            {
+              $match: {
+                status: 'active',
+                trackInventory: true,
+                stockQuantity: { $lte: 5 }
+              }
+            },
+            { $sort: { stockQuantity: 1, createdAt: -1 } },
+            { $limit: 5 },
+            { $project: { title: 1, slug: 1, stockQuantity: 1 } }
+          ]
+        }
+      }
+    ]),
+    Order.aggregate([
+      { $match: { 'items.seller': sellerId } },
+      { $unwind: '$items' },
+      { $match: { 'items.seller': sellerId } },
+      {
+        $group: {
+          _id: '$_id',
+          orderNumber: { $first: '$orderNumber' },
+          createdAt: { $first: '$createdAt' },
+          orderStatus: { $first: '$orderStatus' },
+          paymentStatus: { $first: '$paymentStatus' },
+          customerName: { $first: '$shippingAddress.fullName' },
+          sellerStatus: { $first: { $ifNull: ['$items.sellerStatus', 'pending'] } },
+          sellerValuePaise: { $sum: '$items.lineTotalPaise' },
+          itemsOrdered: { $sum: '$items.quantity' }
+        }
+      },
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalOrders: { $sum: 1 },
+                pendingOrders: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $eq: ['$sellerStatus', 'pending'] },
+                          { $not: [{ $in: ['$orderStatus', ['cancelled', 'returned']] }] }
+                        ]
+                      },
+                      1,
+                      0
+                    ]
+                  }
+                },
+                orderValuePaise: {
+                  $sum: {
+                    $cond: [
+                      { $in: ['$orderStatus', ['cancelled', 'returned']] },
+                      0,
+                      '$sellerValuePaise'
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          orderStatuses: [
+            { $match: { orderStatus: { $nin: ['cancelled', 'returned'] } } },
+            { $group: { _id: '$sellerStatus', total: { $sum: 1 } } },
+            { $sort: { _id: 1 } }
+          ],
+          recentOrders: [
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $limit: 5 },
+            {
+              $project: {
+                orderNumber: 1,
+                createdAt: 1,
+                orderStatus: 1,
+                paymentStatus: 1,
+                customerName: 1,
+                sellerStatus: 1,
+                sellerValuePaise: 1,
+                itemsOrdered: 1
+              }
+            }
+          ]
+        }
+      }
+    ])
+  ])
+
+  const productReport = productReports[0] || {}
+  const orderReport = orderReports[0] || {}
+  const productStats = productReport.summary?.[0] || {}
+  const orderStats = orderReport.summary?.[0] || {}
+
+  return {
+    stats: {
+      totalProducts: productStats.totalProducts || 0,
+      activeProducts: productStats.activeProducts || 0,
+      draftProducts: productStats.draftProducts || 0,
+      lowStockProducts: productStats.lowStockProducts || 0,
+      outOfStockProducts: productStats.outOfStockProducts || 0,
+      totalOrders: orderStats.totalOrders || 0,
+      pendingOrders: orderStats.pendingOrders || 0,
+      orderValuePaise: orderStats.orderValuePaise || 0
+    },
+    orderStatuses: orderReport.orderStatuses || [],
+    recentOrders: orderReport.recentOrders || [],
+    lowStockProducts: productReport.lowStockProducts || []
+  }
+}
+
+// ---------- Store images ----------
+
+const removeFile = async (publicId, errorMessage) => {
+  try {
+    await deleteFromCloudinary(publicId)
+  } catch (error) {
+    logger.error({ err: error, publicId }, errorMessage)
+  }
+}
+
+// field is 'logo' or 'profileImage'. Uploads the new image and removes the old one.
 const updateSellerImage = async ({ sellerId, file, field, folder, label }) => {
-  if (!file?.buffer) {
+  if (!file || !file.buffer) {
     throw new ApiError(400, `${label} image is required`)
   }
 
@@ -319,55 +521,44 @@ const updateSellerImage = async ({ sellerId, file, field, folder, label }) => {
     throw new ApiError(404, 'Seller not found')
   }
 
-  const uploadedImage = await uploadToCloudinary(file.buffer, folder)
-  const oldPublicId = seller[field]?.publicId
+  const image = await uploadToCloudinary(file.buffer, folder)
+  let oldPublicId = null
+
+  if (seller[field]) {
+    oldPublicId = seller[field].publicId
+  }
 
   try {
-    seller[field] = uploadedImage
+    seller[field] = image
     await seller.save()
   } catch (error) {
-    // Saving failed, so remove the image we just uploaded
-    try {
-      await deleteFromCloudinary(uploadedImage.publicId)
-    } catch (cleanupError) {
-      logger.error(
-        { err: cleanupError, publicId: uploadedImage.publicId },
-        'Failed to clean up uploaded seller image'
-      )
-    }
-
+    await removeFile(image.publicId, 'Failed to clean up uploaded seller image')
     throw error
   }
 
-  // Saving worked, so remove the previous image
   if (oldPublicId) {
-    try {
-      await deleteFromCloudinary(oldPublicId)
-    } catch (error) {
-      logger.error(
-        { err: error, publicId: oldPublicId },
-        'Failed to delete previous seller image'
-      )
-    }
+    await removeFile(oldPublicId, 'Failed to delete previous seller image')
   }
 
   return seller
 }
 
-export const updateSellerLogo = ({ sellerId, file }) =>
-  updateSellerImage({
+export const updateSellerLogo = async ({ sellerId, file }) => {
+  return updateSellerImage({
     sellerId,
     file,
     field: 'logo',
     folder: 'markethub/sellers',
     label: 'Seller logo'
   })
+}
 
-export const updateSellerProfileImage = ({ sellerId, file }) =>
-  updateSellerImage({
+export const updateSellerProfileImage = async ({ sellerId, file }) => {
+  return updateSellerImage({
     sellerId,
     file,
     field: 'profileImage',
     folder: 'markethub/sellers/profile-images',
     label: 'Seller profile'
   })
+}

@@ -167,7 +167,7 @@ const ProfileOverview = () => {
       </div>
 
       <div className='grid gap-6 xl:grid-cols-2'>
-        <Panel title='Account details' action={linkAction('/profile/security', 'Password')}>
+        <Panel title='Account details' action={linkAction('/profile/details', 'Edit details')}>
           <dl className='divide-y divide-line px-5'>
             {details.map(([label, value]) => (
               <div key={label} className='grid gap-1 py-4 sm:grid-cols-[130px_1fr]'>

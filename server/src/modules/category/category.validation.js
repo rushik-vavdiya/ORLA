@@ -37,10 +37,11 @@ export const updateCategorySchema = z.object({
   "At least one field is required"
 );
 
-export const addCategoryImageSchema = z.object({
-  altText: z.string().trim().max(150).optional(),
-}).strict();
-
 export const categoryIdSchema = z.object({
   categoryId: objectIdSchema,
+}).strict();
+
+export const categoryImageSchema = z.object({
+  categoryId: objectIdSchema,
+  type: z.enum(["banner", "main"]),
 }).strict();

@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router-dom'
 import GetAllOrders from '../pages/GetAllOrders.jsx'
 import GetAllProducts from '../pages/GetAllProducts.jsx'
+import SellerFollowersPage from '../pages/SellerFollowersPage.jsx'
+import SellerReviewsPage from '../pages/SellerReviewsPage.jsx'
 import ProductForm from '../pages/ProductForm.jsx'
 import ProductVariants from '../pages/ProductVariants.jsx'
 import SellerLayout from '../layouts/SellerLayout.jsx'
@@ -21,6 +23,9 @@ const SellerRoutes = () => (
     >
       <Route index element={<DashboardPage />} />
       <Route path='orders' element={<GetAllOrders />} />
+      <Route path='reviews/store' element={<SellerReviewsPage type='store' />} />
+      <Route path='reviews/products' element={<SellerReviewsPage type='product' />} />
+      <Route path='followers' element={<SellerFollowersPage />} />
       <Route path='products' element={<GetAllProducts />} />
       <Route path='products/new' element={<ProductForm />} />
       <Route path='products/:productId/edit' element={<ProductForm />} />

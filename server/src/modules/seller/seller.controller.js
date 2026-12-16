@@ -10,6 +10,8 @@ import {
   rejectSeller,
   suspendSeller,
   getSellerDashboardStats,
+  getMySellerDashboard,
+  getMySellerFollowers,
   updateSellerLogo,
   updateSellerProfileImage,
   followSeller,
@@ -95,6 +97,25 @@ export const getSellerWorkspace = asyncHandler(async (req, res) => {
       approvalStatus: req.seller.approvalStatus,
       profileImage: req.seller.profileImage,
     },
+  });
+});
+
+export const getMySellerFollowersController = asyncHandler(async (req, res) => {
+  const result = await getMySellerFollowers({
+    sellerId: req.seller._id,
+    ...req.validated.query
+  });
+
+  return sendResponse(req, res, 200, "Store followers fetched successfully", result);
+});
+
+export const getMySellerDashboardController = asyncHandler(async (req, res) => {
+  const dashboard = await getMySellerDashboard(req.seller._id);
+
+  return sendResponse(req, res, 200, "Seller dashboard fetched successfully", {
+    ...dashboard,
+    storeName: req.seller.storeName,
+    storeSlug: req.seller.storeSlug,
   });
 });
 

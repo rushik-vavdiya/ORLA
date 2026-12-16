@@ -4,6 +4,7 @@ import {
 import {
   applyForSeller,
   approveSeller,
+  getMySellerDashboard,
   getMySellerProfile,
   getSellerDashboardStats,
   getSellers,
@@ -31,6 +32,18 @@ export const getMySellerProfileThunk = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await getMySellerProfile()
+      return response.data.data
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  }
+)
+
+export const getMySellerDashboardThunk = createAsyncThunk(
+  'seller/getMySellerDashboard',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await getMySellerDashboard()
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

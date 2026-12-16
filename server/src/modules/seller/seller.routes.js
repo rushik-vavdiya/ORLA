@@ -16,6 +16,8 @@ import {
   getSellerWorkspace,
   suspend,
   getSellerDashboardStatsController,
+  getMySellerDashboardController,
+  getMySellerFollowersController,
   updateSellerLogoController,
   updateSellerProfileImageController,
   followSellerController,
@@ -25,6 +27,7 @@ import {
 
 import {
   applyForSellerSchema,
+  getSellerFollowersQuerySchema,
   getSellersQuerySchema,
   sellerIdSchema,
 } from "./seller.validation.js";
@@ -110,6 +113,21 @@ router.get(
   authenticate,
   requireApprovedSeller,
   getSellerWorkspace
+);
+
+router.get(
+  "/dashboard",
+  authenticate,
+  requireApprovedSeller,
+  getMySellerDashboardController
+);
+
+router.get(
+  "/followers",
+  authenticate,
+  requireApprovedSeller,
+  validate(getSellerFollowersQuerySchema, "query"),
+  getMySellerFollowersController
 );
 
 router.patch(

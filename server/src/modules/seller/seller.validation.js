@@ -37,3 +37,8 @@ export const getSellersQuerySchema = z.object({
   sortBy: z.enum(["createdAt", "storeName", "approvalStatus"]).default("createdAt"),
   order: z.enum(["asc", "desc"]).default("desc"),
 }).strict();
+
+export const getSellerFollowersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();

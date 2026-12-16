@@ -50,6 +50,10 @@ const productReviewSchema = new mongoose.Schema(
         type: [reviewMediaSchema],
         default: [],
     },
+    isHidden: {
+        type: Boolean,
+        default: false,
+    },
   },
   {
     timestamps: true,

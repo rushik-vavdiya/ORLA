@@ -5,6 +5,7 @@ import {
   createCategoryThunk,
   updateCategoryThunk
 } from '@shared/redux/thunks/category.thunk.js'
+import CategoryImages from './CategoryImages.jsx'
 
 const makeSlug = text =>
   text
@@ -19,7 +20,7 @@ const inputClass =
 const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft'
 
 // One form for both actions: pass a category to edit it, or null to create a new one
-const CategoryFormModal = ({ category, categories, onClose, onSaved }) => {
+const CategoryFormModal = ({ category, categories, onClose, onSaved, onCreated }) => {
   const dispatch = useDispatch()
   const loading = useSelector(state => state.category.loading)
   const isEdit = Boolean(category)
@@ -30,11 +31,13 @@ const CategoryFormModal = ({ category, categories, onClose, onSaved }) => {
   const [description, setDescription] = useState(category?.description || '')
   const [parent, setParent] = useState(category?.parent || '')
   const [error, setError] = useState('')
+  const [justCreated, setJustCreated] = useState(false)
 
   // Close with Escape
   useEffect(() => {
     const onKeyDown = event => {
-      if (event.key === 'Escape') onClose()
+      // Escape first closes the confirm popup, when one is open
+      if (event.key === 'Escape' && !document.querySelector('[role="alertdialog"]')) onClose()
     }
 
     document.addEventListener('keydown', onKeyDown)
@@ -68,7 +71,14 @@ const CategoryFormModal = ({ category, categories, onClose, onSaved }) => {
     }
 
     onSaved()
-    onClose()
+
+    // A new category stays open so images can be added to it
+    if (isEdit) {
+      onClose()
+    } else {
+      setJustCreated(true)
+      onCreated(result.payload)
+    }
   }
 
   // A category cannot be its own parent
@@ -100,6 +110,12 @@ const CategoryFormModal = ({ category, categories, onClose, onSaved }) => {
         </div>
 
         <div className='grid gap-5 px-6 py-6'>
+          {justCreated && (
+            <p role='status' className='border border-ok/20 bg-ok/5 px-3 py-2.5 text-sm text-ok'>
+              Category created. You can add its images below.
+            </p>
+          )}
+
           {error && (
             <p role='alert' className='border border-bad/20 bg-bad/5 px-3 py-2.5 text-sm text-bad'>
               {error}
@@ -164,6 +180,14 @@ const CategoryFormModal = ({ category, categories, onClose, onSaved }) => {
               className={`${inputClass} h-auto py-2.5`}
             />
           </div>
+
+          {isEdit ? (
+            <CategoryImages category={category} />
+          ) : (
+            <p className='text-[13px] text-ink-soft'>
+              Create the category first, then you can add its banner and main image.
+            </p>
+          )}
         </div>
 
         <div className='flex justify-end gap-3 border-t border-line bg-ivory/40 px-6 py-4'>

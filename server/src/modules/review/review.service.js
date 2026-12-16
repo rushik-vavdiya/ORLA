@@ -9,56 +9,63 @@ import {
 
 const MEDIA_FOLDER = 'orla/reviews/website'
 
-const throwNotFound = () => {
-  throw new ApiError(404, 'Review not found')
-}
+// "Not hidden". Old reviews have no isHidden field, so we cannot use isHidden: false.
+const NOT_HIDDEN = { isHidden: mongoose.trusted({ $ne: true }) }
 
 export const createReview = async ({ userId, rating, message, files = [] }) => {
-  assertMediaLimits(files.map(({ kind }) => ({ kind })))
+  assertMediaLimits(files)
 
   const media = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
-    return await Review.create({ userId, rating, message, media })
+    const review = await Review.create({ userId, rating, message, media })
+
+    return review
   } catch (error) {
+    // Saving failed, so remove the uploaded files
     await deleteReviewMedia(media)
     throw error
   }
 }
 
-// Reviews saved before the isHidden field existed do not have it, so match "not hidden"
-const NOT_HIDDEN = { isHidden: mongoose.trusted({ $ne: true }) }
-
-// Public list: hidden reviews are left out
+// Website: only reviews that are not hidden
 export const getReviews = async () => {
-  return Review.find(NOT_HIDDEN)
+  const reviews = await Review.find(NOT_HIDDEN)
     .populate('userId', 'name')
     .sort({ createdAt: -1 })
     .lean()
+
+  return reviews
 }
 
-// The signed-in user's own reviews, hidden ones too, so they can manage them
+// The user's own reviews, hidden ones too
 export const getReviewsByUser = async userId => {
-  return Review.find({ userId }).sort({ createdAt: -1 }).lean()
+  const reviews = await Review.find({ userId: userId }).sort({ createdAt: -1 }).lean()
+
+  return reviews
 }
 
-// Admin list: every review, hidden or not
+// Admin: all reviews
 export const getAllReviewsForAdmin = async () => {
-  return Review.find()
+  const reviews = await Review.find()
     .populate('userId', 'name email')
     .sort({ createdAt: -1 })
     .lean()
+
+  return reviews
 }
 
-// Admin: show (isHidden false) or hide (isHidden true) a review on the website
+// Admin: hide a review (isHidden true) or show it (isHidden false)
 export const setReviewVisibility = async (reviewId, isHidden) => {
   const review = await Review.findByIdAndUpdate(
     reviewId,
-    { $set: { isHidden } },
-    { new: true }
+    { $set: { isHidden: isHidden } },
+    { new: true } // return the updated review
   ).populate('userId', 'name email')
 
-  if (!review) throwNotFound()
+  if (!review) {
+    throw new ApiError(404, 'Review not found')
+  }
 
   return review
 }
@@ -68,48 +75,63 @@ export const getReviewById = async reviewId => {
     .populate('userId', 'name')
     .lean()
 
-  if (!review) throwNotFound()
+  if (!review) {
+    throw new ApiError(404, 'Review not found')
+  }
 
   return review
 }
 
-export const updateReview = async (
-  reviewId,
-  userId,
-  { rating, message, removeMedia = [], files = [] }
-) => {
-  const review = await Review.findOne({ _id: reviewId, userId })
+export const updateReview = async (reviewId, userId, data) => {
+  const { rating, message, removeMedia = [], files = [] } = data
 
-  if (!review) throwNotFound()
+  const review = await Review.findOne({ _id: reviewId, userId: userId })
 
-  // Keep the files that were not removed, then add the new ones
-  const removed = review.media.filter(item => removeMedia.includes(item.publicId))
-  const kept = review.media.filter(item => !removeMedia.includes(item.publicId))
+  if (!review) {
+    throw new ApiError(404, 'Review not found')
+  }
 
-  assertMediaLimits([...kept, ...files.map(({ kind }) => ({ kind }))])
+  // Split the old files into "keep" and "remove"
+  const keptFiles = []
+  const removedFiles = []
 
-  const added = await uploadReviewFiles(files, MEDIA_FOLDER)
+  for (const item of review.media) {
+    if (removeMedia.includes(item.publicId)) {
+      removedFiles.push(item)
+    } else {
+      keptFiles.push(item)
+    }
+  }
+
+  assertMediaLimits(keptFiles.concat(files))
+
+  const newFiles = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
+    // Change only the fields that were sent
     if (rating !== undefined) review.rating = rating
     if (message !== undefined) review.message = message
-    review.media = [...kept.map(item => item.toObject()), ...added]
+
+    const keptObjects = keptFiles.map(item => item.toObject())
+    review.media = keptObjects.concat(newFiles)
 
     await review.save()
   } catch (error) {
-    await deleteReviewMedia(added)
+    await deleteReviewMedia(newFiles)
     throw error
   }
 
-  await deleteReviewMedia(removed)
+  await deleteReviewMedia(removedFiles)
 
   return review.populate('userId', 'name')
 }
 
 export const deleteReview = async (reviewId, userId) => {
-  const review = await Review.findOneAndDelete({ _id: reviewId, userId })
+  const review = await Review.findOneAndDelete({ _id: reviewId, userId: userId })
 
-  if (!review) throwNotFound()
+  if (!review) {
+    throw new ApiError(404, 'Review not found')
+  }
 
   await deleteReviewMedia(review.media)
 

@@ -13,6 +13,7 @@ import {
   registerUser,
   removeProfilePhoto,
   setAccessToken,
+  updateProfileDetails,
   updateProfilePhoto
 } from '../../api/auth.api.js'
 
@@ -108,6 +109,25 @@ const savePhoto = (response, getState) => {
   persistAuth({ accessToken: getState().auth.accessToken, user: { ...getState().auth.user, avatar: user.avatar } })
   return user
 }
+
+export const updateProfileDetailsThunk = createAsyncThunk(
+  'auth/updateProfileDetails',
+  async (details, { rejectWithValue, getState }) => {
+    try {
+      const response = await updateProfileDetails(details)
+      const user = response.data.data.user
+      persistAuth({
+        accessToken: getState().auth.accessToken,
+        user: { ...getState().auth.user, ...user }
+      })
+      return user
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.errors?.[0]?.message || getErrorMessage(error)
+      )
+    }
+  }
+)
 
 export const updateProfilePhotoThunk = createAsyncThunk(
   'auth/updateProfilePhoto',

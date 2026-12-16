@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useDispatch } from 'react-redux'
-import { FiLayers } from 'react-icons/fi'
+import { FiImage, FiLayers } from 'react-icons/fi'
 import {
   deleteVariantThunk,
   updateVariantThunk
 } from '@shared/redux/thunks/variants.thunk.js'
+import VariantImages from './VariantImages.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
@@ -27,6 +28,8 @@ const VariantRow = ({ variant, hidden, onError }) => {
     stock: String(variant.stock)
   })
   const [busy, setBusy] = useState(false)
+  const [showImages, setShowImages] = useState(false)
+  const images = variant.images || []
 
   const handleChange = event => {
     const { name, value } = event.target
@@ -82,7 +85,26 @@ const VariantRow = ({ variant, hidden, onError }) => {
   }
 
   return (
+    <>
     <tr hidden={hidden}>
+      <td data-label='Images' className='px-3 py-2.5'>
+        <button
+          type='button'
+          onClick={() => setShowImages(open => !open)}
+          aria-expanded={showImages}
+          aria-label={`Images of ${variant.variantName} (${images.length})`}
+          className={`relative grid size-11 place-items-center border bg-stone transition-colors hover:border-clay ${showImages ? 'border-clay' : 'border-line'}`}
+        >
+          {images[0] ? (
+            <img src={images[0].url} alt='' className='size-full object-cover' />
+          ) : (
+            <FiImage aria-hidden='true' className='size-5 text-ink-soft' />
+          )}
+          <span className='absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-ink px-1 text-center text-[10px] font-semibold leading-5 text-white'>
+            {images.length || '+'}
+          </span>
+        </button>
+      </td>
       <td data-label='Variant' className='px-3 py-2.5'>
         <input name='variantName' value={form.variantName} onChange={handleChange} aria-label='Variant name' maxLength={100} className={`${inputClass} min-w-[140px]`} />
       </td>
@@ -120,6 +142,14 @@ const VariantRow = ({ variant, hidden, onError }) => {
         {confirmDialog}
       </td>
     </tr>
+    {showImages && (
+      <tr hidden={hidden}>
+        <td data-label='' colSpan={7} className='bg-ivory/50 px-3 py-4'>
+          <VariantImages variant={variant} />
+        </td>
+      </tr>
+    )}
+    </>
   )
 }
 
@@ -145,9 +175,10 @@ const VariantTable = ({ variants }) => {
         </p>
       ) : (
         <div className='table-wrap overflow-x-auto'>
-          <table className='stack-table w-full min-w-[760px] text-left text-sm'>
+          <table className='stack-table w-full min-w-[820px] text-left text-sm'>
             <thead className='border-b border-line bg-ivory/70'>
               <tr>
+                <th className={thClass}>Images</th>
                 <th className={thClass}>Variant</th>
                 <th className={thClass}>SKU</th>
                 <th className={thClass}>Price (₹)</th>
