@@ -59,7 +59,7 @@ const Profile = () => {
       <AnnouncementBar />
       <Navbar />
       <main id='main' className='dashboard min-h-[70vh] bg-white pb-20'>
-        <Container className='grid gap-6 pt-6 sm:pt-8 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8'>
+        <Container className='grid grid-cols-1 gap-6 pt-6 sm:pt-8 lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-8'>
           <aside aria-label='Account menu' className='lg:sticky lg:top-28 lg:bg-ink lg:p-4 lg:text-ivory'>
             <div className='mb-6 hidden items-center gap-4 border-b border-white/10 pb-6 lg:flex'>
               <Avatar src={user?.avatar} name={user?.name} className='size-12 text-sm !bg-clay !text-white' />

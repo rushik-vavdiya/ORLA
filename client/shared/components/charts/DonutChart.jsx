@@ -1,10 +1,13 @@
+import useCurrency from '@shared/utils/useCurrency.js'
 import { memo, useState } from 'react'
-import { formatNumber } from '../../utils/formatters.js'
+
+const formatNumber = value => Math.round(value ?? 0).toLocaleString('en-IN')
 
 // A ring split by share. items: [{ key, label, value, color, note }].
 // color is a text-* class, because the ring uses currentColor.
 // Hover a slice or a legend row to focus on it.
 const DonutChart = ({ items, centerLabel, formatNote }) => {
+  useCurrency() // draw the prices again when the currency changes
   const [active, setActive] = useState(null)
 
   const total = items.reduce((sum, item) => sum + item.value, 0)

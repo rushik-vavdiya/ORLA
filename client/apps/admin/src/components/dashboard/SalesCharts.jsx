@@ -1,13 +1,13 @@
 import {
-  PAISE_PER_USD,
+  paisePerUnit,
   formatAxisCount,
-  formatAxisUsd,
+  formatAxisMoney,
   formatOrders,
-  formatUsd
+  formatMoney
 } from '../../utils/formatters.js'
-import Chart from './Chart.jsx'
+import Chart from '@shared/components/charts/Chart.jsx'
 import ChartCard from './ChartCard.jsx'
-import DonutChart from './DonutChart.jsx'
+import DonutChart from '@shared/components/charts/DonutChart.jsx'
 import EmptyState from './EmptyState.jsx'
 import SectionTitle from './SectionTitle.jsx'
 import StoreOverview from './StoreOverview.jsx'
@@ -22,15 +22,15 @@ const SalesCharts = ({ view }) => (
           points={view.points}
           field='value'
           label='Order value over time'
-          unit={PAISE_PER_USD}
-          formatValue={formatUsd}
-          formatAxis={formatAxisUsd}
+          unit={paisePerUnit()}
+          formatValue={formatMoney}
+          formatAxis={formatAxisMoney}
         />
       </ChartCard>
 
       <ChartCard index={1} title='Orders by status' subtitle='Share of all orders in the period'>
         {view.statusItems.length ? (
-          <DonutChart items={view.statusItems} centerLabel='Orders' formatNote={formatUsd} />
+          <DonutChart items={view.statusItems} centerLabel='Orders' formatNote={formatMoney} />
         ) : (
           <EmptyState message='No orders in this period.' />
         )}

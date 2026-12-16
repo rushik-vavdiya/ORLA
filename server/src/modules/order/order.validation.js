@@ -21,6 +21,10 @@ export const orderIdSchema = z.object({
   orderId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid order ID')
 })
 
+export const cancelSellerOrderSchema = z.object({
+  reason: z.string().trim().min(3, 'Give a reason for cancelling').max(300, 'Keep the reason under 300 characters')
+})
+
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 2026-01-31')
 
 export const sellerOrdersQuerySchema = getMyOrdersSchema.extend({

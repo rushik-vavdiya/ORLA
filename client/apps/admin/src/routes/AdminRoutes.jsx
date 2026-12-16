@@ -1,18 +1,22 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import GetAllCategories from '../pages/GetAllCategories.jsx'
-import GetAllReviews from '../pages/GetAllReviews.jsx'
-import GetAllSellers from '../pages/GetAllSellers.jsx'
-import SellerReview from '../pages/SellerReview.jsx'
-import GetAllUsers from '../pages/GetAllUsers.jsx'
-import GetAllContacts from '../pages/GetAllContacts.jsx'
-import GetAllNewsletterSignups from '../pages/GetAllNewsletterSignups.jsx'
-import EmailTemplates from '../pages/EmailTemplates.jsx'
-import EmailTemplateEditor from '../pages/EmailTemplateEditor.jsx'
 import AdminLayout from '../layouts/AdminLayout.jsx'
-import ComingSoonPage from '../pages/AdminComingSoonPage.jsx'
 import DashboardPage from '../pages/AdminDashboardPage.jsx'
-import AdminOrdersPage from '../pages/AdminOrdersPage.jsx'
 import AdminRoute from './AdminRoute.jsx'
+
+// Pages load when they are first opened
+const GetAllCategories = lazy(() => import('../pages/GetAllCategories.jsx'))
+const GetAllReviews = lazy(() => import('../pages/GetAllReviews.jsx'))
+const GetAllSellers = lazy(() => import('../pages/GetAllSellers.jsx'))
+const SellerReview = lazy(() => import('../pages/SellerReview.jsx'))
+const GetAllDeliveryPartners = lazy(() => import('../pages/GetAllDeliveryPartners.jsx'))
+const GetAllUsers = lazy(() => import('../pages/GetAllUsers.jsx'))
+const GetAllContacts = lazy(() => import('../pages/GetAllContacts.jsx'))
+const GetAllNewsletterSignups = lazy(() => import('../pages/GetAllNewsletterSignups.jsx'))
+const EmailTemplates = lazy(() => import('../pages/EmailTemplates.jsx'))
+const EmailTemplateEditor = lazy(() => import('../pages/EmailTemplateEditor.jsx'))
+const ComingSoonPage = lazy(() => import('../pages/AdminComingSoonPage.jsx'))
+const AdminOrdersPage = lazy(() => import('../pages/AdminOrdersPage.jsx'))
 
 // Everything under /admin. Add a page: create it in ./pages, add a <Route>
 // below, and add its link to ./config/navigation.js.
@@ -37,6 +41,7 @@ const AdminRoutes = () => (
       <Route path='email-templates/:templateId' element={<EmailTemplateEditor />} />
       <Route path='sellers' element={<GetAllSellers />} />
       <Route path='sellers/:sellerId' element={<SellerReview />} />
+      <Route path='delivery' element={<GetAllDeliveryPartners />} />
       <Route path='*' element={<ComingSoonPage />} />
     </Route>
   </Routes>

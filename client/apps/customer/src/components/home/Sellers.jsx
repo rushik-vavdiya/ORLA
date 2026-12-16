@@ -12,7 +12,7 @@ import {
   getFollowedStores,
   unfollowSeller
 } from '@shared/api/seller.api.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import Container from '../common/Container.jsx'
 import { Skeleton } from '../common/Skeleton.jsx'
 import sellerPlaceholderImage from '@shared/assets/images/seller-placeholder.svg'
@@ -21,7 +21,7 @@ import { resizedImage } from '@shared/utils/image.js'
 const getProductPrice = product =>
   product.pricePaise == null
     ? 'Price unavailable'
-    : formatUsdPrice(product.pricePaise / 100)
+    : formatPrice(product.pricePaise / 100)
 
 const Sellers = () => {
   const user = useSelector(state => state.auth.user)

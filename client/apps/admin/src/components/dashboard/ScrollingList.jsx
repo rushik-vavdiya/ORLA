@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatDate, getInitials } from '@shared/utils/format.js'
@@ -11,7 +12,7 @@ const Row = ({ row, isNew }) => (
   <div role='row' className={`${COLUMNS} border-b border-line bg-white py-3 transition-colors hover:bg-ivory/60`}>
     <div role='cell' className='flex min-w-0 items-center gap-3'>
       {row.image ? (
-        <img loading='lazy' src={row.image} alt='' className='size-9 shrink-0 rounded-full object-cover' />
+        <img loading='lazy' src={resizedImage(row.image, 96)} alt='' className='size-9 shrink-0 rounded-full object-cover' />
       ) : (
         <span
           aria-hidden='true'

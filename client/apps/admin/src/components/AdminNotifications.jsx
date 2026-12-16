@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { FiBell, FiBriefcase } from 'react-icons/fi'
+import { FiBell, FiBriefcase, FiTruck } from 'react-icons/fi'
 import { selectPendingSellerCount } from '@shared/redux/slices/seller.slice.js'
+import { selectPendingDeliveryCount } from '@shared/redux/slices/delivery.slice.js'
 
 // The bell in the header. Each kind of notification is one entry in the list below.
 const AdminNotifications = () => {
   const pendingSellers = useSelector(selectPendingSellerCount)
+  const pendingDelivery = useSelector(selectPendingDeliveryCount)
   const [open, setOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -42,6 +44,17 @@ const AdminNotifications = () => {
     })
   }
 
+  if (pendingDelivery > 0) {
+    notifications.push({
+      id: 'pending-delivery',
+      icon: FiTruck,
+      title: `${pendingDelivery} delivery ${pendingDelivery === 1 ? 'application' : 'applications'} pending`,
+      text: 'Review and approve delivery partners',
+      to: '/admin/delivery'
+    })
+  }
+
+  const badgeCount = pendingSellers + pendingDelivery
   const total = notifications.length
 
   return (
@@ -49,15 +62,15 @@ const AdminNotifications = () => {
       <button
         type='button'
         onClick={() => setOpen(current => !current)}
-        aria-label={total ? `Notifications, ${pendingSellers} pending` : 'Notifications'}
+        aria-label={total ? `Notifications, ${badgeCount} pending` : 'Notifications'}
         aria-expanded={open}
         aria-haspopup='menu'
         className='relative grid size-10 place-items-center text-ink-soft transition-colors hover:bg-ivory hover:text-ink'
       >
         <FiBell aria-hidden='true' className='size-[18px]' />
-        {pendingSellers > 0 && (
+        {badgeCount > 0 && (
           <span className='absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white'>
-            {pendingSellers > 99 ? '99+' : pendingSellers}
+            {badgeCount > 99 ? '99+' : badgeCount}
           </span>
         )}
       </button>

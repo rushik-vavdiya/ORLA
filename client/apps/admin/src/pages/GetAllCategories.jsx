@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiEdit2, FiPlus, FiTag, FiTrash2 } from 'react-icons/fi'
@@ -11,6 +12,7 @@ import TablePanel from '@shared/components/panel/TablePanel.jsx'
 import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
 import filterRows from '@shared/utils/filterRows.js'
@@ -99,7 +101,7 @@ const GetAllCategories = () => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && categories.length > 0 ? 'opacity-50' : ''}`}>
             {pageRows.map(category => {
               const isActive = category.status === 'active'
               const parentName = getParentName(category.parent)
@@ -110,7 +112,7 @@ const GetAllCategories = () => {
                     <div className='flex items-center gap-3.5'>
                       {category.mainImage ? (
                         <img
-                          src={category.mainImage}
+                          src={resizedImage(category.mainImage, 120)}
                           alt=''
                           loading='lazy'
                           className='size-11 shrink-0 bg-stone object-cover'
@@ -173,7 +175,7 @@ const GetAllCategories = () => {
             })}
 
             {loading && categories.length === 0 && (
-              <TableMessage colSpan={5}>Loading categories…</TableMessage>
+              <TableSkeleton columns={['avatar', 'line', 'line', 'pill', 'button']} label='Loading categories…' />
             )}
 
             {!loading && !error && categories.length === 0 && (

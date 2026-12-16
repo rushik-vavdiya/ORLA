@@ -4,7 +4,7 @@ import { A11y } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import 'swiper/css'
 import { getFeaturedProducts } from '@shared/api/products.api.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import Container from '../common/Container.jsx'
 import { Skeleton, SkeletonImage, SkeletonOverlay } from '../common/Skeleton.jsx'
 import ProductHeading from './ProductHeading.jsx'
@@ -226,7 +226,7 @@ const TrendingProducts = () => {
                     <div className='text-right'>
                       <p className='whitespace-nowrap text-[13px] tabular-nums sm:text-[16px]'>
                         {pricePaise != null
-                          ? formatUsdPrice(Number(pricePaise) / 100)
+                          ? formatPrice(Number(pricePaise) / 100)
                           : '—'}
                       </p>
                       <Link

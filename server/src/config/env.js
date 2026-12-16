@@ -11,8 +11,11 @@ const envSchema = z.object({
   // Optional so the server still starts without Google login configured
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   FRONTEND_URL: z.string().url(),
+  // Address printed in the label's QR code, when it differs from FRONTEND_URL
+  LABEL_SITE_URL: z.string().url().optional(),
   COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("lax"),
-  JWT_ACCESS_EXPIRES_IN: z.string().default("15m"),
+  // Short-lived API token; the refresh cookie silently renews it.
+  JWT_ACCESS_EXPIRES_IN: z.string().default("1h"),
   REFRESH_TOKEN_EXPIRES_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   CLOUDINARY_CLOUD_NAME: z.string().min(1),
   CLOUDINARY_API_KEY: z.string().min(1),

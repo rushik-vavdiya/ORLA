@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { FiArrowLeft, FiCheck, FiMapPin } from 'react-icons/fi'
+import { FiArrowLeft, FiCheck, FiMapPin, FiX } from 'react-icons/fi'
 import { cancelOrderThunk, getOrderByIdThunk } from '@shared/redux/thunks/orders.thunk.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { formatDateTime } from '@shared/utils/format.js'
+import { estimatedDeliveryLabel } from '@shared/utils/delivery.js'
 import { CANCELLABLE, STATUS_STYLES, TRACK_STEPS, formatPrice } from './orderStatus.js'
 
 const Card = ({ title, children }) => (
@@ -17,51 +18,88 @@ const Card = ({ title, children }) => (
 )
 
 const Tracker = ({ status }) => {
-  if (status === 'cancelled' || status === 'returned') {
-    return (
-      <p className='px-5 py-6 text-sm text-ink-soft'>
-        This order was {status}. {status === 'cancelled' && 'Any stock was released and nothing more will happen.'}
-      </p>
-    )
-  }
-
-  const current = TRACK_STEPS.findIndex(([key]) => key === status)
+  const stopped = status === 'cancelled' || status === 'returned'
+  const current = stopped ? 0 : TRACK_STEPS.findIndex(([key]) => key === status)
+  const columns = stopped ? TRACK_STEPS.length + 1 : TRACK_STEPS.length
 
   return (
-    <ol className='grid gap-0 p-5 sm:grid-cols-6'>
-      {TRACK_STEPS.map(([key, label], index) => {
-        const done = index < current || status === 'delivered'
-        const active = index === current && status !== 'delivered'
+    <div>
+      <ol className='grid gap-0 p-5' style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        {TRACK_STEPS.map(([key, label], index) => {
+          const done = stopped
+            ? index === 0
+            : index < current || status === 'delivered'
+          const active = !stopped && index === current && status !== 'delivered'
+          const muted = stopped && index > 0
+          const lineDone = !stopped && (index < current || status === 'delivered')
 
-        return (
-          <li key={key} className='relative flex gap-3 pb-6 last:pb-0 sm:flex-col sm:gap-2 sm:pb-0'>
-            {index < TRACK_STEPS.length - 1 && (
-              <span
-                aria-hidden='true'
-                className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-px sm:left-7 sm:top-[13px] sm:h-px sm:w-[calc(100%-1.75rem)] ${
-                  done ? 'bg-ok' : 'bg-line'
-                }`}
-              />
-            )}
-            <span
-              className={`relative z-10 grid size-7 shrink-0 place-items-center rounded-full border text-xs ${
-                done
-                  ? 'border-ok bg-ok text-white'
-                  : active
-                    ? 'border-clay bg-clay text-white'
-                    : 'border-line bg-white text-ink-soft'
-              }`}
+          return (
+            <li
+              key={key}
+              className='relative flex gap-3 pb-6 last:pb-0 max-sm:col-span-full sm:flex-col sm:gap-2 sm:pb-0'
             >
-              {done ? <FiCheck aria-hidden='true' className='size-3.5' /> : index + 1}
+              {index < TRACK_STEPS.length - 1 && (
+                <span
+                  aria-hidden='true'
+                  className={`absolute left-[13px] top-7 h-[calc(100%-1.75rem)] w-px sm:left-7 sm:top-[13px] sm:h-px sm:w-[calc(100%-1.75rem)] ${
+                    lineDone ? 'bg-ok' : 'bg-line'
+                  }`}
+                />
+              )}
+              {index === TRACK_STEPS.length - 1 && stopped && (
+                <span
+                  aria-hidden='true'
+                  className='absolute left-[13px] top-7 hidden h-[calc(100%-1.75rem)] w-px bg-line sm:left-7 sm:top-[13px] sm:block sm:h-px sm:w-[calc(100%-1.75rem)]'
+                />
+              )}
+              <span
+                className={`relative z-10 grid size-7 shrink-0 place-items-center rounded-full border text-xs ${
+                  done
+                    ? 'border-ok bg-ok text-white'
+                    : active
+                      ? 'border-clay bg-clay text-white'
+                      : muted
+                        ? 'border-line bg-ivory text-ink-soft/50'
+                        : 'border-line bg-white text-ink-soft'
+                }`}
+              >
+                {done ? <FiCheck aria-hidden='true' className='size-3.5' /> : index + 1}
+              </span>
+              <span
+                className={`pt-1 text-[13px] sm:pt-0 ${
+                  active ? 'font-semibold' : done ? '' : muted ? 'text-ink-soft/50' : 'text-ink-soft'
+                }`}
+              >
+                {label}
+                {active && <span className='sr-only'> (current step)</span>}
+              </span>
+            </li>
+          )
+        })}
+
+        {stopped && (
+          <li className='relative flex gap-3 pb-0 max-sm:col-span-full sm:flex-col sm:gap-2'>
+            <span
+              className='relative z-10 grid size-7 shrink-0 place-items-center rounded-full border border-bad bg-bad text-white'
+              aria-current='step'
+            >
+              <FiX aria-hidden='true' className='size-3.5' />
             </span>
-            <span className={`pt-1 text-[13px] sm:pt-0 ${active ? 'font-semibold' : done ? '' : 'text-ink-soft'}`}>
-              {label}
-              {active && <span className='sr-only'> (current step)</span>}
+            <span className='pt-1 text-[13px] font-semibold text-bad sm:pt-0'>
+              {status === 'returned' ? 'Returned' : 'Cancelled'}
+              <span className='sr-only'> (current step)</span>
             </span>
           </li>
-        )
-      })}
-    </ol>
+        )}
+      </ol>
+
+      {stopped && (
+        <p className='border-t border-line px-5 py-4 text-sm text-ink-soft'>
+          This order was {status}.
+          {status === 'cancelled' && ' Any stock was released and nothing more will happen.'}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -109,7 +147,10 @@ const OrderDetail = () => {
 
   const style = STATUS_STYLES[order.orderStatus] || STATUS_STYLES.pending
   const address = order.shippingAddress
-  const canCancel = CANCELLABLE.includes(order.orderStatus)
+  // Once a store has sent something, the order can no longer be cancelled
+  const canCancel =
+    CANCELLABLE.includes(order.orderStatus) &&
+    !order.items.some(item => ['shipped', 'out_for_delivery', 'delivered'].includes(item.sellerStatus))
 
   return (
     <div className='grid gap-6'>
@@ -120,6 +161,11 @@ const OrderDetail = () => {
           <p className='text-[11px] font-semibold uppercase tracking-[0.16em] text-clay'>Order</p>
           <h2 className='mt-1 break-all font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>{order.orderNumber}</h2>
           <p className='mt-2 text-sm text-ink-soft'>Placed on {formatDateTime(order.createdAt)}</p>
+          {order.orderStatus !== 'cancelled' && order.orderStatus !== 'returned' && (
+            <p className='mt-1 text-sm font-medium text-ink'>
+              {estimatedDeliveryLabel(order)}
+            </p>
+          )}
         </div>
         <div className='text-right'>
           <StatusPill {...style}>{style.label}</StatusPill>
@@ -148,6 +194,11 @@ const OrderDetail = () => {
                   <p className='mt-0.5 text-xs text-ink-soft'>
                     {item.quantity} × {formatPrice(item.pricePaise)}
                   </p>
+                  {item.sellerStatus === 'cancelled' && (
+                    <p className='mt-1 break-words text-xs font-medium text-bad'>
+                      Cancelled by the store{item.cancelReason ? `: ${item.cancelReason}` : ''}
+                    </p>
+                  )}
                 </div>
                 <p className='shrink-0 text-sm font-semibold tabular-nums'>{formatPrice(item.lineTotalPaise)}</p>
               </li>
@@ -177,7 +228,12 @@ const OrderDetail = () => {
             </dl>
           </Card>
 
-          <Card title='Delivery address'>
+          <Card title='Delivery'>
+            {order.orderStatus !== 'cancelled' && order.orderStatus !== 'returned' && (
+              <p className='border-b border-line px-5 py-4 text-sm font-medium'>
+                {estimatedDeliveryLabel(order)}
+              </p>
+            )}
             <div className='flex gap-3 p-5 text-sm leading-relaxed'>
               <FiMapPin aria-hidden='true' className='mt-1 size-4 shrink-0 text-ink-soft' />
               <address className='not-italic'>

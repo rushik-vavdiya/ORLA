@@ -22,8 +22,8 @@ const PageHero = ({
       style={{ '--page-hero-position': position }}
       className='page-hero-image absolute inset-0 -z-20 size-full object-cover'
     />
-    <div className='absolute inset-0 -z-10 bg-gradient-to-r from-ink/85 via-ink/45 to-ink/5' />
-    <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink/70 via-transparent to-ink/20' />
+    <div className='absolute inset-0 -z-10 bg-gradient-to-r from-ink/60 via-ink/25 to-transparent' />
+    <div className='absolute inset-0 -z-10 bg-gradient-to-t from-ink/45 via-transparent to-ink/10' />
 
     <Container className='flex min-h-[430px] flex-col justify-end pb-12 pt-24 sm:min-h-[480px] sm:pb-16'>
       <nav aria-label='Breadcrumb' className='mb-8 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/70'>

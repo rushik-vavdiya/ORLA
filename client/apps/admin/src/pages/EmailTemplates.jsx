@@ -1,3 +1,4 @@
+import Loader from '@shared/components/common/Loader.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiImage, FiMail } from 'react-icons/fi'
@@ -121,7 +122,7 @@ const EmailTemplates = () => {
         {error && <p role='alert' className='border-b border-bad/20 bg-bad/5 px-6 py-3 text-sm text-bad'>{error}</p>}
         {notice && <p role='status' className='border-b border-ok/20 bg-ok/5 px-6 py-3 text-sm text-ok'>{notice}</p>}
 
-        {loading && <p role='status' className='px-6 py-16 text-center text-sm text-ink-soft'>Loading templates…</p>}
+        {loading && <Loader label='Loading templates…' />}
 
         {!loading && !error && templates.length === 0 && (
           <div className='px-6 py-16 text-center'>

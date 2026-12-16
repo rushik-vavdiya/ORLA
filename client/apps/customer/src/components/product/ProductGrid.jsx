@@ -6,6 +6,7 @@ import ProductCard from './ProductCard'
 import { ProductGridSkeleton } from '../common/Skeleton.jsx'
 import Container from '../common/Container.jsx'
 import ProductHeading from './ProductHeading.jsx'
+import { CURRENCY_SYMBOLS, formatPrice, fromPaise, getCurrency, toPaise } from '@shared/utils/formatPrice.js'
 
 const FILTER_LABELS = {
   search: 'Search',
@@ -189,6 +190,12 @@ const ProductGrid = ({
     })
   }
 
+  const currency = getCurrency()
+  const shownPrice = key => {
+    const rupees = searchParams.get(key)
+    return rupees ? fromPaise(rupees * 100, currency) : ''
+  }
+
   // Every filter change = update the URL query. Changes: { key: value | '' }.
   // An empty value removes the key. The page always goes back to 1.
   const updateQuery = (changes, keepPage = false) => {
@@ -233,6 +240,14 @@ const ProductGrid = ({
     ).forEach(key => {
       changes[key] = form.get(key).toString().trim()
     })
+
+    // Prices are typed in the chosen currency, but the address and API use rupees
+    for (const key of ['minPrice', 'maxPrice']) {
+      if (changes[key]) {
+        const saved = searchParams.get(key)
+        changes[key] = String(toPaise(changes[key], currency, saved && saved * 100) / 100)
+      }
+    }
 
     // Several sellers can be checked: send them as "slug-one,slug-two"
     changes.seller = form.getAll('seller').join(',')
@@ -376,7 +391,9 @@ const ProductGrid = ({
                       .split(',')
                       .map(id => categories.find(item => String(item._id) === id)?.name || id)
                       .join(', ')
-                  : value
+                  : key === 'minPrice' || key === 'maxPrice'
+                    ? formatPrice(value)
+                    : value
         }))
     : []
 
@@ -667,32 +684,34 @@ const ProductGrid = ({
       )}
 
       <fieldset>
-        <legend className={labelClass}>Price range (USD)</legend>
+        <legend className={labelClass}>Price range ({currency})</legend>
         <div className='grid grid-cols-2 gap-2'>
           <label className='relative block'>
             <span className='sr-only'>Minimum price</span>
-            <span className='pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft'>$</span>
+            <span className='pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft'>{CURRENCY_SYMBOLS[currency]}</span>
             <input
               name='minPrice'
               type='number'
               min='0'
               step='0.01'
-              defaultValue={searchParams.get('minPrice') || ''}
+              defaultValue={shownPrice('minPrice')}
               placeholder='Min'
-              className={`${inputClass} pl-6 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+              style={{ paddingLeft: `calc(${CURRENCY_SYMBOLS[currency].length}ch + 22px)` }}
+              className={`${inputClass} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
             />
           </label>
           <label className='relative block'>
             <span className='sr-only'>Maximum price</span>
-            <span className='pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft'>$</span>
+            <span className='pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-soft'>{CURRENCY_SYMBOLS[currency]}</span>
             <input
               name='maxPrice'
               type='number'
               min='0'
               step='0.01'
-              defaultValue={searchParams.get('maxPrice') || ''}
+              defaultValue={shownPrice('maxPrice')}
               placeholder='Max'
-              className={`${inputClass} pl-6 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+              style={{ paddingLeft: `calc(${CURRENCY_SYMBOLS[currency].length}ch + 22px)` }}
+              className={`${inputClass} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
             />
           </label>
         </div>
@@ -776,7 +795,7 @@ const ProductGrid = ({
 
   const filterForm = (
     <form
-      key={formVersion}
+      key={`${formVersion}-${currency}`}
       onChange={applyLive}
       onSubmit={applyFilters}
       className='space-y-6'

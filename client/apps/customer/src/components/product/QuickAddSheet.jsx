@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import { getSwatchColor } from '../../utils/colorSwatch.js'
 import { resizedImage } from '@shared/utils/image.js'
 
@@ -118,7 +118,7 @@ function QuickAddSheet({ product, image, variants, loading, error, onAdd, onClos
               {product.title}
             </h2>
             <p className='mt-2 text-base font-semibold tabular-nums'>
-              {Number.isFinite(priceToShow) ? formatUsdPrice(priceToShow) : ''}
+              {Number.isFinite(priceToShow) ? formatPrice(priceToShow) : ''}
             </p>
           </div>
           <button

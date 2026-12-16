@@ -1,3 +1,4 @@
+import Loader from '@shared/components/common/Loader.jsx'
 import { useSelector } from 'react-redux'
 import { Navigate } from 'react-router-dom'
 
@@ -8,7 +9,7 @@ const AdminRoute = ({ children }) => {
   if (!initialized) {
     return (
       <main className='grid min-h-screen place-items-center bg-ivory'>
-        <p role='status' className='text-sm text-ink-soft'>Restoring your session…</p>
+        <Loader label='Restoring your session…' />
       </main>
     )
   }

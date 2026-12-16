@@ -5,6 +5,7 @@ import {
   authorizeRoles
 } from '../../middlewares/auth.middleware.js'
 import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
+import { requireApprovedDelivery } from '../../middlewares/delivery.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 
 import {
@@ -12,6 +13,7 @@ import {
   createOrderSchema,
   getMyOrdersSchema,
   sellerOrdersQuerySchema,
+  cancelSellerOrderSchema,
   orderIdSchema
 } from './order.validation.js'
 
@@ -25,7 +27,13 @@ import {
   getOrdersBySellerController,
   getOrderByIdForSellerController,
   confirmOrderBySellerController,
-  processOrderBySellerController
+  processOrderBySellerController,
+  shipOrderBySellerController,
+  cancelOrderBySellerController,
+  downloadLabelController,
+  getOrderForDeliveryController,
+  startDeliveryController,
+  completeDeliveryController
 } from './order.controller.js'
 
 const router = Router()
@@ -84,6 +92,49 @@ router.patch(
   requireApprovedSeller,
   validate(orderIdSchema, 'params'),
   processOrderBySellerController
+)
+
+router.patch(
+  '/seller/:orderId/ship',
+  requireApprovedSeller,
+  validate(orderIdSchema, 'params'),
+  shipOrderBySellerController
+)
+
+router.get(
+  '/seller/:orderId/label',
+  requireApprovedSeller,
+  validate(orderIdSchema, 'params'),
+  downloadLabelController
+)
+
+router.patch(
+  '/seller/:orderId/cancel',
+  requireApprovedSeller,
+  validate(orderIdSchema, 'params'),
+  validate(cancelSellerOrderSchema, 'body'),
+  cancelOrderBySellerController
+)
+
+router.get(
+  '/delivery/:orderId',
+  requireApprovedDelivery,
+  validate(orderIdSchema, 'params'),
+  getOrderForDeliveryController
+)
+
+router.patch(
+  '/delivery/:orderId/out-for-delivery',
+  requireApprovedDelivery,
+  validate(orderIdSchema, 'params'),
+  startDeliveryController
+)
+
+router.patch(
+  '/delivery/:orderId/delivered',
+  requireApprovedDelivery,
+  validate(orderIdSchema, 'params'),
+  completeDeliveryController
 )
 
 router.get(

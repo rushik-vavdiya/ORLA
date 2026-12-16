@@ -303,7 +303,15 @@ const buildWebsiteReviews = customers => {
   })
 }
 
-const SHIPPING_FEE_PAISE = 10000
+const SHIPPING_FEE_PAISE = 6000 // ₹60
+const ESTIMATED_DELIVERY_DAYS = 7
+
+const getEstimatedDeliveryAt = fromDate => {
+  const date = new Date(fromDate)
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + ESTIMATED_DELIVERY_DAYS)
+  return date
+}
 const STREETS = ['MG Road', 'Park Street', 'Station Road', 'Lake View', 'Market Lane', 'Garden Avenue', 'Temple Road']
 
 // Order status mix: mostly delivered, some in progress, a few cancelled or returned
@@ -378,6 +386,7 @@ const buildOrders = (customers, products) => {
         },
         subtotalPaise,
         shippingFeePaise: SHIPPING_FEE_PAISE,
+        estimatedDeliveryAt: getEstimatedDeliveryAt(createdAt),
         totalPaise: subtotalPaise + SHIPPING_FEE_PAISE,
         orderStatus: status,
         paymentStatus: paymentFor(status),

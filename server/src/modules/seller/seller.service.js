@@ -3,6 +3,7 @@ import { ApiError } from '../../utils/ApiError.js'
 import User from '../user/user.model.js'
 import Product from '../product/product.model.js'
 import Order from '../order/order.model.js'
+import ProductReview from '../product-reviews/product-review.model.js'
 import Seller from './seller.model.js'
 import { logger } from '../../config/logger.js'
 import {
@@ -384,8 +385,106 @@ export const getSellerDashboardStats = async () => {
   }
 }
 
+// Extra numbers for the seller's dashboard: sales per day, order statuses,
+// best sellers, review rating and followers
+const getSellerInsights = async sellerId => {
+  const since = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000)
+  // Shipped and later is set on the whole order, earlier steps by each seller
+  const status = {
+    $cond: [
+      {
+        $and: [
+          { $not: [{ $in: ['$items.sellerStatus', ['cancelled', 'delivered']] }] },
+          { $in: ['$orderStatus', ['shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned']] }
+        ]
+      },
+      '$orderStatus',
+      { $ifNull: ['$items.sellerStatus', 'pending'] }
+    ]
+  }
+  const sold = { $nin: ['cancelled', 'returned'] }
+
+  const [orderReports, productIds, followerReports] = await Promise.all([
+    Order.aggregate([
+      { $match: { 'items.seller': sellerId } },
+      { $unwind: '$items' },
+      { $match: { 'items.seller': sellerId } },
+      {
+        $facet: {
+          daily: [
+            { $match: { orderStatus: sold, 'items.sellerStatus': { $ne: 'cancelled' }, createdAt: { $gte: since } } },
+            // One row per order first, so an order with two items counts once
+            {
+              $group: {
+                _id: '$_id',
+                date: { $first: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } } },
+                valuePaise: { $sum: '$items.lineTotalPaise' },
+                units: { $sum: '$items.quantity' }
+              }
+            },
+            {
+              $group: {
+                _id: '$date',
+                orders: { $sum: 1 },
+                valuePaise: { $sum: '$valuePaise' },
+                units: { $sum: '$units' }
+              }
+            }
+          ],
+          statuses: [
+            { $group: { _id: '$_id', status: { $first: status } } },
+            { $group: { _id: '$status', total: { $sum: 1 } } }
+          ],
+          topProducts: [
+            { $match: { orderStatus: sold, 'items.sellerStatus': { $ne: 'cancelled' } } },
+            {
+              $group: {
+                _id: '$items.product',
+                name: { $first: '$items.productName' },
+                units: { $sum: '$items.quantity' },
+                valuePaise: { $sum: '$items.lineTotalPaise' }
+              }
+            },
+            { $sort: { valuePaise: -1, _id: 1 } },
+            { $limit: 5 }
+          ]
+        }
+      }
+    ]),
+    Product.find({ seller: sellerId }).distinct('_id'),
+    Seller.aggregate([
+      { $match: { _id: sellerId } },
+      { $project: { total: FOLLOWER_COUNT } }
+    ])
+  ])
+
+  const report = orderReports[0] || {}
+  const topProducts = report.topProducts || []
+
+  const [ratings, images] = await Promise.all([
+    ProductReview.aggregate([
+      { $match: { productId: { $in: productIds }, isHidden: false } },
+      { $group: { _id: null, average: { $avg: '$rating' }, total: { $sum: 1 } } }
+    ]),
+    Product.find({ _id: mongoose.trusted({ $in: topProducts.map(item => item._id) }) })
+      .select('images')
+      .lean()
+  ])
+
+  return {
+    daily: (report.daily || []).map(({ _id, ...day }) => ({ date: _id, ...day })),
+    statusCounts: report.statuses || [],
+    topProducts: topProducts.map(item => ({
+      ...item,
+      image: images.find(product => String(product._id) === String(item._id))?.images?.[0]?.url || null
+    })),
+    rating: { average: ratings[0]?.average || 0, total: ratings[0]?.total || 0 },
+    followers: followerReports[0]?.total || 0
+  }
+}
+
 export const getMySellerDashboard = async sellerId => {
-  const [productReports, orderReports] = await Promise.all([
+  const [productReports, orderReports, insights] = await Promise.all([
     Product.aggregate([
       { $match: { seller: sellerId } },
       {
@@ -458,6 +557,7 @@ export const getMySellerDashboard = async sellerId => {
           _id: '$_id',
           orderNumber: { $first: '$orderNumber' },
           createdAt: { $first: '$createdAt' },
+          estimatedDeliveryAt: { $first: '$estimatedDeliveryAt' },
           orderStatus: { $first: '$orderStatus' },
           paymentStatus: { $first: '$paymentStatus' },
           customerName: { $first: '$shippingAddress.fullName' },
@@ -490,7 +590,12 @@ export const getMySellerDashboard = async sellerId => {
                 orderValuePaise: {
                   $sum: {
                     $cond: [
-                      { $in: ['$orderStatus', ['cancelled', 'returned']] },
+                      {
+                        $or: [
+                          { $in: ['$orderStatus', ['cancelled', 'returned']] },
+                          { $eq: ['$sellerStatus', 'cancelled'] }
+                        ]
+                      },
                       0,
                       '$sellerValuePaise'
                     ]
@@ -511,6 +616,7 @@ export const getMySellerDashboard = async sellerId => {
               $project: {
                 orderNumber: 1,
                 createdAt: 1,
+                estimatedDeliveryAt: 1,
                 orderStatus: 1,
                 paymentStatus: 1,
                 customerName: 1,
@@ -522,7 +628,8 @@ export const getMySellerDashboard = async sellerId => {
           ]
         }
       }
-    ])
+    ]),
+    getSellerInsights(sellerId)
   ])
 
   const productReport = productReports[0] || {}
@@ -543,7 +650,8 @@ export const getMySellerDashboard = async sellerId => {
     },
     orderStatuses: orderReport.orderStatuses || [],
     recentOrders: orderReport.recentOrders || [],
-    lowStockProducts: productReport.lowStockProducts || []
+    lowStockProducts: productReport.lowStockProducts || [],
+    ...insights
   }
 }
 

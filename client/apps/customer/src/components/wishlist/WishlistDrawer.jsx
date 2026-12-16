@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import {
   clearWishlistThunk,
   removeFromWishlistThunk
@@ -163,7 +163,7 @@ const WishlistDrawer = ({ open, onClose }) => {
                       </Link>
                       {lowestPrice != null && (
                         <p className='mt-2 text-sm font-semibold tabular-nums'>
-                          {formatUsdPrice(lowestPrice / 100)}
+                          {formatPrice(lowestPrice / 100)}
                         </p>
                       )}
                       <button

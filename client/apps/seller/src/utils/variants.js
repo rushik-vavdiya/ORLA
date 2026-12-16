@@ -1,7 +1,3 @@
-// Prices are typed in rupees and stored in paise
-export const toPaise = rupees => Math.round(Number(rupees || 0) * 100)
-export const toRupees = paise => String((paise || 0) / 100)
-
 // [['S', 'M'], ['Red', 'Blue']] -> [['S', 'Red'], ['S', 'Blue'], ['M', 'Red'], ['M', 'Blue']]
 export const makeCombinations = valueLists =>
   valueLists.reduce(

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { LuShoppingCart } from 'react-icons/lu'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import {
   clearCartThunk,
   removeCartItemThunk,
@@ -161,7 +161,7 @@ const CartDrawer = ({ open, onClose }) => {
                         </p>
                       )}
                       <p className='mt-2 text-sm font-semibold tabular-nums'>
-                        {formatUsdPrice(item.pricePaise / 100)}
+                        {formatPrice(item.pricePaise / 100)}
                       </p>
 
                       <div className='mt-auto flex w-full items-center justify-between pt-3'>
@@ -238,7 +238,7 @@ const CartDrawer = ({ open, onClose }) => {
             <div className='flex items-baseline justify-between'>
               <span className='text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>Subtotal</span>
               <strong className='font-display text-2xl tabular-nums tracking-[-0.03em]'>
-                {formatUsdPrice(subtotalPaise / 100)}
+                {formatPrice(subtotalPaise / 100)}
               </strong>
             </div>
             <p className='mt-2 text-xs text-ink-soft'>

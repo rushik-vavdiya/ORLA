@@ -11,6 +11,7 @@ import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
@@ -81,7 +82,7 @@ const GetAllUsers = () => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && users.length > 0 ? 'opacity-50' : ''}`}>
             {users.map(user => {
               const isActive = user.status === 'active'
 
@@ -133,7 +134,7 @@ const GetAllUsers = () => {
             })}
 
             {loading && users.length === 0 && (
-              <TableMessage colSpan={4}>Loading customers…</TableMessage>
+              <TableSkeleton columns={['avatar', 'pill', 'line', 'button']} label='Loading customers…' />
             )}
 
             {!loading && !error && users.length === 0 && (

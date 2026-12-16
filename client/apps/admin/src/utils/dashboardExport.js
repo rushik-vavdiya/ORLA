@@ -1,14 +1,14 @@
-import { INR_PER_USD } from '@shared/utils/formatPrice.js'
+import { RATES, getCurrency } from '@shared/utils/formatPrice.js'
 
 const quote = value => `"${String(value).replaceAll('"', '""')}"`
 
 // Saves the graph numbers as a CSV file the admin can open in Excel
 export const downloadDashboardCsv = (points, label) => {
-  const header = ['Period', 'Orders', 'Order value (USD)', 'New users', 'Seller applications']
+  const header = ['Period', 'Orders', `Order value (${getCurrency()})`, 'New users', 'Seller applications']
   const rows = points.map(point => [
     point.fullLabel,
     point.orders,
-    (point.value / 100 / INR_PER_USD).toFixed(2),
+    (point.value / 100 / RATES[getCurrency()]).toFixed(2),
     point.users,
     point.applications
   ])

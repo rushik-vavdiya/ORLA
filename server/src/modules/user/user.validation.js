@@ -19,7 +19,7 @@ export const getUsersQuerySchema = z.object({
 
   search: z.string().trim().max(100).optional(),
 
-  role: z.enum(["customer", "seller", "admin"]).optional(),
+  role: z.enum(["customer", "seller", "admin", "delivery"]).optional(),
 
   status: z.enum(["active", "blocked"]).optional(),
 

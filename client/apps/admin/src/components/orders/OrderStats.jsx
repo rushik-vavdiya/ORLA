@@ -1,6 +1,6 @@
 import { FiBox, FiCheckCircle, FiDollarSign, FiShoppingCart, FiTrendingUp, FiUsers } from 'react-icons/fi'
 import { CARD_CLASS } from '../../config/dashboard.js'
-import { formatNumber, formatUsd } from '../../utils/formatters.js'
+import { formatNumber, formatMoney } from '../../utils/formatters.js'
 import AnimatedNumber from '../dashboard/AnimatedNumber.jsx'
 
 const Stat = ({ label, icon: Icon, color, value, money, note, index }) => (
@@ -12,7 +12,7 @@ const Stat = ({ label, icon: Icon, color, value, money, note, index }) => (
       </span>
     </div>
     <p className='mt-3 truncate font-display text-[clamp(1.2rem,5.4vw,1.75rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums'>
-      <AnimatedNumber value={value} format={money ? formatUsd : formatNumber} />
+      <AnimatedNumber value={value} format={money ? formatMoney : formatNumber} />
     </p>
     <p className='mt-2 text-xs text-ink-soft'>{note}</p>
   </article>

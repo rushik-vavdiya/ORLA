@@ -41,7 +41,7 @@ const policies = {
     intro: 'The terms that apply when you browse or shop on ORLA.',
     sections: [
       { heading: 'Using ORLA', body: ['By using the site you agree to these terms. Please keep your account details secure and provide accurate information.'] },
-      { heading: 'Orders and pricing', body: ['Products are sold by independent labels through ORLA. Prices are shown in US dollars, and the delivery charge is shown before you place an order.', 'Placing an order gives you an order number. The order stays pending until the seller confirms it, and availability can change before then.'] },
+      { heading: 'Orders and pricing', body: ['Products are sold by independent labels through ORLA. Prices are shown in the currency you choose in the bottom left corner, and the delivery charge is shown before you place an order.', 'Placing an order gives you an order number. The order stays pending until the seller confirms it, and availability can change before then.'] },
       { heading: 'Returns', body: ['Return and exchange eligibility can vary by item and label. See our Returns page for details.'] },
       { heading: 'Sellers', body: ['Sellers must be approved before selling, provide accurate product information, prices and stock, and handle their orders promptly. ORLA may suspend a store that does not.'] },
       { heading: 'Liability', body: ['To the extent permitted by law, ORLA is not liable for indirect or consequential losses arising from use of the site.'] },
@@ -55,7 +55,7 @@ const Policy = ({ pageKey }) => {
 
   return (
     <InfoPage eyebrow={policy.eyebrow || 'Legal'} crumb={policy.title} title={policy.title} intro={policy.intro}>
-      <Container className='grid gap-10 py-14 sm:py-24 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-20'>
+      <Container className='grid grid-cols-1 gap-10 py-14 sm:py-24 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-20'>
         <aside className='h-fit lg:sticky lg:top-32'>
           <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>On this page</p>
           <nav aria-label='Sections' className='mt-4 flex gap-2 overflow-x-auto pb-2 lg:grid lg:gap-0 lg:overflow-visible lg:border-l lg:border-line lg:pb-0'>

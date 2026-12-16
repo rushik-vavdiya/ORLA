@@ -45,7 +45,7 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ['customer', 'seller', 'admin'],
+        values: ['customer', 'seller', 'admin', 'delivery'],
         message: 'Invalid user role'
       },
       default: 'customer',

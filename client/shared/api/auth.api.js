@@ -1,5 +1,6 @@
 import {
   Api,
+  accessTokenNeedsRefresh,
   clearAccessToken,
   clearPersistedAuth,
   getAccessToken,
@@ -12,6 +13,7 @@ import {
 } from './client.js'
 
 export {
+  accessTokenNeedsRefresh,
   clearAccessToken,
   clearPersistedAuth,
   getAccessToken,

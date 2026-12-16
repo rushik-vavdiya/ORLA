@@ -3,9 +3,9 @@ import {
   formatAxisCount,
   formatUsers
 } from '../../utils/formatters.js'
-import Chart from './Chart.jsx'
+import Chart from '@shared/components/charts/Chart.jsx'
 import ChartCard from './ChartCard.jsx'
-import DonutChart from './DonutChart.jsx'
+import DonutChart from '@shared/components/charts/DonutChart.jsx'
 import EmptyState from './EmptyState.jsx'
 import SectionTitle from './SectionTitle.jsx'
 import SellersTicker from './SellersTicker.jsx'

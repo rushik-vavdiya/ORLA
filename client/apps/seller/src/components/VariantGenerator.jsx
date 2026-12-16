@@ -4,14 +4,10 @@ import { FiPlus, FiTrash2, FiZap } from 'react-icons/fi'
 import { createVariantThunk } from '@shared/redux/thunks/variants.thunk.js'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
-import {
-  makeCombinations,
-  makeSku,
-  makeVariantName,
-  splitValues,
-  toPaise,
-  toRupees
-} from '../utils/variants.js'
+import { CURRENCY_SYMBOLS, convertAmount, fromPaise, toPaise } from '@shared/utils/formatPrice.js'
+import { makeCombinations, makeSku, makeVariantName } from '../utils/variants.js'
+import CurrencySelect from './CurrencySelect.jsx'
+import OptionValuePicker from './OptionValuePicker.jsx'
 
 const MAX_OPTIONS = 3
 
@@ -30,12 +26,13 @@ const VariantGenerator = ({ product, variants }) => {
   const dispatch = useDispatch()
 
   const [options, setOptions] = useState([
-    { name: 'Size', values: '' },
-    { name: 'Color', values: '' }
+    { name: 'Color', values: [] },
+    { name: 'Size', values: [] }
   ])
+  const [currency, setCurrency] = useState('INR') // what the price fields are typed in
   const [defaults, setDefaults] = useState({
-    price: toRupees(product.pricePaise),
-    comparePrice: toRupees(product.compareAtPricePaise),
+    price: fromPaise(product.pricePaise),
+    comparePrice: fromPaise(product.compareAtPricePaise),
     stock: '10'
   })
   const [rows, setRows] = useState([])
@@ -57,18 +54,30 @@ const VariantGenerator = ({ product, variants }) => {
     setRows(current => current.map(row => (row.name === name ? { ...row, [field]: value } : row)))
   }
 
+  const changeCurrency = next => {
+    const convert = item => ({
+      ...item,
+      price: convertAmount(item.price, currency, next, product.pricePaise),
+      comparePrice: convertAmount(item.comparePrice, currency, next, product.compareAtPricePaise)
+    })
+
+    setDefaults(convert)
+    setRows(current => current.map(convert))
+    setCurrency(next)
+  }
+
   const handleGenerate = () => {
     setError('')
     setSuccess('')
 
-    const filled = options.filter(option => splitValues(option.values).length > 0)
+    const filled = options.filter(option => option.values.length > 0)
 
     if (filled.length === 0) {
-      setError('Add at least one option with values, for example Size: S, M, L')
+      setError('Pick at least one size or color value, then generate combinations')
       return
     }
 
-    const combinations = makeCombinations(filled.map(option => splitValues(option.values)))
+    const combinations = makeCombinations(filled.map(option => option.values))
     const existingNames = variants.map(variant => variant.variantName.toLowerCase())
     const usedSkus = new Set(variants.map(variant => variant.sku))
 
@@ -108,8 +117,8 @@ const VariantGenerator = ({ product, variants }) => {
           productId: product._id,
           variantName: row.name,
           sku: row.sku,
-          price: toPaise(row.price),
-          comparablePrice: toPaise(row.comparePrice),
+          price: toPaise(row.price, currency, product.pricePaise),
+          comparablePrice: toPaise(row.comparePrice, currency, product.compareAtPricePaise),
           stock: Number(row.stock)
         })
       )
@@ -142,14 +151,14 @@ const VariantGenerator = ({ product, variants }) => {
         <div>
           <h3 className='font-display text-lg font-semibold tracking-[-0.02em]'>Add variants</h3>
           <p className='text-sm text-ink-soft'>
-            Type your options and we create every combination, with a name and SKU for each.
+            Pick sizes and colors (or add your own), then we create every combination with a name and SKU.
           </p>
         </div>
       </div>
 
       <div className='mt-6 grid gap-3'>
         {options.map((option, index) => (
-          <div key={index} className='grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end'>
+          <div key={index} className='grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-start'>
             <div>
               <label htmlFor={`option-name-${index}`} className={labelClass}>Option</label>
               <input
@@ -161,13 +170,12 @@ const VariantGenerator = ({ product, variants }) => {
               />
             </div>
             <div>
-              <label htmlFor={`option-values-${index}`} className={labelClass}>Values (separate with commas)</label>
-              <input
+              <label htmlFor={`option-values-${index}`} className={labelClass}>Values</label>
+              <OptionValuePicker
                 id={`option-values-${index}`}
-                value={option.values}
-                onChange={event => updateOption(index, 'values', event.target.value)}
-                placeholder='e.g. S, M, L'
-                className={inputClass}
+                optionName={option.name}
+                values={option.values}
+                onChange={next => updateOption(index, 'values', next)}
               />
             </div>
             <button
@@ -175,7 +183,7 @@ const VariantGenerator = ({ product, variants }) => {
               onClick={() => setOptions(current => current.filter((_, i) => i !== index))}
               disabled={options.length === 1}
               aria-label={`Remove option ${index + 1}`}
-              className='grid size-11 place-items-center border border-line text-ink-soft transition-colors hover:border-bad hover:text-bad disabled:cursor-not-allowed disabled:opacity-40'
+              className='grid size-11 place-items-center border border-line text-ink-soft transition-colors hover:border-bad hover:text-bad disabled:cursor-not-allowed disabled:opacity-40 sm:mt-7'
             >
               <FiTrash2 aria-hidden='true' className='size-4' />
             </button>
@@ -185,7 +193,7 @@ const VariantGenerator = ({ product, variants }) => {
         {options.length < MAX_OPTIONS && (
           <button
             type='button'
-            onClick={() => setOptions(current => [...current, { name: '', values: '' }])}
+            onClick={() => setOptions(current => [...current, { name: '', values: [] }])}
             className='inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink'
           >
             <FiPlus aria-hidden='true' className='size-4' />
@@ -194,13 +202,17 @@ const VariantGenerator = ({ product, variants }) => {
         )}
       </div>
 
-      <div className='mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-3'>
+      <div className='mt-6 border-t border-line pt-6'>
+        <CurrencySelect id='generator-currency' value={currency} onChange={changeCurrency} />
+      </div>
+
+      <div className='mt-4 grid gap-4 sm:grid-cols-3'>
         <div>
-          <label htmlFor='default-price' className={labelClass}>Price (₹)</label>
+          <label htmlFor='default-price' className={labelClass}>Price ({CURRENCY_SYMBOLS[currency]})</label>
           <input id='default-price' type='number' min='0' step='0.01' value={defaults.price} onChange={event => setDefaults(current => ({ ...current, price: event.target.value }))} className={inputClass} />
         </div>
         <div>
-          <label htmlFor='default-compare' className={labelClass}>Compare-at (₹)</label>
+          <label htmlFor='default-compare' className={labelClass}>Compare-at ({CURRENCY_SYMBOLS[currency]})</label>
           <input id='default-compare' type='number' min='0' step='0.01' value={defaults.comparePrice} onChange={event => setDefaults(current => ({ ...current, comparePrice: event.target.value }))} className={inputClass} />
         </div>
         <div>
@@ -237,8 +249,8 @@ const VariantGenerator = ({ product, variants }) => {
                 <tr>
                   <th className={thClass}>Variant</th>
                   <th className={thClass}>SKU</th>
-                  <th className={thClass}>Price (₹)</th>
-                  <th className={thClass}>Compare (₹)</th>
+                  <th className={thClass}>Price ({CURRENCY_SYMBOLS[currency]})</th>
+                  <th className={thClass}>Compare ({CURRENCY_SYMBOLS[currency]})</th>
                   <th className={thClass}>Stock</th>
                   <th className={thClass}><span className='sr-only'>Remove</span></th>
                 </tr>
@@ -253,10 +265,10 @@ const VariantGenerator = ({ product, variants }) => {
                     <td data-label='SKU' className='px-3 py-2.5'>
                       <input value={row.sku} onChange={event => updateRow(row.name, 'sku', event.target.value)} disabled={row.exists} aria-label={`SKU for ${row.name}`} maxLength={64} className={smallInputClass} />
                     </td>
-                    <td data-label='Price (₹)' className='px-3 py-2.5'>
+                    <td data-label={`Price (${CURRENCY_SYMBOLS[currency]})`} className='px-3 py-2.5'>
                       <input type='number' min='0' step='0.01' value={row.price} onChange={event => updateRow(row.name, 'price', event.target.value)} disabled={row.exists} aria-label={`Price for ${row.name}`} className={smallInputClass} />
                     </td>
-                    <td data-label='Compare (₹)' className='px-3 py-2.5'>
+                    <td data-label={`Compare (${CURRENCY_SYMBOLS[currency]})`} className='px-3 py-2.5'>
                       <input type='number' min='0' step='0.01' value={row.comparePrice} onChange={event => updateRow(row.name, 'comparePrice', event.target.value)} disabled={row.exists} aria-label={`Compare price for ${row.name}`} className={smallInputClass} />
                     </td>
                     <td data-label='Stock' className='px-3 py-2.5'>

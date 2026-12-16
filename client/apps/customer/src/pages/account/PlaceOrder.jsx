@@ -23,13 +23,17 @@ import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
 import Container from '../../components/common/Container.jsx'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
+import {
+  ESTIMATED_DELIVERY_DAYS,
+  formatEstimatedDelivery
+} from '@shared/utils/delivery.js'
 import { getAddressesThunk } from '@shared/redux/thunks/address.thunk.js'
 import { getCartThunk } from '@shared/redux/thunks/cart.thunk.js'
 import { createOrderThunk } from '@shared/redux/thunks/orders.thunk.js'
 import { resizedImage } from '@shared/utils/image.js'
 
-const SHIPPING_FEE_PAISE = 10000
+const SHIPPING_FEE_PAISE = 6000 // ₹60
 
 const labelIcons = { home: FiHome, work: FiBriefcase, other: FiMapPin }
 
@@ -105,7 +109,7 @@ const ProductLine = ({ item }) => {
             <Link to={productPath} className='transition-colors hover:text-clay'>{item.title}</Link>
           </h3>
           <strong className='shrink-0 text-base tabular-nums'>
-            {formatUsdPrice((item.pricePaise * item.quantity) / 100)}
+            {formatPrice((item.pricePaise * item.quantity) / 100)}
           </strong>
         </div>
 
@@ -116,7 +120,7 @@ const ProductLine = ({ item }) => {
           {item.sku && (
             <div className='flex gap-2'><dt>SKU:</dt><dd className='break-all'>{item.sku}</dd></div>
           )}
-          <div className='flex gap-2'><dt>Unit price:</dt><dd className='tabular-nums'>{formatUsdPrice(item.pricePaise / 100)}</dd></div>
+          <div className='flex gap-2'><dt>Unit price:</dt><dd className='tabular-nums'>{formatPrice(item.pricePaise / 100)}</dd></div>
           <div className='flex gap-2'><dt>Quantity:</dt><dd className='font-medium tabular-nums text-ink'>{item.quantity}</dd></div>
         </dl>
 
@@ -162,7 +166,7 @@ const PlaceOrder = () => {
   }
 
   const loading = cartLoading || addressLoading
-  const total = formatUsdPrice((subtotalPaise + SHIPPING_FEE_PAISE) / 100)
+  const total = formatPrice((subtotalPaise + SHIPPING_FEE_PAISE) / 100)
   const placeDisabled = orderLoading || !selectedAddressId
   const totalUnits = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const selectedAddress = addresses.find(address => address._id === selectedAddressId)
@@ -368,11 +372,20 @@ const PlaceOrder = () => {
                   <dl className='rounded-xl bg-ivory p-4 text-sm'>
                     <div className='flex justify-between'>
                       <dt className='text-ink-soft'>Subtotal ({totalUnits} {totalUnits === 1 ? 'item' : 'items'})</dt>
-                      <dd className='font-semibold tabular-nums'>{formatUsdPrice(subtotalPaise / 100)}</dd>
+                      <dd className='font-semibold tabular-nums'>{formatPrice(subtotalPaise / 100)}</dd>
                     </div>
                     <div className='mt-2 flex justify-between'>
                       <dt className='text-ink-soft'>Shipping</dt>
-                      <dd className='tabular-nums'>{formatUsdPrice(SHIPPING_FEE_PAISE / 100)}</dd>
+                      <dd className='tabular-nums'>{formatPrice(SHIPPING_FEE_PAISE / 100)}</dd>
+                    </div>
+                    <div className='mt-2 flex justify-between gap-4'>
+                      <dt className='text-ink-soft'>Estimated delivery</dt>
+                      <dd className='text-right'>
+                        <span className='font-medium'>{formatEstimatedDelivery()}</span>
+                        <span className='mt-0.5 block text-xs text-ink-soft'>
+                          {ESTIMATED_DELIVERY_DAYS} days from order
+                        </span>
+                      </dd>
                     </div>
                     <div className='mt-4 flex items-baseline justify-between border-t border-line pt-4'>
                       <dt className='font-semibold'>Total</dt>
@@ -410,9 +423,10 @@ const PlaceOrder = () => {
               {/* Mobile / tablet sticky bar — same submit action as the desktop button */}
               <div className='fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[clamp(16px,4vw,32px)] py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden'>
                 <div className='mx-auto flex max-w-[1180px] items-center gap-4'>
-                  <div className='leading-tight'>
+                  <div className='min-w-0 leading-tight'>
                     <p className='text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Total</p>
                     <p className='font-display text-xl font-semibold tabular-nums'>{total}</p>
+                    <p className='truncate text-[10px] text-ink-soft'>Est. by {formatEstimatedDelivery()}</p>
                   </div>
                   <button
                     type='submit'

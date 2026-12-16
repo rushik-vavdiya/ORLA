@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getFeaturedOffers } from '@shared/api/products.api.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPaise as formatPrice } from '@shared/utils/formatPrice.js'
 import Button from '../common/Button.jsx'
 import Container from '../common/Container.jsx'
 import { Skeleton, SkeletonImage } from '../common/Skeleton.jsx'
@@ -104,7 +104,6 @@ const OffersProducts = () => {
   const productImage = product => product.images?.[0]?.url || product.image
   const sellerName = product =>
     product.sellerName || product.seller?.storeName || product.seller?.name
-  const formatPrice = pricePaise => formatUsdPrice(Number(pricePaise) / 100)
 
   return (
     <section

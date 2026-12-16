@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import { appConfig, ports } from '../../vite.shared.js'
 
-// Send /seller and /admin to their own dev servers ("/sellers/..." stays here)
+// Send /seller, /admin and /delivery to their own dev servers
 const toApp = name => ({
   [`^/${name}(/|\\?|$)`]: {
     target: `http://localhost:${ports[name]}`,
@@ -15,7 +15,7 @@ const previewApps = {
   name: 'orla-preview-apps',
   configurePreviewServer(server) {
     server.middlewares.use((req, res, next) => {
-      const match = req.url.match(/^\/(seller|admin)(\/[^.?]*)?(\?.*)?$/)
+      const match = req.url.match(/^\/(seller|admin|delivery)(\/[^.?]*)?(\?.*)?$/)
       if (match) req.url = `/${match[1]}/index.html`
       next()
     })
@@ -24,7 +24,7 @@ const previewApps = {
 
 export default defineConfig(
   appConfig('customer', {
-    proxy: { ...toApp('seller'), ...toApp('admin') },
+    proxy: { ...toApp('seller'), ...toApp('admin'), ...toApp('delivery') },
     plugins: [previewApps],
   })
 )

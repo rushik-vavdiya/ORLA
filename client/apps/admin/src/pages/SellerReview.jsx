@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
@@ -155,7 +156,7 @@ const SellerReview = () => {
       <header className='flex flex-wrap items-center justify-between gap-5 border border-line bg-white p-5 sm:p-6'>
         <div className='flex min-w-0 items-center gap-4'>
           {seller.logo?.url ? (
-            <img src={seller.logo.url} alt='' className='size-16 shrink-0 rounded-full object-cover' />
+            <img loading='lazy' decoding='async' src={resizedImage(seller.logo.url, 160)} alt='' className='size-16 shrink-0 rounded-full object-cover' />
           ) : (
             <span aria-hidden='true' className='grid size-16 shrink-0 place-items-center rounded-full bg-ink font-display text-lg font-semibold text-ivory'>
               {getInitials(seller.storeName)}

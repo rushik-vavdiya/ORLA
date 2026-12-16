@@ -1,3 +1,4 @@
+import Loader from '@shared/components/common/Loader.jsx'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiMail, FiMonitor, FiSend, FiSmartphone } from 'react-icons/fi'
@@ -110,7 +111,7 @@ const NewsletterSender = ({ subscribers }) => {
         </Link>
       </header>
 
-      {loading && <p role='status' className='px-6 py-10 text-center text-sm text-ink-soft'>Loading templates…</p>}
+      {loading && <Loader label='Loading templates…' className='py-10' />}
 
       {!loading && !error && templates.length === 0 && (
         <p className='px-6 py-10 text-center text-sm'>You have no templates yet. Create one first.</p>
@@ -121,7 +122,7 @@ const NewsletterSender = ({ subscribers }) => {
           <div className='flex flex-col gap-5 border-b border-line p-4 sm:p-6 lg:border-b-0 lg:border-r'>
             <div>
               <p className='mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>1. Choose a template</p>
-              <ul className='grid max-h-80 gap-2 overflow-y-auto'>
+              <ul className='-mr-3 grid max-h-[28rem] content-start gap-2 overflow-y-auto pr-3 [scrollbar-color:var(--stone)_transparent] [scrollbar-width:thin]'>
                 {templates.map(item => {
                   const active = item._id === templateId
 

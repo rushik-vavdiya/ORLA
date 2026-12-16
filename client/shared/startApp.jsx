@@ -9,9 +9,10 @@ import { SESSION_EXPIRED_KEY, setAuthListeners } from './api/client.js'
 import { clearAuthState } from './redux/slices/auth.slice.js'
 import { refreshThunk } from './redux/thunks/auth.thunk.js'
 import { installImageFallback } from './utils/imageFallback.js'
+import { loadRates } from './utils/formatPrice.js'
 
 // Every app (customer, seller, admin) starts the same way
-export const startApp = App => {
+export const startApp = async App => {
   const icon = document.createElement('link')
   icon.rel = 'icon'
   icon.type = 'image/svg+xml'
@@ -37,6 +38,8 @@ export const startApp = App => {
     }
   })
 
+  // Validates / renews only when the access token is missing or near expiry.
+  // A still-valid access token keeps you logged in; the timer renews it later.
   store.dispatch(refreshThunk())
 
   // Turn off the browser's saved-value suggestion dropdown on every text field.
@@ -47,6 +50,9 @@ export const startApp = App => {
     field.setAttribute('autocomplete', field.type === 'password' ? 'new-password' : 'off')
     field.form?.setAttribute('autocomplete', 'off')
   })
+
+  // Prices need today's exchange rate before they are first shown
+  await loadRates()
 
   createRoot(document.getElementById('root')).render(
     <StrictMode>

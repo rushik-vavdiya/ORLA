@@ -46,26 +46,49 @@ const gallery = images => {
     : ''
 }
 
+const button = (text, url) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 12px;"><tr>` +
+  `<td bgcolor="#171614" style="background:#171614;mso-padding-alt:14px 28px;">` +
+  `<a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:1px;text-decoration:none;">${escapeHtml(text)}</a>` +
+  `</td></tr></table>`
+
 export const renderEmail = ({ subject, heading, message, images = [], buttonText, buttonUrl }) => {
   const [cover, ...rest] = images
+  // Inboxes show this next to the subject
+  const preview = String(message || '').replace(/\s+/g, ' ').trim().slice(0, 110)
 
   const html = `<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(subject)}</title></head>
+<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>${escapeHtml(subject)}</title>
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<style>
+@media only screen and (max-width:480px) {
+  .pad { padding-left:20px !important; padding-right:20px !important; }
+  .title { font-size:22px !important; }
+}
+</style>
+</head>
 <body style="margin:0;padding:0;background:#f6f3ee;font-family:Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f3ee;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${escapeHtml(preview)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f6f3ee" style="background:#f6f3ee;">
 <tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
-<tr><td style="padding:22px 28px;background:#171614;color:#f6f3ee;font-size:22px;font-weight:bold;letter-spacing:6px;">ORLA</td></tr>
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" align="center"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:600px;background:#ffffff;">
+<tr><td class="pad" bgcolor="#171614" style="padding:22px 28px;background:#171614;color:#f6f3ee;font-size:22px;font-weight:bold;letter-spacing:6px;">ORLA</td></tr>
 ${cover ? `<tr><td>${imageTag(cover, 600)}</td></tr>` : ''}
-<tr><td style="padding:28px 28px 12px;">
-${heading ? `<h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#171614;">${escapeHtml(heading)}</h1>` : ''}
+<tr><td class="pad" style="padding:28px 28px 12px;">
+${heading ? `<h1 class="title" style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#171614;">${escapeHtml(heading)}</h1>` : ''}
 ${paragraphs(message)}
-${buttonText && buttonUrl ? `<p style="margin:24px 0 12px;"><a href="${escapeHtml(buttonUrl)}" style="display:inline-block;padding:14px 28px;background:#171614;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:1px;text-decoration:none;">${escapeHtml(buttonText)}</a></p>` : ''}
+${buttonText && buttonUrl ? button(buttonText, buttonUrl) : ''}
 </td></tr>
 ${gallery(rest)}
-<tr><td style="padding:20px 28px;border-top:1px solid #e5e0d8;font-size:12px;line-height:1.6;color:#8a857d;">You are receiving this because you signed up for the ORLA newsletter.</td></tr>
+<tr><td class="pad" style="padding:20px 28px;border-top:1px solid #e5e0d8;font-size:12px;line-height:1.6;color:#8a857d;">You are receiving this because you signed up for the ORLA newsletter.</td></tr>
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body>

@@ -14,7 +14,7 @@ const faqSections = [
       { question: 'How do I place an order?', answer: 'Add items to your bag, choose a delivery address on the checkout page, review the summary and select Place order.' },
       { question: 'How much is shipping?', answer: 'A single delivery charge applies per order. It is shown in your order summary before you place the order.' },
       { question: 'What happens after I place an order?', answer: 'Your order number appears straight away and the order is marked as pending until the seller confirms and prepares it.' },
-      { question: 'Which currency are prices shown in?', answer: 'All prices on ORLA are displayed in US dollars.' }
+      { question: 'Which currency are prices shown in?', answer: 'Prices are shown in US dollars. You can change the currency in the bottom left corner.' }
     ]
   },
   {

@@ -440,3 +440,9 @@ body {
   }
 }
 
+
+/* Account and panel pages: a long word or wide input never stretches a grid
+   past the screen */
+.dashboard :where(.grid) > :where(*) {
+  min-width: 0;
+}

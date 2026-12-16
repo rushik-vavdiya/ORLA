@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FiArrowRight } from 'react-icons/fi'
 import { CARD_CLASS } from '../../config/dashboard.js'
-import { formatNumber, formatUsd } from '../../utils/formatters.js'
+import { formatNumber, formatMoney } from '../../utils/formatters.js'
 import AnimatedNumber from './AnimatedNumber.jsx'
 import TrendBadge from './TrendBadge.jsx'
 
@@ -19,7 +19,7 @@ const SecondaryStats = ({ view, pendingSellers }) => (
   <div className={`dash-rise overflow-hidden ${CARD_CLASS}`} style={{ '--delay': '320ms' }}>
     <dl className='grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4'>
     <Stat label='Average order'>
-      <AnimatedNumber value={view.average.value} format={formatUsd} />
+      <AnimatedNumber value={view.average.value} format={formatMoney} />
       <TrendBadge current={view.average.value} previous={view.average.previous} />
     </Stat>
 

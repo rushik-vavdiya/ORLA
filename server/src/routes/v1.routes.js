@@ -2,6 +2,7 @@ import { Router } from 'express'
 
 import userRoutes from '../modules/user/user.routes.js'
 import sellerRoutes from '../modules/seller/seller.routes.js'
+import deliveryRoutes from '../modules/delivery/delivery.routes.js'
 import sellerReviewRoutes from '../modules/seller-reviews/seller-review.routes.js'
 import authRoutes from '../modules/auth/auth.routes.js'
 import categoryRoutes from '../modules/category/category.routes.js'
@@ -22,6 +23,7 @@ const router = Router()
 router.use('/auth', authRoutes)
 router.use('/users', userRoutes)
 router.use('/sellers', sellerRoutes)
+router.use('/delivery', deliveryRoutes)
 router.use('/seller-reviews', sellerReviewRoutes)
 router.use("/products", productRoutes);
 router.use('/product-reviews', productReviewRoutes)

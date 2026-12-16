@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import PanelHeader from '../components/panel/PanelHeader.jsx'
+import Loader from '../components/common/Loader.jsx'
 import PanelSidebar from '../components/panel/PanelSidebar.jsx'
 
 // The frame of every admin and seller page: sidebar on the left, header on top,
@@ -41,8 +42,11 @@ const PanelLayout = ({ navigation, navItems, label, homePath, badges, headerActi
         fallbackTitle={label}
         actions={headerActions}
       />
-      <main id='main' className='p-4 sm:p-6 lg:p-8'>
-        <Outlet />
+      <main id='main' className='p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24'>
+        {/* The sidebar and header stay while a page is loading */}
+        <Suspense fallback={<Loader className='min-h-[50vh]' />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

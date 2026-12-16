@@ -1,19 +1,20 @@
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import { useCallback, useMemo, useState } from 'react'
 import { FiRefreshCw } from 'react-icons/fi'
 import { useAdminOrders } from '../hooks/useAdminOrders.js'
 import { CARD_CLASS } from '../config/dashboard.js'
 import {
-  PAISE_PER_USD,
+  paisePerUnit,
   formatAxisCount,
-  formatAxisUsd,
+  formatAxisMoney,
   formatNumber,
   formatOrders,
-  formatUsd
+  formatMoney
 } from '../utils/formatters.js'
 import { PAYMENTS, STATUSES, buildPoints, paymentOf, periodRange, statusOf } from '../utils/orders.js'
-import Chart from '../components/dashboard/Chart.jsx'
+import Chart from '@shared/components/charts/Chart.jsx'
 import ChartCard from '../components/dashboard/ChartCard.jsx'
-import DonutChart from '../components/dashboard/DonutChart.jsx'
+import DonutChart from '@shared/components/charts/DonutChart.jsx'
 import EmptyState from '../components/dashboard/EmptyState.jsx'
 import BarList from '../components/orders/BarList.jsx'
 import OrderFilters from '../components/orders/OrderFilters.jsx'
@@ -104,7 +105,7 @@ const AdminOrdersPage = () => {
 
       {/* Quick status filter: one click on a status shows only those orders */}
       {data && (
-        <div role='group' aria-label='Filter by order status' className='-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'>
+        <div role='group' aria-label='Filter by order status' className='relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0'>
           <button
             type='button'
             onClick={() => changeFilters({ status: '' })}
@@ -141,7 +142,15 @@ const AdminOrdersPage = () => {
       )}
 
       {!data && loading && (
-        <div role='status' className='grid min-h-[300px] place-items-center text-sm text-ink-soft'>Loading orders…</div>
+        <div className='overflow-hidden border border-line bg-white'>
+          <div className='table-wrap overflow-x-auto'>
+            <table className='stack-table w-full min-w-[820px] text-left text-sm'>
+              <tbody className='divide-y divide-line'>
+                <TableSkeleton columns={['text', 'text', 'line', 'line', 'line', 'pill', 'pill']} rows={8} label='Loading orders…' />
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {data && (
@@ -173,7 +182,7 @@ const AdminOrdersPage = () => {
             >
               {points.length ? (
                 metric === 'value' ? (
-                  <Chart points={points} field='value' label='Order value over time' unit={PAISE_PER_USD} formatValue={formatUsd} formatAxis={formatAxisUsd} />
+                  <Chart points={points} field='value' label='Order value over time' unit={paisePerUnit()} formatValue={formatMoney} formatAxis={formatAxisMoney} />
                 ) : (
                   <Chart points={points} field='orders' label='Orders over time' type='bar' isCount formatValue={formatOrders} formatAxis={formatAxisCount} />
                 )
@@ -184,7 +193,7 @@ const AdminOrdersPage = () => {
 
             <ChartCard index={1} title='Orders by status' subtitle='Where every order stands'>
               {statusItems.length ? (
-                <DonutChart items={statusItems} centerLabel='Orders' formatNote={formatUsd} />
+                <DonutChart items={statusItems} centerLabel='Orders' formatNote={formatMoney} />
               ) : (
                 <EmptyState message='No orders in this period.' />
               )}
@@ -192,7 +201,7 @@ const AdminOrdersPage = () => {
 
             <ChartCard index={2} title='Payments' subtitle='Paid and waiting orders'>
               {paymentItems.length ? (
-                <DonutChart items={paymentItems} centerLabel='Orders' formatNote={formatUsd} />
+                <DonutChart items={paymentItems} centerLabel='Orders' formatNote={formatMoney} />
               ) : (
                 <EmptyState message='No orders in this period.' />
               )}
@@ -202,7 +211,7 @@ const AdminOrdersPage = () => {
               {data.sellers.length ? (
                 <BarList
                   items={data.sellers.map(seller => ({ key: seller.name, label: seller.name, value: seller.valuePaise, note: `${seller.units} units` }))}
-                  formatValue={formatUsd}
+                  formatValue={formatMoney}
                 />
               ) : (
                 <EmptyState message='No sales yet.' />
@@ -213,7 +222,7 @@ const AdminOrdersPage = () => {
               {data.cities.length ? (
                 <BarList
                   color='bg-ink'
-                  items={data.cities.map(city => ({ key: city.city, label: city.city, value: city.orders, note: formatUsd(city.valuePaise) }))}
+                  items={data.cities.map(city => ({ key: city.city, label: city.city, value: city.orders, note: formatMoney(city.valuePaise) }))}
                   formatValue={formatOrders}
                 />
               ) : (

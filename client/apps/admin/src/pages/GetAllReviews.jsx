@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiEye, FiEyeOff, FiStar } from 'react-icons/fi'
@@ -9,6 +10,7 @@ import TablePanel from '@shared/components/panel/TablePanel.jsx'
 import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
 import filterRows from '@shared/utils/filterRows.js'
@@ -69,7 +71,7 @@ const GetAllReviews = () => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && reviews.length > 0 ? 'opacity-50' : ''}`}>
             {pageRows.map(review => (
               <tr key={review._id} className='align-top transition-colors hover:bg-ivory/60'>
                 <td data-label='Customer' className='whitespace-nowrap px-4 py-4 sm:px-6'>
@@ -97,7 +99,7 @@ const GetAllReviews = () => {
                                 <span aria-hidden='true' className='absolute inset-0 grid place-items-center bg-ink/30 text-xs text-white'>▶</span>
                               </>
                             ) : (
-                              <img src={item.url} alt='' loading='lazy' className='size-full object-cover' />
+                              <img src={resizedImage(item.url, 240)} alt='' loading='lazy' className='size-full object-cover' />
                             )}
                           </a>
                         </li>
@@ -130,7 +132,7 @@ const GetAllReviews = () => {
             ))}
 
             {loading && reviews.length === 0 && (
-              <TableMessage colSpan={5}>Loading reviews…</TableMessage>
+              <TableSkeleton columns={['text', 'line', 'text', 'pill', 'button']} label='Loading reviews…' />
             )}
 
             {!loading && !error && reviews.length === 0 && (

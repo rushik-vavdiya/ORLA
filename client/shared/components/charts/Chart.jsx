@@ -1,3 +1,4 @@
+import useCurrency from '@shared/utils/useCurrency.js'
 import { memo, useId, useState } from 'react'
 
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
@@ -30,6 +31,7 @@ const Chart = ({
   formatValue,
   formatAxis
 }) => {
+  useCurrency() // draw the prices again when the currency changes
   const [hover, setHover] = useState(null)
   const gradientId = `fill-${useId().replace(/:/g, '')}`
 
@@ -155,11 +157,11 @@ const Chart = ({
           )}
         </div>
 
-        <div className='mt-2 flex'>
+        <div className='mt-2 flex overflow-x-clip'>
           {points.map((point, index) => (
             <span
               key={point.fullLabel}
-              className={`flex-1 whitespace-nowrap text-center text-[11px] text-ink-soft ${
+              className={`flex min-w-0 flex-1 ${index ? 'justify-center' : 'justify-start'} whitespace-nowrap text-[11px] text-ink-soft ${
                 index % (labelStep * 2) === 0 ? '' : 'max-sm:invisible'
               }`}
             >

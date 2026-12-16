@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getAllCategories } from '@shared/api/category.api.js'
 import { getAllProducts } from '@shared/api/products.api.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import { resizedImage } from '@shared/utils/image.js'
 import Container from '../common/Container.jsx'
 import { categoryLink } from '@shared/utils/categoryLink.js'
@@ -24,7 +24,7 @@ const productPrice = product => {
       ? Number(product.pricePaise) / 100
       : null
 
-  return price == null ? '' : formatUsdPrice(price)
+  return price == null ? '' : formatPrice(price)
 }
 
 // Full-width search panel under the header: live product and category suggestions

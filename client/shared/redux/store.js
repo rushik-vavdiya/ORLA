@@ -8,6 +8,7 @@ import ordersReducer from './slices/orders.slice.js'
 import productsReducer from './slices/products.slice.js'
 import productReviewsReducer from './slices/productReviews.slice.js'
 import sellerReducer from './slices/seller.slice.js'
+import deliveryReducer from './slices/delivery.slice.js'
 import variantsReducer from './slices/variants.slice.js'
 import websiteReviewReducer from './slices/websiteReview.slice.js'
 import wishlistReducer from './slices/wishlist.slice.js'
@@ -23,6 +24,7 @@ export const store = configureStore({
     products: productsReducer,
     productReviews: productReviewsReducer,
     seller: sellerReducer,
+    delivery: deliveryReducer,
     variants: variantsReducer,
     websiteReview: websiteReviewReducer,
     wishlist: wishlistReducer

@@ -7,11 +7,27 @@ import Variant from '../variants/variant.model.js'
 import { syncProductSummary, toBuyable } from '../variants/variant.service.js'
 import { getUserAddress } from '../address/address.service.js'
 import Order from './order.model.js'
+import { createLabelPdf } from './order.label.js'
 import { ApiError } from '../../utils/ApiError.js'
+import {
+  ensureOpenDeliveryAssignment,
+  partnerMatchesLocation,
+  requireAcceptedAssignment,
+  syncAssignmentWithOrderStatus
+} from '../delivery/assignment.service.js'
+import DeliveryAssignment from '../delivery/assignment.model.js'
 
-const SHIPPING_FEE_PAISE = 10000
+const SHIPPING_FEE_PAISE = 6000 // ₹60
+const ESTIMATED_DELIVERY_DAYS = 7
 const CANCELLABLE_STATUSES = ['pending', 'confirmed', 'processing']
 const NAME_ATTRIBUTES = ['Color', 'Size', 'Material']
+
+const getEstimatedDeliveryAt = (fromDate = new Date()) => {
+  const date = new Date(fromDate)
+  date.setHours(0, 0, 0, 0)
+  date.setDate(date.getDate() + ESTIMATED_DELIVERY_DAYS)
+  return date
+}
 
 // ---------- Small helpers ----------
 
@@ -76,7 +92,11 @@ const serializeOrder = order => {
     return item
   })
 
-  return { ...orderData, items }
+  // Older orders may not have this field yet — derive it from the placed date
+  const estimatedDeliveryAt =
+    orderData.estimatedDeliveryAt || getEstimatedDeliveryAt(orderData.createdAt)
+
+  return { ...orderData, items, estimatedDeliveryAt }
 }
 
 const copyShippingAddress = address => {
@@ -272,6 +292,7 @@ export const createOrder = async ({ userId, addressId }) => {
       shippingAddress: copyShippingAddress(address),
       subtotalPaise,
       shippingFeePaise: SHIPPING_FEE_PAISE,
+      estimatedDeliveryAt: getEstimatedDeliveryAt(),
       totalPaise: subtotalPaise + SHIPPING_FEE_PAISE,
       orderStatus: 'pending',
       paymentStatus: 'pending'
@@ -324,12 +345,16 @@ export const cancelOrder = async ({ userId, orderId }) => {
       throw new ApiError(404, 'Order not found')
     }
 
-    if (!CANCELLABLE_STATUSES.includes(order.orderStatus)) {
+    if (
+      !CANCELLABLE_STATUSES.includes(order.orderStatus) ||
+      order.items.some(item => SENT_STAGES.includes(item.sellerStatus))
+    ) {
       throw new ApiError(400, 'This order cannot be cancelled')
     }
 
     for (const item of order.items) {
-      if (item.trackInventory) {
+      // Stock of a store-cancelled item was already returned
+      if (item.trackInventory && item.sellerStatus !== 'cancelled') {
         await restoreStock(item, session)
       }
     }
@@ -343,6 +368,35 @@ export const cancelOrder = async ({ userId, orderId }) => {
 
 // ---------- Seller orders ----------
 
+// The steps of an order, in order. Each store moves its own items along them.
+const STAGES = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered']
+const SENT_STAGES = ['shipped', 'out_for_delivery', 'delivered']
+
+// Where one item is. Older orders saved shipping and delivery on the whole order only.
+const itemStage = (order, item) => {
+  if (item.sellerStatus === 'cancelled') return 'cancelled'
+
+  const own = item.sellerStatus || 'pending'
+  const whole = order.orderStatus
+
+  return SENT_STAGES.includes(whole) && STAGES.indexOf(whole) > STAGES.indexOf(own) ? whole : own
+}
+
+// The order is only as far as its slowest item. It never goes backwards.
+const syncOrderStatus = order => {
+  const stages = order.items
+    .map(item => itemStage(order, item))
+    .filter(stage => stage !== 'cancelled')
+
+  if (stages.length === 0) {
+    order.orderStatus = 'cancelled'
+    return
+  }
+
+  const slowest = Math.min(...stages.map(stage => STAGES.indexOf(stage)))
+  order.orderStatus = STAGES[Math.max(slowest, STAGES.indexOf(order.orderStatus))]
+}
+
 const isSellerItem = (item, sellerId) => {
   return item.seller.toString() === sellerId.toString()
 }
@@ -353,6 +407,39 @@ const sellerScopedOrder = (order, sellerId) => {
   const sellerItems = orderData.items.filter(item => isSellerItem(item, sellerId))
 
   return { ...orderData, items: sellerItems }
+}
+
+// Gives each item a photo: the first one of the ordered variant,
+// or the product's first photo when the variant has none
+const addItemImages = async orders => {
+  const items = orders.flatMap(order => order.items)
+  const productIds = items.map(item => item.product).filter(Boolean)
+
+  const [variants, products] = await Promise.all([
+    Variant.find({ productId: mongoose.trusted({ $in: productIds }) }).select('productId variantName images').lean(),
+    Product.find({ _id: mongoose.trusted({ $in: productIds }) }).select('images').lean()
+  ])
+  // Some orders saved only the variant's name ("Midnight/14"), so it is matched by name too
+  const nameKey = (productId, name) => `${productId}|${String(name).toLowerCase()}`
+  const variantImages = new Map()
+  for (const variant of variants) {
+    const url = variant.images?.[0]?.url
+    variantImages.set(String(variant._id), url)
+    variantImages.set(nameKey(variant.productId, variant.variantName), url)
+  }
+  const productImages = new Map(products.map(product => [String(product._id), product.images?.[0]?.url]))
+
+  return orders.map(order => ({
+    ...order,
+    items: order.items.map(item => ({
+      ...item,
+      image:
+        variantImages.get(String(item.variantId)) ||
+        variantImages.get(nameKey(item.product, item.name)) ||
+        productImages.get(String(item.product)) ||
+        null
+    }))
+  }))
 }
 
 export const getOrdersBySeller = async ({ sellerid, page = 1, limit = 10, search }) => {
@@ -378,11 +465,13 @@ export const getOrdersBySeller = async ({ sellerid, page = 1, limit = 10, search
   ])
 
   return {
-    orders: orders.map(order => sellerScopedOrder(order, sellerid)),
+    orders: await addItemImages(orders.map(order => sellerScopedOrder(order, sellerid))),
     pagination: getPagination(page, limit, totalOrders)
   }
 }
 
+// Everything the store needs about one order: its own items with photos,
+// the customer, and whether it can still be cancelled
 export const getOrderByIdForSeller = async ({ sellerid, orderid }) => {
   const order = await Order.findOne({ _id: orderid, 'items.seller': sellerid }).lean()
 
@@ -390,7 +479,73 @@ export const getOrderByIdForSeller = async ({ sellerid, orderid }) => {
     throw new ApiError(404, 'Order not found')
   }
 
-  return sellerScopedOrder(order, sellerid)
+  const [scoped] = await addItemImages([sellerScopedOrder(order, sellerid)])
+  const customer = await User.findById(order.user).select('name email createdAt').lean()
+
+  return {
+    ...scoped,
+    customer,
+    otherStoreItems: order.items.length - scoped.items.length,
+    canCancel:
+      !['cancelled', 'returned'].includes(order.orderStatus) &&
+      scoped.items.some(item => CANCELLABLE_STATUSES.includes(itemStage(order, item)))
+  }
+}
+
+// A store cancels its own items. Other stores' items in the same order stay.
+export const cancelOrderBySeller = async ({ sellerid, orderid, reason }) => {
+  const session = await mongoose.startSession()
+
+  return runInTransaction(session, async () => {
+    const order = await Order.findOne({ _id: orderid, 'items.seller': sellerid }).session(session)
+
+    if (!order) {
+      throw new ApiError(404, 'Order not found')
+    }
+
+    if (['cancelled', 'returned'].includes(order.orderStatus)) {
+      throw new ApiError(409, `This order is ${order.orderStatus}`)
+    }
+
+    const items = order.items.filter(
+      item => isSellerItem(item, sellerid) && item.sellerStatus !== 'cancelled'
+    )
+
+    if (items.length === 0) {
+      throw new ApiError(409, 'These items are already cancelled')
+    }
+
+    if (items.some(item => !CANCELLABLE_STATUSES.includes(itemStage(order, item)))) {
+      throw new ApiError(409, 'These items are already sent and cannot be cancelled')
+    }
+
+    for (const item of items) {
+      if (item.trackInventory) {
+        await restoreStock(item, session)
+      }
+
+      item.sellerStatus = 'cancelled'
+      item.cancelReason = reason
+      item.cancelledAt = new Date()
+    }
+
+    syncOrderStatus(order)
+
+    if (order.orderStatus !== 'cancelled') {
+      // The customer no longer pays for the cancelled items
+      const removed = items.reduce((sum, item) => sum + item.lineTotalPaise, 0)
+      order.subtotalPaise -= removed
+      order.totalPaise -= removed
+    }
+
+    await order.save({ session })
+
+    if (order.orderStatus === 'shipped') {
+      await ensureOpenDeliveryAssignment(order, session)
+    }
+
+    return sellerScopedOrder(order, sellerid)
+  })
 }
 
 // Moves all of the seller's items from expectedStatus to nextStatus
@@ -430,7 +585,15 @@ const updateSellerOrderStatus = async ({ sellerid, orderid, expectedStatus, next
         item.sellerStatus = nextStatus
       }
 
+      syncOrderStatus(order)
+
       await order.save({ session })
+
+      // When the whole order reaches shipped, open a first-accept delivery job
+      if (order.orderStatus === 'shipped' && nextStatus === 'shipped') {
+        await ensureOpenDeliveryAssignment(order, session)
+      }
+
       updatedOrder = order
     })
 
@@ -449,6 +612,16 @@ export const confirmOrderBySeller = async ({ sellerid, orderid }) => {
   })
 }
 
+// Used after scanning the label
+export const shipOrderBySeller = async ({ sellerid, orderid }) => {
+  return updateSellerOrderStatus({
+    sellerid,
+    orderid,
+    expectedStatus: 'processing',
+    nextStatus: 'shipped'
+  })
+}
+
 export const processOrderBySeller = async ({ sellerid, orderid }) => {
   return updateSellerOrderStatus({
     sellerid,
@@ -456,6 +629,126 @@ export const processOrderBySeller = async ({ sellerid, orderid }) => {
     expectedStatus: 'confirmed',
     nextStatus: 'processing'
   })
+}
+
+// ---------- Delivery partner (scan label) ----------
+
+const deliveryScanPayload = (order, { partner = null, assignment = null } = {}) => {
+  const data = serializeOrder(order)
+  const status = data.orderStatus
+  // Ready for a rider only when every store has sent its items
+  const shipped = SENT_STAGES.includes(status)
+
+  const mine =
+    assignment &&
+    partner &&
+    assignment.acceptedBy &&
+    String(assignment.acceptedBy) === String(partner._id)
+
+  const openForMe =
+    assignment?.status === 'open' &&
+    partner &&
+    partnerMatchesLocation(partner, {
+      cityNorm: String(assignment.cityNorm || ''),
+      stateNorm: String(assignment.stateNorm || ''),
+      countryNorm: String(assignment.countryNorm || '')
+    })
+
+  // Street and phone are only for the rider who has the job, or may still take it
+  const { fullName, city, state, country } = data.shippingAddress
+  const seesContact = Boolean(mine || openForMe)
+
+  return {
+    ...data,
+    user: undefined,
+    shippingAddress: seesContact ? data.shippingAddress : { fullName, city, state, country },
+    contactHidden: !seesContact,
+    isShipped: shipped,
+    canAcceptAssignment: Boolean(openForMe),
+    assignmentId: assignment?._id ? String(assignment._id) : null,
+    assignmentStatus: assignment?.status || null,
+    isMyAssignment: Boolean(mine),
+    canStartDelivery: status === 'shipped' && Boolean(mine),
+    canMarkDelivered: status === 'out_for_delivery' && Boolean(mine),
+    isDelivered: status === 'delivered',
+    isCancelled: status === 'cancelled' || status === 'returned'
+  }
+}
+
+export const getOrderForDelivery = async (orderId, partner) => {
+  if (!mongoose.isValidObjectId(orderId)) {
+    throw new ApiError(400, 'Invalid order ID')
+  }
+
+  const order = await Order.findById(orderId)
+
+  if (!order) {
+    throw new ApiError(404, 'Order not found')
+  }
+
+  let assignment = await DeliveryAssignment.findOne({ order: orderId })
+
+  if (!assignment && order.orderStatus === 'shipped') {
+    assignment = await ensureOpenDeliveryAssignment(order)
+  }
+
+  return deliveryScanPayload(order, { partner, assignment })
+}
+
+export const advanceOrderByDelivery = async ({ orderId, nextStatus, partner }) => {
+  if (!mongoose.isValidObjectId(orderId)) {
+    throw new ApiError(400, 'Invalid order ID')
+  }
+
+  if (!['out_for_delivery', 'delivered'].includes(nextStatus)) {
+    throw new ApiError(400, 'Invalid delivery status')
+  }
+
+  await requireAcceptedAssignment(partner, orderId)
+
+  const expectedStatus = nextStatus === 'out_for_delivery' ? 'shipped' : 'out_for_delivery'
+
+  const session = await mongoose.startSession()
+
+  try {
+    let updated = null
+    let assignment = null
+
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session)
+
+      if (!order) {
+        throw new ApiError(404, 'Order not found')
+      }
+
+      if (order.orderStatus !== expectedStatus) {
+        throw new ApiError(
+          409,
+          nextStatus === 'out_for_delivery'
+            ? 'Order must be marked shipped by the seller before delivery can start'
+            : 'Order must be out for delivery before it can be marked delivered'
+        )
+      }
+
+      for (const item of order.items) {
+        if (item.sellerStatus !== 'cancelled') {
+          item.sellerStatus = nextStatus
+        }
+      }
+
+      syncOrderStatus(order)
+      await order.save({ session })
+      assignment = await syncAssignmentWithOrderStatus(order, nextStatus, session)
+      updated = order
+    })
+
+    return deliveryScanPayload(updated.toObject({ flattenMaps: true }), {
+      partner,
+      assignment
+    })
+  } finally {
+    await session.endSession()
+  }
 }
 
 // ---------- Admin ----------
@@ -500,7 +793,17 @@ const summaryReport = [
       valuePaise: { $sum: '$totalPaise' },
       // add the total only when the order is paid
       paidPaise: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'paid'] }, '$totalPaise', 0] } },
-      items: { $sum: { $sum: '$items.quantity' } },
+      items: {
+        $sum: {
+          $sum: {
+            $map: {
+              input: '$items',
+              as: 'item',
+              in: { $cond: [{ $eq: ['$$item.sellerStatus', 'cancelled'] }, 0, '$$item.quantity'] }
+            }
+          }
+        }
+      },
       customers: { $addToSet: '$user' }
     }
   },
@@ -545,6 +848,7 @@ const cityReport = [
 // The 6 stores that sold the most
 const sellerReport = [
   { $unwind: '$items' }, // one row for every item
+  { $match: { 'items.sellerStatus': { $ne: 'cancelled' } } },
   {
     $group: {
       _id: '$items.seller',
@@ -663,4 +967,34 @@ export const getAdminOrderOverview = async ({
     orders: orders.map(order => serializeOrder(order)),
     pagination: getPagination(page, limit, totalOrders)
   }
+}
+
+// Makes a shipping label (PDF) for one store's part of an order
+export const downloadLabel = async ({ sellerid, orderid }) => {
+  const order = await Order.findOne({ _id: orderid, 'items.seller': sellerid }).lean()
+
+  if (!order) {
+    throw new ApiError(404, 'Order not found')
+  }
+
+  const items = order.items.filter(
+    item => String(item.seller) === String(sellerid) && item.sellerStatus !== 'cancelled'
+  )
+
+  if (order.orderStatus === 'cancelled' || items.length === 0) {
+    throw new ApiError(409, 'Cancelled items do not need a label')
+  }
+
+  if (items.some(item => itemStage(order, item) !== 'confirmed')) {
+    throw new ApiError(409, 'A label can only be downloaded while the order is Confirmed')
+  }
+
+  const [withImages] = await addItemImages([{ ...order, items }])
+  const pdf = await createLabelPdf({
+    order,
+    items: withImages.items,
+    wholeOrder: order.items.every(item => String(item.seller) === String(sellerid))
+  })
+
+  return { fileName: `label-${order.orderNumber}.pdf`, pdf }
 }

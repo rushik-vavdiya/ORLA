@@ -11,7 +11,12 @@ import {
   getOrdersBySeller,
   getOrderByIdForSeller,
   confirmOrderBySeller,
-  processOrderBySeller
+  processOrderBySeller,
+  shipOrderBySeller,
+  downloadLabel,
+  cancelOrderBySeller,
+  getOrderForDelivery,
+  advanceOrderByDelivery
 } from './order.service.js'
 
 export const getAllOrdersController = asyncHandler(async (req, res) => {
@@ -83,6 +88,15 @@ export const confirmOrderBySellerController = asyncHandler(async (req, res) => {
   return sendResponse(req, res, 200, 'Order confirmed successfully', order)
 })
 
+export const shipOrderBySellerController = asyncHandler(async (req, res) => {
+  const order = await shipOrderBySeller({
+    sellerid: req.seller._id,
+    orderid: req.validated.params.orderId
+  })
+
+  return sendResponse(req, res, 200, 'Order marked as shipped', order)
+})
+
 export const processOrderBySellerController = asyncHandler(async (req, res) => {
   const order = await processOrderBySeller({
     sellerid: req.seller._id,
@@ -96,4 +110,49 @@ export const getAdminOrderOverviewController = asyncHandler(async (req, res) => 
   const result = await getAdminOrderOverview(req.validated.query)
 
   return sendResponse(req, res, 200, 'Order overview fetched successfully', result)
+})
+
+export const downloadLabelController = asyncHandler(async (req, res) => {
+  const { fileName, pdf } = await downloadLabel({
+    sellerid: req.seller._id,
+    orderid: req.validated.params.orderId
+  })
+
+  return res.attachment(fileName).send(pdf)
+})
+
+export const cancelOrderBySellerController = asyncHandler(async (req, res) => {
+  const order = await cancelOrderBySeller({
+    sellerid: req.seller._id,
+    orderid: req.validated.params.orderId,
+    reason: req.validated.body.reason
+  })
+
+  return sendResponse(req, res, 200, 'Order cancelled successfully', order)
+})
+
+export const getOrderForDeliveryController = asyncHandler(async (req, res) => {
+  const order = await getOrderForDelivery(req.validated.params.orderId, req.deliveryPartner)
+
+  return sendResponse(req, res, 200, 'Delivery order fetched successfully', order)
+})
+
+export const startDeliveryController = asyncHandler(async (req, res) => {
+  const order = await advanceOrderByDelivery({
+    orderId: req.validated.params.orderId,
+    nextStatus: 'out_for_delivery',
+    partner: req.deliveryPartner
+  })
+
+  return sendResponse(req, res, 200, 'Order is out for delivery', order)
+})
+
+export const completeDeliveryController = asyncHandler(async (req, res) => {
+  const order = await advanceOrderByDelivery({
+    orderId: req.validated.params.orderId,
+    nextStatus: 'delivered',
+    partner: req.deliveryPartner
+  })
+
+  return sendResponse(req, res, 200, 'Order marked as delivered', order)
 })

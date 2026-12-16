@@ -137,7 +137,30 @@ export const googleLoginUser = async ({ credential }) => {
   return startLogin(user)
 }
 
+// Two tabs can refresh the same cookie within this window without being
+// treated as theft. Outside it, reuse still signs the user out everywhere.
+const REFRESH_REUSE_GRACE_MS = 30_000
+
+const issueTokensForUser = async userId => {
+  const user = await User.findById(userId)
+
+  if (!user || user.status !== 'active') {
+    throw new ApiError(401, 'User account is unavailable')
+  }
+
+  const accessToken = generateAccessToken(user)
+  const newSession = await createSession(user._id)
+
+  return {
+    accessToken,
+    refreshToken: newSession.refreshToken,
+    user: toAuthUser(user),
+    sessionId: newSession.sessionId
+  }
+}
+
 // Gives a new access token and a new refresh token. The old one stops working.
+// Each successful refresh also extends the login window by another 7 days.
 export const refreshUserSession = async refreshToken => {
   const tokenHash = hashRefreshToken(refreshToken)
 
@@ -149,8 +172,20 @@ export const refreshUserSession = async refreshToken => {
     throw new ApiError(401, 'Invalid refresh token')
   }
 
-  // An already used token means it may be stolen: log out everywhere
+  // Already rotated (common with two open tabs). Within the grace window,
+  // mint a fresh session instead of wiping every login for this user.
   if (oldSession.revokedAt) {
+    const revokedAge = Date.now() - new Date(oldSession.revokedAt).getTime()
+
+    if (oldSession.replacedBy && revokedAge <= REFRESH_REUSE_GRACE_MS) {
+      const issued = await issueTokensForUser(oldSession.user)
+      return {
+        accessToken: issued.accessToken,
+        refreshToken: issued.refreshToken,
+        user: issued.user
+      }
+    }
+
     await Session.updateMany(
       { user: oldSession.user, revokedAt: null },
       { $set: { revokedAt: new Date() } }
@@ -175,27 +210,36 @@ export const refreshUserSession = async refreshToken => {
   )
 
   if (!claimedSession) {
+    // Lost the race to another refresh — treat as concurrent rotation
+    const raced = await Session.findById(oldSession._id).select('revokedAt replacedBy user')
+
+    if (
+      raced?.revokedAt &&
+      raced.replacedBy &&
+      Date.now() - new Date(raced.revokedAt).getTime() <= REFRESH_REUSE_GRACE_MS
+    ) {
+      const issued = await issueTokensForUser(raced.user)
+      return {
+        accessToken: issued.accessToken,
+        refreshToken: issued.refreshToken,
+        user: issued.user
+      }
+    }
+
     throw new ApiError(401, 'Refresh token is no longer valid')
   }
 
-  const user = await User.findById(oldSession.user)
-
-  if (!user || user.status !== 'active') {
-    throw new ApiError(401, 'User account is unavailable')
-  }
-
-  const accessToken = generateAccessToken(user)
-  const newSession = await createSession(user._id)
+  const issued = await issueTokensForUser(oldSession.user)
 
   // Remember which session replaced the old one
   await Session.findByIdAndUpdate(oldSession._id, {
-    $set: { replacedBy: newSession.sessionId }
+    $set: { replacedBy: issued.sessionId }
   })
 
   return {
-    accessToken: accessToken,
-    refreshToken: newSession.refreshToken,
-    user: toAuthUser(user)
+    accessToken: issued.accessToken,
+    refreshToken: issued.refreshToken,
+    user: issued.user
   }
 }
 

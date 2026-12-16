@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { FiChevronDown } from 'react-icons/fi'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
-import { formatUsd } from '../../utils/formatters.js'
+import { formatMoney } from '../../utils/formatters.js'
 import { paymentOf, statusOf } from '../../utils/orders.js'
 import EmptyState from '../dashboard/EmptyState.jsx'
 
@@ -26,7 +26,7 @@ const OrderDetail = ({ order }) => {
                 <span className='block truncate font-medium'>{item.productName}</span>
                 <span className='text-xs text-ink-soft'>{[item.name, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}</span>
               </span>
-              <span className='shrink-0 tabular-nums'>{formatUsd(item.lineTotalPaise)}</span>
+              <span className='shrink-0 tabular-nums'>{formatMoney(item.lineTotalPaise)}</span>
             </li>
           ))}
         </ul>
@@ -50,9 +50,9 @@ const OrderDetail = ({ order }) => {
       <div>
         <p className='text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft'>Payment</p>
         <dl className='mt-3 grid gap-1.5 text-sm'>
-          <div className='flex justify-between'><dt className='text-ink-soft'>Subtotal</dt><dd className='tabular-nums'>{formatUsd(order.subtotalPaise)}</dd></div>
-          <div className='flex justify-between'><dt className='text-ink-soft'>Shipping</dt><dd className='tabular-nums'>{formatUsd(order.shippingFeePaise)}</dd></div>
-          <div className='flex justify-between border-t border-line pt-1.5 font-semibold'><dt>Total</dt><dd className='tabular-nums'>{formatUsd(order.totalPaise)}</dd></div>
+          <div className='flex justify-between'><dt className='text-ink-soft'>Subtotal</dt><dd className='tabular-nums'>{formatMoney(order.subtotalPaise)}</dd></div>
+          <div className='flex justify-between'><dt className='text-ink-soft'>Shipping</dt><dd className='tabular-nums'>{formatMoney(order.shippingFeePaise)}</dd></div>
+          <div className='flex justify-between border-t border-line pt-1.5 font-semibold'><dt>Total</dt><dd className='tabular-nums'>{formatMoney(order.totalPaise)}</dd></div>
         </dl>
       </div>
     </div>
@@ -119,7 +119,7 @@ const OrdersTable = ({ orders, pagination, loading, onPage }) => {
                     </td>
                     <td data-label='Placed' className='px-4 py-3 text-ink-soft lg:whitespace-nowrap'>{dateTime(order.createdAt)}</td>
                     <td data-label='Ship to' className='px-4 py-3 text-ink-soft'>{order.shippingAddress.city}</td>
-                    <td data-label='Total' className='px-4 py-3 text-right font-semibold tabular-nums'>{formatUsd(order.totalPaise)}</td>
+                    <td data-label='Total' className='px-4 py-3 text-right font-semibold tabular-nums'>{formatMoney(order.totalPaise)}</td>
                     <td data-label='Payment' className='px-4 py-3'><StatusPill pill={payment.pill} dot={payment.dot}>{payment.label}</StatusPill></td>
                     <td data-label='Status' className='px-4 py-3'><StatusPill pill={status.pill} dot={status.dot}>{status.label}</StatusPill></td>
                   </tr>

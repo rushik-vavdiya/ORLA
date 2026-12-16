@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { FiImage, FiLayers } from 'react-icons/fi'
@@ -9,7 +10,8 @@ import VariantImages from './VariantImages.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
-import { toPaise, toRupees } from '../utils/variants.js'
+import { CURRENCY_SYMBOLS, convertAmount, fromPaise, toPaise } from '@shared/utils/formatPrice.js'
+import CurrencySelect from './CurrencySelect.jsx'
 
 const inputClass =
   'h-10 w-full min-w-[90px] border border-line bg-white px-2.5 text-sm outline-none transition focus:border-clay focus:ring-1 focus:ring-clay'
@@ -17,19 +19,33 @@ const inputClass =
 const thClass = 'px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft'
 
 // One editable row: change the fields, then press Save
-const VariantRow = ({ variant, hidden, onError }) => {
+const VariantRow = ({ variant, currency, hidden, onError }) => {
   const dispatch = useDispatch()
   const [confirm, confirmDialog] = useConfirm()
   const [form, setForm] = useState({
     variantName: variant.variantName,
     sku: variant.sku,
-    price: toRupees(variant.price),
-    comparePrice: toRupees(variant.comparablePrice),
+    currency,
+    price: fromPaise(variant.price, currency),
+    comparePrice: fromPaise(variant.comparablePrice, currency),
     stock: String(variant.stock)
   })
   const [busy, setBusy] = useState(false)
   const [showImages, setShowImages] = useState(false)
   const images = variant.images || []
+
+  // The currency was switched: rewrite this row's prices in the new one
+  if (form.currency !== currency) {
+    setForm(current => ({
+      ...current,
+      currency,
+      price: convertAmount(current.price, current.currency, currency, variant.price),
+      comparePrice: convertAmount(current.comparePrice, current.currency, currency, variant.comparablePrice)
+    }))
+  }
+
+  const price = toPaise(form.price, form.currency, variant.price)
+  const comparablePrice = toPaise(form.comparePrice, form.currency, variant.comparablePrice)
 
   const handleChange = event => {
     const { name, value } = event.target
@@ -39,8 +55,8 @@ const VariantRow = ({ variant, hidden, onError }) => {
   const changed =
     form.variantName !== variant.variantName ||
     form.sku !== variant.sku ||
-    toPaise(form.price) !== variant.price ||
-    toPaise(form.comparePrice) !== variant.comparablePrice ||
+    price !== variant.price ||
+    comparablePrice !== variant.comparablePrice ||
     Number(form.stock) !== variant.stock
 
   const handleSave = async () => {
@@ -53,8 +69,8 @@ const VariantRow = ({ variant, hidden, onError }) => {
         variantData: {
           variantName: form.variantName.trim(),
           sku: form.sku.trim(),
-          price: toPaise(form.price),
-          comparablePrice: toPaise(form.comparePrice),
+          price,
+          comparablePrice,
           stock: Number(form.stock)
         }
       })
@@ -96,7 +112,7 @@ const VariantRow = ({ variant, hidden, onError }) => {
           className={`relative grid size-11 place-items-center border bg-stone transition-colors hover:border-clay ${showImages ? 'border-clay' : 'border-line'}`}
         >
           {images[0] ? (
-            <img src={images[0].url} alt='' className='size-full object-cover' />
+            <img loading='lazy' decoding='async' src={resizedImage(images[0].url, 120)} alt='' className='size-full object-cover' />
           ) : (
             <FiImage aria-hidden='true' className='size-5 text-ink-soft' />
           )}
@@ -111,10 +127,10 @@ const VariantRow = ({ variant, hidden, onError }) => {
       <td data-label='SKU' className='px-3 py-2.5'>
         <input name='sku' value={form.sku} onChange={handleChange} aria-label='SKU' maxLength={64} className={inputClass} />
       </td>
-      <td data-label='Price (₹)' className='px-3 py-2.5'>
+      <td data-label={`Price (${CURRENCY_SYMBOLS[currency]})`} className='px-3 py-2.5'>
         <input name='price' type='number' min='0' step='0.01' value={form.price} onChange={handleChange} aria-label='Price' className={inputClass} />
       </td>
-      <td data-label='Compare (₹)' className='px-3 py-2.5'>
+      <td data-label={`Compare (${CURRENCY_SYMBOLS[currency]})`} className='px-3 py-2.5'>
         <input name='comparePrice' type='number' min='0' step='0.01' value={form.comparePrice} onChange={handleChange} aria-label='Compare-at price' className={inputClass} />
       </td>
       <td data-label='Stock' className='px-3 py-2.5'>
@@ -155,6 +171,7 @@ const VariantRow = ({ variant, hidden, onError }) => {
 
 const VariantTable = ({ variants }) => {
   const [error, setError] = useState('')
+  const [currency, setCurrency] = useState('INR')
   const { isOnPage, pagination } = usePagedRows(variants)
 
   return (
@@ -166,6 +183,12 @@ const VariantTable = ({ variants }) => {
         </div>
         <p className='text-sm text-ink-soft'>{variants.length} total</p>
       </header>
+
+      {variants.length > 0 && (
+        <div className='border-b border-line px-5 py-3 sm:px-6'>
+          <CurrencySelect id='table-currency' value={currency} onChange={setCurrency} />
+        </div>
+      )}
 
       {error && <p className='border-b border-bad/20 bg-bad/5 px-6 py-3 text-sm text-bad'>{error}</p>}
 
@@ -181,15 +204,15 @@ const VariantTable = ({ variants }) => {
                 <th className={thClass}>Images</th>
                 <th className={thClass}>Variant</th>
                 <th className={thClass}>SKU</th>
-                <th className={thClass}>Price (₹)</th>
-                <th className={thClass}>Compare (₹)</th>
+                <th className={thClass}>Price ({CURRENCY_SYMBOLS[currency]})</th>
+                <th className={thClass}>Compare ({CURRENCY_SYMBOLS[currency]})</th>
                 <th className={thClass}>Stock</th>
                 <th className={`${thClass} text-right`}>Action</th>
               </tr>
             </thead>
             <tbody className='divide-y divide-line'>
               {variants.map((variant, index) => (
-                <VariantRow key={`${variant._id}-${variant.updatedAt}`} variant={variant} hidden={!isOnPage(index)} onError={setError} />
+                <VariantRow key={`${variant._id}-${variant.updatedAt}`} variant={variant} currency={currency} hidden={!isOnPage(index)} onError={setError} />
               ))}
             </tbody>
           </table>

@@ -169,7 +169,7 @@ const ProductPage = () => {
               {seller && (
                 <section
                   aria-labelledby='product-store-heading'
-                  className='content-in mt-12 grid gap-6 border border-line bg-white p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center'
+                  className='content-in mt-12 grid grid-cols-1 gap-6 border border-line bg-white p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-center'
                 >
                   <div className='flex min-w-0 items-center gap-5'>
                     {seller.logo?.url ? (
@@ -208,7 +208,7 @@ const ProductPage = () => {
                       )}
                     </div>
                   </div>
-                  <div className='flex items-center justify-between gap-6 border-t border-line pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0'>
+                  <div className='flex flex-wrap items-center justify-between gap-6 border-t border-line pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0'>
                     <div className='flex items-center gap-6'>
                       <div>
                         <p className='font-display text-2xl font-semibold tabular-nums'>

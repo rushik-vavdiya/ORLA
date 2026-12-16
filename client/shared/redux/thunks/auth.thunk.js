@@ -4,6 +4,7 @@ import {
 import {
   clearAccessToken,
   clearPersistedAuth,
+  getAccessToken,
   googleLoginUser,
   isSessionEnded,
   loginUser,
@@ -16,6 +17,7 @@ import {
   updateProfileDetails,
   updateProfilePhoto
 } from '../../api/auth.api.js'
+import { accessTokenNeedsRefresh, readPersistedAuth } from '../../api/client.js'
 
 const getErrorMessage = (error) =>
   error.response?.data?.message || error.message || 'Request failed'
@@ -65,8 +67,23 @@ export const googleLoginThunk = createAsyncThunk(
 
 export const refreshThunk = createAsyncThunk(
   'auth/refresh',
-  async (_, { rejectWithValue }) => {
+  async (arg, { rejectWithValue, getState }) => {
+    const force = Boolean(arg?.force)
+
     try {
+      // Access token still fresh: keep the current login and do not rotate
+      // the refresh cookie (avoids multi-tab "reuse" logouts on every reload).
+      // Pass { force: true } after a role change (e.g. delivery approved).
+      if (!force && !accessTokenNeedsRefresh(getAccessToken())) {
+        const state = getState().auth
+        const persisted = readPersistedAuth()
+
+        return {
+          accessToken: state.accessToken || persisted?.accessToken,
+          user: state.user || persisted?.user
+        }
+      }
+
       const response = await refreshSession()
       const result = response.data.data
       setAccessToken(result.accessToken)

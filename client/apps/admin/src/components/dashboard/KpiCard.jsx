@@ -1,5 +1,5 @@
 import { CARD_CLASS } from '../../config/dashboard.js'
-import { formatNumber, formatUsd } from '../../utils/formatters.js'
+import { formatNumber, formatMoney } from '../../utils/formatters.js'
 import AnimatedNumber from './AnimatedNumber.jsx'
 import Sparkline from './Sparkline.jsx'
 import TrendBadge from './TrendBadge.jsx'
@@ -18,7 +18,7 @@ const KpiCard = ({ label, icon: Icon, color, note, money = false, data, index })
     </div>
 
     <p className='mt-4 font-display text-[2rem] font-semibold leading-none tracking-[-0.03em] tabular-nums'>
-      <AnimatedNumber value={data.value} format={money ? formatUsd : formatNumber} />
+      <AnimatedNumber value={data.value} format={money ? formatMoney : formatNumber} />
     </p>
 
     <div className='mt-3 flex flex-wrap items-center gap-2'>

@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "headers": [
     {
-      "source": "/(assets|seller/assets|admin/assets)/(.*)",
+      "source": "/(assets|seller/assets|admin/assets|delivery/assets)/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
@@ -13,6 +13,7 @@
   "rewrites": [
     { "source": "/seller/:path*", "destination": "/seller/index.html" },
     { "source": "/admin/:path*", "destination": "/admin/index.html" },
+    { "source": "/delivery/:path*", "destination": "/delivery/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

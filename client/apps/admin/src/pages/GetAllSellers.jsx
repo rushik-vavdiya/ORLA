@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -13,6 +14,7 @@ import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
@@ -134,7 +136,8 @@ const GetAllSellers = () => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          {/* Old rows stay, dimmed, while the next filter or page loads */}
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && sellers.length > 0 ? 'opacity-50' : ''}`}>
             {sellers.map(seller => {
               const style = SELLER_STATUS_STYLES[seller.approvalStatus] || SELLER_STATUS_STYLES.suspended
 
@@ -144,7 +147,7 @@ const GetAllSellers = () => {
                     <div className='flex items-center gap-3.5'>
                       {seller.logo?.url ? (
                         <img loading='lazy'
-                          src={seller.logo.url}
+                          src={resizedImage(seller.logo.url, 120)}
                           alt=''
                           className='size-10 shrink-0 rounded-full object-cover'
                         />
@@ -229,7 +232,7 @@ const GetAllSellers = () => {
             })}
 
             {loading && sellers.length === 0 && (
-              <TableMessage colSpan={5}>Loading sellers…</TableMessage>
+              <TableSkeleton columns={['avatar', 'text', 'pill', 'line', 'button']} label='Loading sellers…' />
             )}
 
             {!loading && !error && sellers.length === 0 && (

@@ -59,8 +59,17 @@ const orderItemSchema = new mongoose.Schema(
     },
     sellerStatus: {
       type: String,
-      enum: ['pending', 'confirmed', 'processing'],
+      enum: ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'],
       default: 'pending'
+    },
+    // Why and when the store cancelled this item
+    cancelReason: {
+      type: String,
+      trim: true,
+      maxlength: 300
+    },
+    cancelledAt: {
+      type: Date
     },
     trackInventory: {
       type: Boolean,
@@ -157,6 +166,11 @@ const orderSchema = new mongoose.Schema(
       required: true,
       min: 0,
       default: 0
+    },
+
+    // Order placed date + fixed delivery window (currently 7 days)
+    estimatedDeliveryAt: {
+      type: Date
     },
 
     totalPaise: {

@@ -6,6 +6,7 @@ import { getMyOrdersThunk } from '@shared/redux/thunks/orders.thunk.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import { formatDate } from '@shared/utils/format.js'
+import { formatEstimatedDelivery } from '@shared/utils/delivery.js'
 import { FILTERS, STATUS_STYLES, formatPrice } from './orderStatus.js'
 
 const LIMIT = 10
@@ -117,6 +118,11 @@ const Orders = () => {
                     </p>
                     <p className='mt-1 text-xs text-ink-soft'>
                       {formatDate(order.createdAt)} · {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                      {order.orderStatus !== 'cancelled' &&
+                        order.orderStatus !== 'returned' &&
+                        order.orderStatus !== 'delivered' && (
+                          <> · Est. by {formatEstimatedDelivery(order)}</>
+                        )}
                     </p>
                   </div>
                   <div className='flex items-center justify-between gap-4 sm:justify-end'>

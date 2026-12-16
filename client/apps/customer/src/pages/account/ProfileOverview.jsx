@@ -11,6 +11,7 @@ import { getMyOrdersThunk } from '@shared/redux/thunks/orders.thunk.js'
 import Avatar from '../../components/common/Avatar.jsx'
 import ProfilePhotoControls from '../../components/account/ProfilePhotoControls.jsx'
 import { formatDate } from '@shared/utils/format.js'
+import { formatEstimatedDelivery } from '@shared/utils/delivery.js'
 import { STATUS_STYLES, formatPrice } from './orderStatus.js'
 
 const StatCard = ({ icon: Icon, label, value, to, tone }) => (
@@ -49,6 +50,7 @@ const quickActions = [
   { to: '/profile/orders', label: 'Track an order', icon: FiPackage },
   { to: '/profile/addresses', label: 'Manage addresses', icon: FiMapPin },
   { to: '/profile/reviews', label: 'Write a review', icon: FiStar },
+  { to: '/become-a-delivery-partner', label: 'Deliver with ORLA', icon: FiPackage },
   { to: '/profile/security', label: 'Change password', icon: FiLock }
 ]
 
@@ -79,8 +81,8 @@ const ProfileOverview = () => {
   return (
     <div className='grid gap-6'>
       <header className='flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6'>
-        <div className='flex items-center gap-5'>
-          <Avatar src={user?.avatar} name={user?.name} className='size-20 text-2xl' />
+        <div className='flex min-w-0 items-center gap-3 sm:gap-5'>
+          <Avatar src={user?.avatar} name={user?.name} className='size-16 shrink-0 text-xl sm:size-20 sm:text-2xl' />
           <div className='min-w-0'>
             <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>
               Hello, {firstName}<span className='text-clay'>.</span>
@@ -134,7 +136,14 @@ const ProfileOverview = () => {
                     >
                       <div className='min-w-0'>
                         <p className='truncate text-sm font-semibold'>{order.orderNumber}</p>
-                        <p className='mt-0.5 text-xs text-ink-soft'>{formatDate(order.createdAt)}</p>
+                        <p className='mt-0.5 text-xs text-ink-soft'>
+                          {formatDate(order.createdAt)}
+                          {order.orderStatus !== 'cancelled' &&
+                            order.orderStatus !== 'returned' &&
+                            order.orderStatus !== 'delivered' && (
+                              <> · Est. by {formatEstimatedDelivery(order)}</>
+                            )}
+                        </p>
                       </div>
                       <StatusPill {...style}>{style.label}</StatusPill>
                       <p className='text-sm font-semibold tabular-nums'>{formatPrice(order.totalPaise)}</p>

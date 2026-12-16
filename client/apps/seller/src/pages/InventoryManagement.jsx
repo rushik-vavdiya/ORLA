@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -142,7 +143,7 @@ const InventoryManagement = () => {
                 <div className='flex min-w-0 items-center gap-3.5'>
                   {image ? (
                     <img
-                      src={image.url}
+                      src={resizedImage(image.url, 120)}
                       alt=''
                       loading='lazy'
                       className='size-12 shrink-0 bg-stone object-cover'

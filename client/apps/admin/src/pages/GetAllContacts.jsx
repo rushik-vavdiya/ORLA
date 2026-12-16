@@ -1,3 +1,4 @@
+import Loader from '@shared/components/common/Loader.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import { FiMail } from 'react-icons/fi'
 import { getContactMessages } from '@shared/api/contact.api.js'
@@ -81,7 +82,7 @@ const GetAllContacts = () => {
       {notice && <p role='status' className='mx-4 mb-4 border border-ok/20 bg-ok/5 px-3 py-2 text-sm text-ok sm:mx-6'>{notice}</p>}
 
       {loading && contacts.length === 0 && (
-        <p role='status' className='px-6 py-16 text-center text-sm text-ink-soft'>Loading contact messages…</p>
+        <Loader label='Loading contact messages…' />
       )}
 
       {!loading && !error && contacts.length === 0 && (

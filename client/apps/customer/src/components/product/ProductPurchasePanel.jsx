@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { addToCartThunk } from '@shared/redux/thunks/cart.thunk.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
+import {
+  ESTIMATED_DELIVERY_DAYS,
+  formatEstimatedDelivery
+} from '@shared/utils/delivery.js'
 import {
   FaCcAmex,
   FaCcApplePay,
@@ -183,11 +187,11 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
           <>
             {onSale && (
               <del className='text-sm text-ink-soft'>
-                {formatUsdPrice(comparePrice)}
+                {formatPrice(comparePrice)}
               </del>
             )}
             <span className='text-xl font-semibold tabular-nums'>
-              {formatUsdPrice(price)}
+              {formatPrice(price)}
             </span>
           </>
         )}
@@ -398,7 +402,9 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
       <ul className='mt-6 grid grid-cols-3 divide-x divide-line border border-line max-[600px]:grid-cols-1 max-[600px]:divide-x-0 max-[600px]:divide-y'>
         <li className='flex flex-col gap-1 p-3'>
           <span className='text-xs font-semibold'>Delivery</span>
-          <span className='text-[11px] text-ink-soft'>Shown at checkout</span>
+          <span className='text-[11px] text-ink-soft'>
+            Est. by {formatEstimatedDelivery()} · {ESTIMATED_DELIVERY_DAYS} days
+          </span>
         </li>
         <li className='flex flex-col gap-1 p-3'>
           <span className='text-xs font-semibold'>Returns</span>
@@ -432,8 +438,10 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
           </span>
         </summary>
         <p className='pb-5 text-sm leading-7 text-ink-soft'>
-          The delivery charge is shown at checkout before you order. Return
-          eligibility depends on the item and label — see our Returns page.
+          Estimated delivery is about {ESTIMATED_DELIVERY_DAYS} days
+          (by {formatEstimatedDelivery()} if you order today). The delivery
+          charge is shown at checkout before you order. Return eligibility
+          depends on the item and label — see our Returns page.
         </p>
       </details>
     </div>

@@ -22,6 +22,7 @@ const helpLinks = [
 
 const companyLinks = [
   { label: 'Sell on ORLA', to: '/become-a-seller' },
+  { label: 'Deliver with ORLA', to: '/become-a-delivery-partner' },
   { label: 'Seller guidelines', to: '/faq' },
   { label: 'About ORLA', to: '/about' },
   { label: 'Contact', to: '/contact' }
@@ -277,13 +278,10 @@ const Footer = () => {
           ))}
         </div>
 
-        <div className='grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-10 gap-y-4 border-t border-white/20 pt-5 text-[13px] text-white/60 max-[860px]:grid-cols-[minmax(0,1fr)_auto]'>
+        <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-10 gap-y-4 border-t border-white/20 pb-16 pt-5 text-[13px] text-white/60 max-[860px]:grid-cols-[minmax(0,1fr)_auto]'>
           <span>
             © 2026 ORLA. Demo storefront — labels, products, prices and reviews
             are illustrative.
-          </span>
-          <span className='whitespace-nowrap max-[860px]:hidden'>
-            Prices shown in USD
           </span>
           <nav aria-label='Legal' className='flex gap-5 max-[860px]:col-start-1'>
             <Link to='/privacy' className='transition-colors hover:text-ivory'>

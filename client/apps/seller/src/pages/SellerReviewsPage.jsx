@@ -11,6 +11,7 @@ import {
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
 import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
@@ -129,7 +130,7 @@ const SellerReviewsPage = ({ type }) => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && reviews.length > 0 ? 'opacity-50' : ''}`}>
             {reviews.map(review => (
               <tr key={review._id} className='align-top transition-colors hover:bg-ivory/60'>
                 <td data-label='Customer' className='whitespace-nowrap px-4 py-4 sm:px-6'>
@@ -189,7 +190,7 @@ const SellerReviewsPage = ({ type }) => {
             ))}
 
             {loading && reviews.length === 0 && (
-              <TableMessage colSpan={columnCount}>Loading reviews…</TableMessage>
+              <TableSkeleton columns={isProductReview ? ['text', 'text', 'line', 'text', 'pill', 'button'] : ['text', 'line', 'text', 'pill', 'button']} label='Loading reviews…' />
             )}
 
             {!loading && !error && reviews.length === 0 && (

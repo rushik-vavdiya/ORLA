@@ -6,7 +6,7 @@ import {
   removeFromWishlistThunk
 } from '@shared/redux/thunks/wishlist.thunk.js'
 import { addToCartThunk } from '@shared/redux/thunks/cart.thunk.js'
-import { formatUsdPrice } from '@shared/utils/formatPrice.js'
+import { formatPrice } from '@shared/utils/formatPrice.js'
 import QuickAddSheet from './QuickAddSheet.jsx'
 import { SkeletonImage } from '../common/Skeleton.jsx'
 import { resizedImage } from '@shared/utils/image.js'
@@ -496,18 +496,18 @@ const ProductCard = ({
               : 'mt-2 flex items-center justify-between gap-3 text-[14px] leading-[1.5] max-[600px]:flex-wrap max-[600px]:gap-x-[10px] max-[600px]:gap-y-1 max-[600px]:text-[14px]'
           }
         >
-          <span className='whitespace-nowrap tabular-nums'>
+          <span className='flex min-w-0 flex-wrap items-baseline gap-x-2 tabular-nums [&>*]:whitespace-nowrap'>
             {onSale && (
               <del
-                className={`mr-2 text-ink-soft ${
+                className={`text-ink-soft ${
                   isGrid ? 'text-[12px]' : 'text-[13.5px]'
                 }`}
               >
-                {formatUsdPrice(comparePrice)}
+                {formatPrice(comparePrice)}
               </del>
             )}
             {price != null && (
-              <b className='font-semibold'>{formatUsdPrice(price)}</b>
+              <b className='font-semibold'>{formatPrice(price)}</b>
             )}
           </span>
 

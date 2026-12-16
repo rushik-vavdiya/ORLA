@@ -8,7 +8,7 @@ import usePagedRows from '@shared/components/panel/usePagedRows.js'
 import filterRows from '@shared/utils/filterRows.js'
 import { formatDateTime } from '@shared/utils/format.js'
 import NewsletterSender from '../components/NewsletterSender.jsx'
-import SignupBoard from '../components/SignupBoard.jsx'
+import SignupTable from '../components/SignupTable.jsx'
 
 // Signed up within the last 30 days
 const isRecent = date => Date.now() - new Date(date) < 30 * 24 * 60 * 60 * 1000
@@ -44,7 +44,7 @@ const GetAllNewsletterSignups = () => {
 
   const [search, setSearch] = useState('')
   const matches = filterRows(signups, search, signup => [signup.email])
-  const { pageRows, pagination, setPage } = usePagedRows(matches, 30)
+  const { pageRows, pagination, setPage } = usePagedRows(matches, 10)
 
   const handleSearch = useCallback(value => {
     setSearch(value)
@@ -93,11 +93,7 @@ const GetAllNewsletterSignups = () => {
 
         <SearchBox onSearch={handleSearch} placeholder='Search by email address' />
 
-        <SignupBoard signups={pageRows} />
-
-        {loading && signups.length === 0 && (
-          <p role='status' className='px-6 py-16 text-center text-sm text-ink-soft'>Loading newsletter signups…</p>
-        )}
+        <SignupTable signups={pageRows} firstNumber={pagination.firstRow} loading={loading} />
 
         {!loading && !error && signups.length === 0 && (
           <p className='px-6 py-16 text-center text-sm text-ink-soft'>No newsletter signups yet.</p>

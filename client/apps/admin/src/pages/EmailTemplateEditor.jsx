@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FiArrowLeft, FiArrowUp, FiTrash2, FiUpload } from 'react-icons/fi'
@@ -196,7 +197,7 @@ const EmailTemplateEditor = () => {
 
             {form.images.map((image, index) => (
               <div key={image.url} className='flex items-center gap-3 border border-line p-2'>
-                <img src={image.url} alt='' className='size-16 shrink-0 bg-stone object-cover' />
+                <img loading='lazy' decoding='async' src={resizedImage(image.url, 160)} alt='' className='size-16 shrink-0 bg-stone object-cover' />
                 <input
                   type='text'
                   value={image.alt}

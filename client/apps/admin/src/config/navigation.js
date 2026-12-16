@@ -9,6 +9,7 @@ import {
   FiStar,
   FiShoppingCart,
   FiTag,
+  FiTruck,
   FiUsers
 } from 'react-icons/fi'
 
@@ -34,7 +35,8 @@ export const adminNavigation = [
       { label: 'Orders', to: `${ADMIN_BASE_PATH}/orders`, icon: FiShoppingCart },
       { label: 'Customers', to: `${ADMIN_BASE_PATH}/customers`, icon: FiUsers },
       // badge: the name of the count to show next to the link (see AdminSidebar)
-      { label: 'Sellers', to: `${ADMIN_BASE_PATH}/sellers`, icon: FiBriefcase, badge: 'pendingSellers' }
+      { label: 'Sellers', to: `${ADMIN_BASE_PATH}/sellers`, icon: FiBriefcase, badge: 'pendingSellers' },
+      { label: 'Delivery', to: `${ADMIN_BASE_PATH}/delivery`, icon: FiTruck, badge: 'pendingDelivery' }
     ]
   },
   {

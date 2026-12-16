@@ -13,7 +13,6 @@ import { ApiError } from '../../utils/ApiError.js'
 
 // ---------- Settings ----------
 
-const PRICE_RATE = 8500
 const PRODUCT_STATUSES = ['draft', 'active', 'archived']
 const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
 const PRODUCT_PAGE_SELLER_FIELDS =
@@ -582,6 +581,7 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
     Order.aggregate([
       { $match: { orderStatus: { $nin: ['cancelled', 'returned'] } } },
       { $unwind: '$items' },
+      { $match: { 'items.sellerStatus': { $ne: 'cancelled' } } },
       { $group: { _id: '$items.product', units: { $sum: '$items.quantity' } } }
     ]),
     ProductReview.aggregate([{ $match: VISIBLE_REVIEW_FILTER }, RATING_GROUP])
@@ -715,9 +715,10 @@ const buildProductFilter = async options => {
 
   if (minPrice != null || maxPrice != null) {
     const price = {}
+    // The shop's price filter sends rupees, the database is in paise
 
-    if (minPrice != null) price.$gte = Math.round(minPrice * PRICE_RATE)
-    if (maxPrice != null) price.$lte = Math.round(maxPrice * PRICE_RATE)
+    if (minPrice != null) price.$gte = Math.round(minPrice * 100)
+    if (maxPrice != null) price.$lte = Math.round(maxPrice * 100)
 
     filter.pricePaise = mongoose.trusted(price)
   }

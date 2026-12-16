@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
@@ -11,8 +12,10 @@ import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
+import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
+import { formatPaise } from '@shared/utils/formatPrice.js'
 
 const STATUS_STYLES = {
   draft: { pill: 'bg-warn/10 text-warn', dot: 'bg-warn' },
@@ -22,7 +25,7 @@ const STATUS_STYLES = {
 
 // Prices are stored in paise
 const formatPrice = paise =>
-  paise == null ? '—' : `₹${(paise / 100).toLocaleString('en-IN')}`
+  paise == null ? '—' : formatPaise(paise)
 
 const actionButtonClass =
   'border px-3 py-2 text-xs font-semibold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-50'
@@ -121,7 +124,7 @@ const GetAllProducts = () => {
             </tr>
           </thead>
 
-          <tbody className='divide-y divide-line'>
+          <tbody className={`divide-y divide-line transition-opacity duration-300 ${loading && products.length > 0 ? 'opacity-50' : ''}`}>
             {products.map(product => {
               const style = STATUS_STYLES[product.status] || STATUS_STYLES.archived
               const image = product.images?.[0]
@@ -132,7 +135,7 @@ const GetAllProducts = () => {
                     <div className='flex items-center gap-3.5'>
                       {image ? (
                         <img
-                          src={image.url}
+                          src={resizedImage(image.url, 120)}
                           alt=''
                           loading='lazy'
                           className='size-12 shrink-0 bg-stone object-cover'
@@ -226,7 +229,7 @@ const GetAllProducts = () => {
             })}
 
             {loading && products.length === 0 && (
-              <TableMessage colSpan={5}>Loading products…</TableMessage>
+              <TableSkeleton columns={['avatar', 'pill', 'line', 'line', 'button']} label='Loading products…' />
             )}
 
             {!loading && !error && products.length === 0 && (

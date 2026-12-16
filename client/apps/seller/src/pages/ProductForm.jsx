@@ -14,7 +14,9 @@ import PreviewTile from '@shared/components/common/PreviewTile.jsx'
 import { checkImageFile } from '@shared/utils/imageFile.js'
 import { IMAGE_ACCEPT } from '@shared/utils/reviewForm.js'
 import usePreviews from '@shared/utils/usePreviews.js'
+import { CURRENCY_SYMBOLS, convertAmount, formatPaise, fromPaise, toPaise } from '@shared/utils/formatPrice.js'
 import CategoryPicker from '../components/CategoryPicker.jsx'
+import CurrencySelect from '../components/CurrencySelect.jsx'
 import { finalCategoryIds } from '../utils/categoryPath.js'
 
 const MAX_IMAGES = 10
@@ -44,9 +46,6 @@ const makeSlug = text =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
-// Prices are typed in rupees and stored in paise
-const toPaise = rupees => Math.round(Number(rupees) * 100)
-
 // One form for both actions: /products/new adds a product, /products/:productId/edit edits it
 const ProductForm = () => {
   const dispatch = useDispatch()
@@ -56,6 +55,8 @@ const ProductForm = () => {
   const categories = useSelector(state => state.category.categories)
 
   const [form, setForm] = useState(emptyForm)
+  const [currency, setCurrency] = useState('INR') // what the price fields are typed in
+  const [savedPrices, setSavedPrices] = useState({}) // paise, when editing
   const [slugEdited, setSlugEdited] = useState(isEdit)
   const [images, setImages] = useState([]) // images the product already has
   const [newFiles, setNewFiles] = useState([]) // images chosen to upload
@@ -87,14 +88,15 @@ const ProductForm = () => {
 
       const product = result.payload
       setHasVariants(product.variants?.length > 0)
+      setSavedPrices({ price: product.pricePaise, comparePrice: product.compareAtPricePaise })
       setForm({
         title: product.title,
         slug: product.slug,
         description: product.description,
         categories: product.categories.map(category => category._id),
         sku: product.sku || '',
-        price: product.pricePaise == null ? '' : String(product.pricePaise / 100),
-        comparePrice: product.compareAtPricePaise == null ? '' : String(product.compareAtPricePaise / 100),
+        price: product.pricePaise == null ? '' : fromPaise(product.pricePaise),
+        comparePrice: product.compareAtPricePaise == null ? '' : fromPaise(product.compareAtPricePaise),
         stock: String(product.stockQuantity ?? 0)
       })
       setImages(product.images || [])
@@ -118,6 +120,23 @@ const ProductForm = () => {
     if (name === 'slug') setSlugEdited(true)
     setForm(current => ({ ...current, [name]: value }))
   }
+
+  const changeCurrency = next => {
+    setForm(current => ({
+      ...current,
+      price: convertAmount(current.price, currency, next, savedPrices.price),
+      comparePrice: convertAmount(current.comparePrice, currency, next, savedPrices.comparePrice)
+    }))
+    setCurrency(next)
+  }
+
+  // Under a price typed in another currency: what will be saved
+  const savedAs = field =>
+    currency !== 'INR' && form[field] !== '' && (
+      <p className='mt-1.5 text-xs text-ink-soft'>
+        Saved as {formatPaise(toPaise(form[field], currency, savedPrices[field]), 'INR')}
+      </p>
+    )
 
   // Adds the picked images to the ones already chosen
   const addFiles = files => {
@@ -146,8 +165,8 @@ const ProductForm = () => {
       slug: form.slug.trim(),
       description: form.description.trim(),
       categories: categoryIds,
-      pricePaise: toPaise(form.price),
-      compareAtPricePaise: form.comparePrice === '' ? null : toPaise(form.comparePrice)
+      pricePaise: toPaise(form.price, currency, savedPrices.price),
+      compareAtPricePaise: form.comparePrice === '' ? null : toPaise(form.comparePrice, currency, savedPrices.comparePrice)
     }
 
     if (!isEdit || !hasVariants) {
@@ -275,14 +294,17 @@ const ProductForm = () => {
 
       <div className={`${cardClass} grid gap-5`}>
         <h3 className='text-base font-semibold'>Price and stock</h3>
+        <CurrencySelect id='product-currency' value={currency} onChange={changeCurrency} />
         <div className='grid gap-5 sm:grid-cols-2'>
           <div>
-            <label htmlFor='product-price' className={labelClass}>Price (₹)</label>
+            <label htmlFor='product-price' className={labelClass}>Price ({CURRENCY_SYMBOLS[currency]})</label>
             <input id='product-price' name='price' type='number' min='0' step='0.01' value={form.price} onChange={handleChange} required className={inputClass} />
+            {savedAs('price')}
           </div>
           <div>
-            <label htmlFor='product-compare' className={labelClass}>Compare-at price (₹, optional)</label>
+            <label htmlFor='product-compare' className={labelClass}>Compare-at price ({CURRENCY_SYMBOLS[currency]}, optional)</label>
             <input id='product-compare' name='comparePrice' type='number' min='0' step='0.01' value={form.comparePrice} onChange={handleChange} className={inputClass} />
+            {savedAs('comparePrice')}
           </div>
           <div>
             <label htmlFor='product-stock' className={labelClass}>

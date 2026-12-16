@@ -1,3 +1,4 @@
+import { resizedImage } from '@shared/utils/image.js'
 import { useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { FiRefreshCw, FiTrash2 } from 'react-icons/fi'
@@ -56,7 +57,7 @@ const ImageUpload = ({ categoryId, type, label, url }) => {
         >
           {url ? (
             <>
-              <img src={url} alt='' className='size-full object-cover' />
+              <img loading='lazy' decoding='async' src={resizedImage(url, 600)} alt='' className='size-full object-cover' />
               <span className='absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-ink/70 py-2 text-xs font-semibold text-white'>
                 <FiRefreshCw aria-hidden='true' className='size-3.5' />
                 Change

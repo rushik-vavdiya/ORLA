@@ -1,5 +1,5 @@
 // Shared by the orders list and the order detail page
-export const formatPrice = paise => `₹${(paise / 100).toLocaleString('en-IN')}`
+export { formatPaise as formatPrice } from '@shared/utils/formatPrice.js'
 
 export const STATUS_STYLES = {
   pending: { pill: 'bg-warn/10 text-warn', dot: 'bg-warn', label: 'Pending' },

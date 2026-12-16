@@ -3,6 +3,7 @@
 //
 //   node scripts/import-product-images.js "path/to/products_export.csv"          preview only
 //   node scripts/import-product-images.js "path/to/products_export.csv" --apply  save the changes
+//   add --images-only to change photos but keep the colours, sizes, stock and prices
 //   node scripts/import-product-images.js --restore "path/to/backup.json"        undo
 //
 // Only images, variants (colour, size) and the totals that come from the variants
@@ -85,7 +86,7 @@ const readProducts = file => {
     const product = products.get(row.Handle)
 
     if (row['Option1 Value']) {
-      product.options.push({ colour: row['Option1 Value'], size: row['Option2 Value'] })
+      product.options.push({ colour: row['Option1 Value'], size: row['Option2 Value'].replace(/^'/, '') })
     }
 
     if (row['Image Src']) {
@@ -186,6 +187,21 @@ const buildVariants = (product, csv, images, oldVariants) => {
   })
 }
 
+// Keeps every variant as it is and only gives it the new photos of its colour
+const newPhotos = (product, images, oldVariants) =>
+  oldVariants.map(variant => {
+    const name = variant.variantName.split('/')[0].trim().toLowerCase()
+
+    return {
+      ...variant,
+      images: images
+        .filter(image => colourName(image.colour).toLowerCase() === name)
+        .sort((a, b) => a.position - b.position)
+        .slice(0, MAX_IMAGES)
+        .map((image, i) => toImage(product.title, image, i + 1))
+    }
+  })
+
 // The product gallery: the named photos, or all of them when none are named.
 // Shop cards show the first photo and, on hover, the last one, so both have to
 // be the first colour: its photos, then the other colours, then its last photo.
@@ -257,6 +273,7 @@ const restore = async file => {
 // ---------- Run ----------
 
 const args = process.argv.slice(2)
+const imagesOnly = args.includes('--images-only')
 const option = name => args.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1]
 const file = args.find(arg => !arg.startsWith('--'))
 
@@ -274,6 +291,7 @@ try {
   } else {
     const items = []
     const missing = []
+    const incomplete = [] // a colour has no photo: left as it is
 
     // Work everything out first, so a problem stops the script before any change
     for (const csv of readProducts(file)) {
@@ -287,21 +305,30 @@ try {
       const colours = [...new Set(csv.options.map(item => item.colour))]
       const images = addColours(csv, colours)
       const oldVariants = await Variant.find({ productId: product._id }).lean()
-      const variants = buildVariants(product, csv, images, oldVariants)
+      const variants = imagesOnly
+        ? newPhotos(product, images, oldVariants)
+        : buildVariants(product, csv, images, oldVariants)
       const gallery = buildGallery(product.title, images)
+
+      if (variants.some(variant => !variant.images.length)) {
+        incomplete.push(csv.handle)
+        continue
+      }
 
       items.push({ product, oldVariants, variants, gallery, colours })
     }
 
     for (const { product, oldVariants, variants, colours } of items) {
       const counts = colours
-        .map(colour => `${colour} ${variants.find(v => v.variantName.startsWith(`${colourName(colour)}/`)).images.length} img`)
+        .map(colour => `${colour} ${variants.find(v => v.variantName.toLowerCase().startsWith(`${colourName(colour).toLowerCase()}/`))?.images.length ?? 0} img`)
         .join(', ')
       console.log(`${product.slug}: variants ${oldVariants.length} -> ${variants.length} (${counts})`)
     }
 
     const total = items.reduce((sum, item) => sum + item.variants.length, 0)
     console.log(`\n${items.length} products, ${total} new variants, not found: ${missing.length ? missing.join(', ') : 'none'}`)
+
+    console.log(`Skipped, a colour has no photo: ${incomplete.join(', ') || 'none'}`)
 
     if (!args.includes('--apply')) {
       console.log('Preview only. Add --apply to save.')
@@ -310,8 +337,14 @@ try {
 
       for (const { product, variants, gallery } of items) {
         await inTransaction(async session => {
-          await Variant.deleteMany({ productId: product._id }, { session })
-          await Variant.create(variants, { session, ordered: true })
+          if (imagesOnly) {
+            for (const { _id, images } of variants) {
+              await Variant.updateOne({ _id }, { $set: { images } }, { session, runValidators: true })
+            }
+          } else {
+            await Variant.deleteMany({ productId: product._id }, { session })
+            await Variant.create(variants, { session, ordered: true })
+          }
 
           const saved = await Product.findById(product._id).session(session)
           saved.images = gallery
