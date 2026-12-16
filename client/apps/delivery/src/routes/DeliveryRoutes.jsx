@@ -1,17 +1,17 @@
-import { lazy } from 'react'
+import { lazyPage } from '@shared/utils/lazyPage.js'
 import { Route, Routes } from 'react-router-dom'
 import DeliveryLayout from '../layouts/DeliveryLayout.jsx'
 import DeliveryDashboardPage from '../pages/DeliveryDashboardPage.jsx'
 import DeliveryRoute from './DeliveryRoute.jsx'
 
-const DeliveryAssignmentsPage = lazy(() => import('../pages/DeliveryAssignmentsPage.jsx'))
-const DeliveryAssignmentDetail = lazy(() => import('../pages/DeliveryAssignmentDetail.jsx'))
-const DeliveryHistoryPage = lazy(() => import('../pages/DeliveryHistoryPage.jsx'))
-const DeliveryProfilePage = lazy(() => import('../pages/DeliveryProfilePage.jsx'))
-const DeliveryCoveragePage = lazy(() => import('../pages/DeliveryCoveragePage.jsx'))
-const DeliveryScanPage = lazy(() => import('../pages/DeliveryScanPage.jsx'))
-const DeliveryScanResultPage = lazy(() => import('../pages/DeliveryScanResultPage.jsx'))
-const ComingSoonPage = lazy(() => import('../pages/DeliveryComingSoonPage.jsx'))
+const DeliveryAssignmentsPage = lazyPage(() => import('../pages/DeliveryAssignmentsPage.jsx'))
+const DeliveryAssignmentDetail = lazyPage(() => import('../pages/DeliveryAssignmentDetail.jsx'))
+const DeliveryHistoryPage = lazyPage(() => import('../pages/DeliveryHistoryPage.jsx'))
+const DeliveryProfilePage = lazyPage(() => import('../pages/DeliveryProfilePage.jsx'))
+const DeliveryCoveragePage = lazyPage(() => import('../pages/DeliveryCoveragePage.jsx'))
+const DeliveryScanPage = lazyPage(() => import('../pages/DeliveryScanPage.jsx'))
+const DeliveryScanResultPage = lazyPage(() => import('../pages/DeliveryScanResultPage.jsx'))
+const ComingSoonPage = lazyPage(() => import('../pages/DeliveryComingSoonPage.jsx'))
 
 const DeliveryRoutes = () => (
   <Routes>

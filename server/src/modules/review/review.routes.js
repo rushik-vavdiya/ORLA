@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
+import { cacheResponse } from '../../middlewares/cache.middleware.js'
 import {
   uploadReviewMedia,
   validateReviewMedia
@@ -24,7 +25,7 @@ import {
 
 const router = Router()
 
-router.get('/', getReviewsController)
+router.get('/', cacheResponse, getReviewsController)
 
 // The signed-in user's own reviews (before the /:reviewId routes)
 router.get('/mine', authenticate, getMyReviewsController)

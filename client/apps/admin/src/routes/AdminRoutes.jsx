@@ -1,22 +1,22 @@
-import { lazy } from 'react'
+import { lazyPage } from '@shared/utils/lazyPage.js'
 import { Route, Routes } from 'react-router-dom'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import DashboardPage from '../pages/AdminDashboardPage.jsx'
 import AdminRoute from './AdminRoute.jsx'
 
 // Pages load when they are first opened
-const GetAllCategories = lazy(() => import('../pages/GetAllCategories.jsx'))
-const GetAllReviews = lazy(() => import('../pages/GetAllReviews.jsx'))
-const GetAllSellers = lazy(() => import('../pages/GetAllSellers.jsx'))
-const SellerReview = lazy(() => import('../pages/SellerReview.jsx'))
-const GetAllDeliveryPartners = lazy(() => import('../pages/GetAllDeliveryPartners.jsx'))
-const GetAllUsers = lazy(() => import('../pages/GetAllUsers.jsx'))
-const GetAllContacts = lazy(() => import('../pages/GetAllContacts.jsx'))
-const GetAllNewsletterSignups = lazy(() => import('../pages/GetAllNewsletterSignups.jsx'))
-const EmailTemplates = lazy(() => import('../pages/EmailTemplates.jsx'))
-const EmailTemplateEditor = lazy(() => import('../pages/EmailTemplateEditor.jsx'))
-const ComingSoonPage = lazy(() => import('../pages/AdminComingSoonPage.jsx'))
-const AdminOrdersPage = lazy(() => import('../pages/AdminOrdersPage.jsx'))
+const GetAllCategories = lazyPage(() => import('../pages/GetAllCategories.jsx'))
+const GetAllReviews = lazyPage(() => import('../pages/GetAllReviews.jsx'))
+const GetAllSellers = lazyPage(() => import('../pages/GetAllSellers.jsx'))
+const SellerReview = lazyPage(() => import('../pages/SellerReview.jsx'))
+const GetAllDeliveryPartners = lazyPage(() => import('../pages/GetAllDeliveryPartners.jsx'))
+const GetAllUsers = lazyPage(() => import('../pages/GetAllUsers.jsx'))
+const GetAllContacts = lazyPage(() => import('../pages/GetAllContacts.jsx'))
+const GetAllNewsletterSignups = lazyPage(() => import('../pages/GetAllNewsletterSignups.jsx'))
+const EmailTemplates = lazyPage(() => import('../pages/EmailTemplates.jsx'))
+const EmailTemplateEditor = lazyPage(() => import('../pages/EmailTemplateEditor.jsx'))
+const ComingSoonPage = lazyPage(() => import('../pages/AdminComingSoonPage.jsx'))
+const AdminOrdersPage = lazyPage(() => import('../pages/AdminOrdersPage.jsx'))
 
 // Everything under /admin. Add a page: create it in ./pages, add a <Route>
 // below, and add its link to ./config/navigation.js.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import {
   acceptAssignment,
   getAvailableAssignments,
@@ -19,10 +20,16 @@ const mergeUnique = (...lists) => {
   return [...map.values()]
 }
 
+// The last jobs that were loaded. Another screen shows them at once
+// while it asks the server for new ones.
+let saved = null
+
 export const useAssignments = () => {
-  const [assignments, setAssignments] = useState([])
-  const [available, setAvailable] = useState([])
-  const [loaded, setLoaded] = useState(false)
+  const userId = useSelector(state => state.auth.user?.id || state.auth.user?._id)
+  const start = saved && saved.userId === userId ? saved : null
+  const [assignments, setAssignments] = useState(start?.assignments || [])
+  const [available, setAvailable] = useState(start?.available || [])
+  const [loaded, setLoaded] = useState(Boolean(start))
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState('')
 
@@ -54,6 +61,10 @@ export const useAssignments = () => {
   useEffect(() => {
     refresh()
   }, [refresh])
+
+  useEffect(() => {
+    if (loaded && !error) saved = { userId, assignments, available }
+  }, [userId, loaded, error, assignments, available])
 
   const accept = useCallback(
     async assignmentId => {

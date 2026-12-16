@@ -153,7 +153,8 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
                 {mine.map(item => {
                   const style = STATUS_STYLES[item.status] || STATUS_STYLES.assigned
                   const action = NEXT_ACTION[item.status]
-                  const needsScan = item.orderStatus === 'processing'
+                  // Out for delivery is offered only after the label was scanned as shipped
+                  const needsScan = item.status === 'assigned' && item.orderStatus !== 'shipped'
 
                   return (
                     <li key={item.id} className='border border-line bg-white p-5 sm:p-6'>

@@ -10,6 +10,7 @@ import { clearAuthState } from './redux/slices/auth.slice.js'
 import { refreshThunk } from './redux/thunks/auth.thunk.js'
 import { installImageFallback } from './utils/imageFallback.js'
 import { reloadOnOldFiles } from './utils/reloadOnOldFiles.js'
+import { preloadPages } from './utils/lazyPage.js'
 import ErrorBoundary from './components/common/ErrorBoundary.jsx'
 import { loadRates } from './utils/formatPrice.js'
 
@@ -68,4 +69,6 @@ export const startApp = async App => {
       </Provider>
     </StrictMode>,
   )
+
+  preloadPages()
 }

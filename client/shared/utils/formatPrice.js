@@ -61,23 +61,34 @@ const readCache = () => {
   }
 }
 
-// Runs once when the app starts, so the rate stays the same while a page is open
-export const loadRates = async () => {
-  const cached = readCache()
-  const usable = applyRates(cached?.rates)
-
-  if (usable && Date.now() - cached.savedAt < CACHE_TIME) return
-
+const fetchRates = async () => {
   try {
-    const response = await fetch(RATES_URL, { signal: AbortSignal.timeout(4000) })
+    const response = await fetch(RATES_URL, { signal: AbortSignal.timeout(2500) })
     const { rates } = await response.json()
 
-    if (applyRates(rates)) {
+    if (rates?.INR > 0) {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ rates, savedAt: Date.now() }))
+      return rates
     }
   } catch {
     // Keep the older rate, or the fallback
   }
+
+  return null
+}
+
+// Runs once when the app starts, so the rate stays the same while a page is open.
+// Only a first visit waits for the rates. Later visits use the saved ones at once
+// and fetch newer ones for next time.
+export const loadRates = async () => {
+  const cached = readCache()
+
+  if (applyRates(cached?.rates)) {
+    if (Date.now() - cached.savedAt >= CACHE_TIME) fetchRates()
+    return
+  }
+
+  applyRates(await fetchRates())
 }
 
 // Saved paise -> the text for a price field in that currency

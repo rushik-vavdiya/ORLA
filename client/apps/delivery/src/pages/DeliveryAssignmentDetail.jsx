@@ -75,7 +75,6 @@ const DeliveryAssignmentDetail = () => {
   const [saving, setSaving] = useState(false)
 
   const load = async () => {
-    setLoaded(false)
     setError('')
 
     try {
@@ -162,8 +161,8 @@ const DeliveryAssignmentDetail = () => {
   const style = STATUS_STYLES[item.status] || STATUS_STYLES.assigned
   const action = NEXT_ACTION[item.status]
   const isOpen = item.status === 'open'
-  // The parcel has to be scanned before the delivery can start
-  const needsScan = !isOpen && item.orderStatus === 'processing'
+  // Out for delivery is offered only after the label was scanned as shipped
+  const needsScan = item.status === 'assigned' && item.orderStatus !== 'shipped'
 
   return (
     <div className='mx-auto grid max-w-5xl gap-6'>

@@ -198,9 +198,14 @@ export const listAvailableAssignments = async partner => {
         .lean()
     : []
 
+  // Asked in one go: one question per order made this list slow
+  const existing = await DeliveryAssignment.find({ order: mongoose.trusted({ $in: shipped.map(order => order._id) }) })
+    .select('order')
+    .lean()
+  const hasJob = new Set(existing.map(row => String(row.order)))
+
   for (const order of shipped) {
-    const has = await DeliveryAssignment.exists({ order: order._id })
-    if (!has) {
+    if (!hasJob.has(String(order._id))) {
       try {
         await ensureOpenDeliveryAssignment(order)
       } catch {
@@ -311,7 +316,9 @@ export const acceptAssignment = async (partner, assignmentId) => {
     throw new ApiError(409, 'Someone already accepted this delivery')
   }
 
-  return serializeAssignment(accepted)
+  // With the order's status, so the panel asks for a scan first
+  const [assignment] = await withOrderStatus([accepted.toObject({ flattenMaps: true })])
+  return assignment
 }
 
 export const acceptAssignmentByOrderId = async (partner, orderId) => {

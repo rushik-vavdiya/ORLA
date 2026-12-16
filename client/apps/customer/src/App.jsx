@@ -1,5 +1,6 @@
 import Loader from '@shared/components/common/Loader.jsx'
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { lazyPage } from '@shared/utils/lazyPage.js'
 import { Route, Routes } from 'react-router-dom'
 import CurrencySwitcher from '@shared/components/common/CurrencySwitcher.jsx'
 import useCurrency from '@shared/utils/useCurrency.js'
@@ -13,28 +14,28 @@ import Collection from './pages/store/Collection.jsx'
 import Home from './pages/store/Home.jsx'
 
 // Home and the collection load straight away; other pages load when opened
-const Addresses = lazy(() => import('./pages/account/Addresses.jsx'))
-const ProfileDetails = lazy(() => import('./pages/account/ProfileDetails.jsx'))
-const ProfileOverview = lazy(() => import('./pages/account/ProfileOverview.jsx'))
-const MyReviews = lazy(() => import('./pages/account/MyReviews.jsx'))
-const LoginPage = lazy(() => import('./pages/account/Login.jsx'))
-const NotFoundPage = lazy(() => import('./pages/store/NotFound.jsx'))
-const ProductPage = lazy(() => import('./pages/store/Product.jsx'))
-const Orders = lazy(() => import('./pages/account/Orders.jsx'))
-const OrderDetail = lazy(() => import('./pages/account/OrderDetail.jsx'))
-const Security = lazy(() => import('./pages/account/Security.jsx'))
-const Following = lazy(() => import('./pages/account/Following.jsx'))
-const ProfilePage = lazy(() => import('./pages/account/Profile.jsx'))
-const RegisterPage = lazy(() => import('./pages/account/Register.jsx'))
-const SellerApplyPage = lazy(() => import('./pages/account/SellerApply.jsx'))
-const DeliveryApplyPage = lazy(() => import('./pages/account/DeliveryApply.jsx'))
-const PlaceOrder = lazy(() => import('./pages/account/PlaceOrder.jsx'))
-const AboutPage = lazy(() => import('./pages/info/About.jsx'))
-const FaqPage = lazy(() => import('./pages/info/Faq.jsx'))
-const ContactPage = lazy(() => import('./pages/info/Contact.jsx'))
-const SellerStorefront = lazy(() => import('./pages/store/SellerStorefront.jsx'))
-const SizeGuide = lazy(() => import('./pages/info/SizeGuide.jsx'))
-const Policy = lazy(() => import('./pages/info/Policy.jsx'))
+const Addresses = lazyPage(() => import('./pages/account/Addresses.jsx'))
+const ProfileDetails = lazyPage(() => import('./pages/account/ProfileDetails.jsx'))
+const ProfileOverview = lazyPage(() => import('./pages/account/ProfileOverview.jsx'))
+const MyReviews = lazyPage(() => import('./pages/account/MyReviews.jsx'))
+const LoginPage = lazyPage(() => import('./pages/account/Login.jsx'))
+const NotFoundPage = lazyPage(() => import('./pages/store/NotFound.jsx'))
+const ProductPage = lazyPage(() => import('./pages/store/Product.jsx'))
+const Orders = lazyPage(() => import('./pages/account/Orders.jsx'))
+const OrderDetail = lazyPage(() => import('./pages/account/OrderDetail.jsx'))
+const Security = lazyPage(() => import('./pages/account/Security.jsx'))
+const Following = lazyPage(() => import('./pages/account/Following.jsx'))
+const ProfilePage = lazyPage(() => import('./pages/account/Profile.jsx'))
+const RegisterPage = lazyPage(() => import('./pages/account/Register.jsx'))
+const SellerApplyPage = lazyPage(() => import('./pages/account/SellerApply.jsx'))
+const DeliveryApplyPage = lazyPage(() => import('./pages/account/DeliveryApply.jsx'))
+const PlaceOrder = lazyPage(() => import('./pages/account/PlaceOrder.jsx'))
+const AboutPage = lazyPage(() => import('./pages/info/About.jsx'))
+const FaqPage = lazyPage(() => import('./pages/info/Faq.jsx'))
+const ContactPage = lazyPage(() => import('./pages/info/Contact.jsx'))
+const SellerStorefront = lazyPage(() => import('./pages/store/SellerStorefront.jsx'))
+const SizeGuide = lazyPage(() => import('./pages/info/SizeGuide.jsx'))
+const Policy = lazyPage(() => import('./pages/info/Policy.jsx'))
 
 const App = () => {
   // A new currency draws the whole app again, so every price updates in place
