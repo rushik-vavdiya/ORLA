@@ -46,7 +46,7 @@ const STEPS = [
 // What the store should understand or do at each step
 const NEXT_STEP = {
   pending: 'New order. Confirm it so the customer knows you have it.',
-  confirmed: 'Confirmed. Download the label to start processing.',
+  confirmed: 'Confirmed. Downloading the label marks this order as shipped.',
   processing: 'Being packed. Click Mark as shipped when you hand the parcel over for delivery.',
   shipped: 'The order is on its way.',
   out_for_delivery: 'The order is out for delivery today.',
@@ -203,7 +203,7 @@ const SellerOrderDetail = () => {
     }
   }, [orderId, version])
 
-  // Saves the label file first; only then does the order move to Processing
+  // Saves the label file first; only then is the order marked as shipped
   const saveLabel = async () => {
     let response
 
@@ -228,7 +228,14 @@ const SellerOrderDetail = () => {
     link.click()
     URL.revokeObjectURL(url)
 
-    await processSellerOrder(order._id)
+    // The server moves one step at a time: Processing, then Shipped
+    try {
+      await processSellerOrder(order._id)
+      await shipSellerOrder(order._id)
+    } finally {
+      // if the second step fails, the page still shows where the order is now
+      setVersion(value => value + 1)
+    }
   }
 
   useEffect(() => {
@@ -348,7 +355,7 @@ const SellerOrderDetail = () => {
 
         {status === 'confirmed' && (
           <p className='-mt-2 px-5 pb-4 text-xs text-ink-soft sm:px-6'>
-            Downloading the label moves this order to Processing. It cannot be downloaded again.
+            Downloading the label marks this order as Shipped. It cannot be downloaded again, or cancelled afterwards.
           </p>
         )}
 
