@@ -50,8 +50,8 @@ export const partnerMatchesLocation = (partner, location) => {
   const mine = partnerLocation(partner)
   if (!mine.cityNorm && !mine.stateNorm) return false
 
+  // In the same city the state is not compared: customers type it in many ways
   if (mine.cityNorm && mine.cityNorm === location.cityNorm) {
-    if (mine.stateNorm && location.stateNorm && mine.stateNorm !== location.stateNorm) return false
     if (mine.countryNorm && location.countryNorm && mine.countryNorm !== location.countryNorm) {
       return false
     }
