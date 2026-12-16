@@ -3,7 +3,6 @@ import { Route, Routes } from 'react-router-dom'
 import LeaveApp from '@shared/components/common/LeaveApp.jsx'
 import ScrollToTop from '@shared/components/common/ScrollToTop.jsx'
 import CartInitializer from './components/cart/CartInitializer.jsx'
-import ChatWidget from './components/chat/ChatWidget.jsx'
 import GuestRoute from './routes/GuestRoute.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
 import WishlistInitializer from './components/wishlist/WishlistInitializer.jsx'
@@ -38,7 +37,6 @@ const App = () => (
     <ScrollToTop />
     <CartInitializer />
     <WishlistInitializer />
-    <ChatWidget />
     <Suspense fallback={<div className='min-h-screen' />}>
       <Routes>
         <Route path='/' element={<Home />} />

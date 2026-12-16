@@ -5,37 +5,6 @@ import { env } from "../config/env.js";
 import User from "../modules/user/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 
-// Checks an access token and returns who it belongs to (also used by the chat socket)
-export const verifyAccessToken = async (token) => {
-  const decoded = jwt.verify(
-    token,
-    env.JWT_ACCESS_SECRET,
-    {
-      algorithms: ["HS256"],
-      issuer: "markethub-api",
-      audience: "markethub-client",
-    }
-  );
-
-  if (!decoded.sub) {
-    throw new ApiError(401, "Invalid authentication token");
-  }
-
-  // Fetch current account status and role from MongoDB
-  const user = await User.findById(decoded.sub)
-    .select("role status");
-
-  if (!user || user.status !== "active") {
-    throw new ApiError(401, "Account is unavailable");
-  }
-
-  return {
-    userId: user._id.toString(),
-    role: user.role,
-    expiresAt: decoded.exp * 1000,
-  };
-};
-
 export const authenticate = async (req, res, next) => {
   try {
     const authorization = req.headers.authorization;
@@ -50,9 +19,32 @@ export const authenticate = async (req, res, next) => {
       throw new ApiError(401, "Authentication token is missing");
     }
 
-    const { userId, role } = await verifyAccessToken(token);
+    const decoded = jwt.verify(
+      token,
+      env.JWT_ACCESS_SECRET,
+      {
+        algorithms: ["HS256"],
+        issuer: "markethub-api",
+        audience: "markethub-client",
+      }
+    );
 
-    req.auth = { userId, role };
+    if (!decoded.sub) {
+      throw new ApiError(401, "Invalid authentication token");
+    }
+
+    // Fetch current account status and role from MongoDB
+    const user = await User.findById(decoded.sub)
+      .select("role status");
+
+    if (!user || user.status !== "active") {
+      throw new ApiError(401, "Account is unavailable");
+    }
+
+    req.auth = {
+      userId: user._id.toString(),
+      role: user.role,
+    };
 
     next();
   } catch (error) {

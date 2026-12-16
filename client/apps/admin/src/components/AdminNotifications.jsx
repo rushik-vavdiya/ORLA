@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { FiBell, FiBriefcase, FiMessageCircle } from 'react-icons/fi'
+import { FiBell, FiBriefcase } from 'react-icons/fi'
 import { selectPendingSellerCount } from '@shared/redux/slices/seller.slice.js'
 
 // The bell in the header. Each kind of notification is one entry in the list below.
-const AdminNotifications = ({ unreadChats = 0 }) => {
+const AdminNotifications = () => {
   const pendingSellers = useSelector(selectPendingSellerCount)
   const [open, setOpen] = useState(false)
   const menuRef = useRef(null)
@@ -32,16 +32,6 @@ const AdminNotifications = ({ unreadChats = 0 }) => {
 
   const notifications = []
 
-  if (unreadChats > 0) {
-    notifications.push({
-      id: 'unread-chats',
-      icon: FiMessageCircle,
-      title: `${unreadChats} new chat ${unreadChats === 1 ? 'message' : 'messages'}`,
-      text: 'Reply in Live chat',
-      to: '/admin/chats'
-    })
-  }
-
   if (pendingSellers > 0) {
     notifications.push({
       id: 'pending-sellers',
@@ -52,22 +42,22 @@ const AdminNotifications = ({ unreadChats = 0 }) => {
     })
   }
 
-  const total = pendingSellers + unreadChats
+  const total = notifications.length
 
   return (
     <div ref={menuRef} className='relative flex items-center'>
       <button
         type='button'
         onClick={() => setOpen(current => !current)}
-        aria-label={total ? `Notifications, ${total} waiting` : 'Notifications'}
+        aria-label={total ? `Notifications, ${pendingSellers} pending` : 'Notifications'}
         aria-expanded={open}
         aria-haspopup='menu'
         className='relative grid size-10 place-items-center text-ink-soft transition-colors hover:bg-ivory hover:text-ink'
       >
         <FiBell aria-hidden='true' className='size-[18px]' />
-        {total > 0 && (
+        {pendingSellers > 0 && (
           <span className='absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-clay px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white'>
-            {total > 99 ? '99+' : total}
+            {pendingSellers > 99 ? '99+' : pendingSellers}
           </span>
         )}
       </button>

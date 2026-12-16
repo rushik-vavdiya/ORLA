@@ -1,5 +1,4 @@
 import { Route, Routes } from 'react-router-dom'
-import AdminChats from '../pages/AdminChats.jsx'
 import GetAllCategories from '../pages/GetAllCategories.jsx'
 import GetAllReviews from '../pages/GetAllReviews.jsx'
 import GetAllSellers from '../pages/GetAllSellers.jsx'
@@ -25,7 +24,6 @@ const AdminRoutes = () => (
     >
       <Route index element={<DashboardPage />} />
       <Route path='orders' element={<AdminOrdersPage />} />
-      <Route path='chats' element={<AdminChats />} />
       <Route path='categories' element={<GetAllCategories />} />
       <Route path='customers' element={<GetAllUsers />} />
       <Route path='reviews' element={<GetAllReviews />} />

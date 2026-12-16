@@ -4,14 +4,12 @@ import PanelLayout from '@shared/layouts/PanelLayout.jsx'
 import { getSellerDashboardStatsThunk } from '@shared/redux/thunks/seller.thunk.js'
 import { selectPendingSellerCount } from '@shared/redux/slices/seller.slice.js'
 import AdminNotifications from '../components/AdminNotifications.jsx'
-import useUnreadChats from '../hooks/useUnreadChats.js'
 import { ADMIN_BASE_PATH, adminNavigation, adminNavItems } from '../config/navigation.js'
 
 const AdminLayout = () => {
   const dispatch = useDispatch()
-  const unreadChats = useUnreadChats()
   // Counts shown as badges next to links (a link names its count with `badge`)
-  const badges = { pendingSellers: useSelector(selectPendingSellerCount), unreadChats }
+  const badges = { pendingSellers: useSelector(selectPendingSellerCount) }
 
   // Load the counts behind the notification badges
   useEffect(() => {
@@ -25,7 +23,7 @@ const AdminLayout = () => {
       label='Admin'
       homePath={ADMIN_BASE_PATH}
       badges={badges}
-      headerActions={<AdminNotifications unreadChats={unreadChats} />}
+      headerActions={<AdminNotifications />}
     />
   )
 }
