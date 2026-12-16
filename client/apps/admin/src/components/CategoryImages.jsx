@@ -98,7 +98,7 @@ const CategoryImages = ({ category }) => (
       <ImageUpload categoryId={category._id} type='main' label='Main image' url={category.mainImage} />
     </div>
     <p className='mt-3 text-xs text-ink-soft'>
-      JPEG, PNG or WEBP, up to 5 MB. Image changes are saved immediately.
+      JPG, PNG, WEBP, AVIF, HEIC and more, up to 5 MB. Image changes are saved immediately.
     </p>
   </div>
 )

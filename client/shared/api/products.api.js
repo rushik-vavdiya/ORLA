@@ -1,20 +1,20 @@
-import { Api, multipartConfig } from './client.js'
+import { Api, cachedGet, multipartConfig } from './client.js'
 
 export const getAllProducts = (page = 1, limit = 10, params = {}) =>
-  Api.get('/products/all', { params: { page, limit, ...params } })
+  cachedGet('/products/all', { params: { page, limit, ...params } })
 
-export const getProductSellers = () => Api.get('/products/sellers')
+export const getProductSellers = () => cachedGet('/products/sellers')
 
 export const getFeaturedSellerGroups = () =>
-  Api.get('/products/featured-sellers')
+  cachedGet('/products/featured-sellers')
 
-export const getFeaturedOffers = () => Api.get('/products/offers')
+export const getFeaturedOffers = () => cachedGet('/products/offers')
 
 // Newest product of every seller
-export const getFeaturedProducts = () => Api.get('/products/featured')
+export const getFeaturedProducts = () => cachedGet('/products/featured')
 
 export const getPublicProductBySlug = slug =>
-  Api.get(`/products/public/${encodeURIComponent(slug)}`)
+  cachedGet(`/products/public/${encodeURIComponent(slug)}`)
 
 export const createProduct = productData =>
   Api.post('/products', productData)
@@ -22,8 +22,8 @@ export const createProduct = productData =>
 export const updateProduct = (id, productData) =>
   Api.patch(`/products/${id}`, productData)
 
-export const getSellerProducts = (page = 1, limit = 10) =>
-  Api.get(`/products?page=${page}&limit=${limit}`)
+export const getSellerProducts = (page = 1, limit = 10, search) =>
+  Api.get('/products', { params: { page, limit, search: search || undefined } })
 
 export const getSellerProductById = productId =>
   Api.get(`/products/${productId}`)
@@ -40,4 +40,4 @@ export const addProductImage = (id, file, altText = '') => {
 }
 
 // One best product per seller: most ordered, most reviewed, best rated
-export const getBestSellers = () => Api.get('/products/best-sellers')
+export const getBestSellers = () => cachedGet('/products/best-sellers')

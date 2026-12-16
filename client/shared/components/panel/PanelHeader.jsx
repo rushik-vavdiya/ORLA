@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiChevronDown, FiGlobe, FiLogOut, FiMenu, FiSearch } from 'react-icons/fi'
+import { FiChevronDown, FiGlobe, FiLogOut, FiMenu } from 'react-icons/fi'
 import { logoutThunk } from '../../redux/thunks/auth.thunk.js'
 import { storefrontUrl } from './storefrontUrl.js'
 import { getInitials } from '../../utils/format.js'
@@ -66,16 +66,6 @@ const PanelHeader = ({ onMenuClick, navItems, fallbackTitle, actions }) => {
       </h1>
 
       <div className='ml-auto flex items-center gap-1 sm:gap-2'>
-        <label className='relative hidden md:block'>
-          <span className='sr-only'>Search</span>
-          <FiSearch aria-hidden='true' className='pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft' />
-          <input
-            type='search'
-            placeholder='Search…'
-            className='h-10 w-64 border border-line bg-ivory pl-9 pr-3 text-sm outline-none transition focus:border-clay focus:bg-white focus:ring-1 focus:ring-clay lg:w-80'
-          />
-        </label>
-
         <a
           href={storefrontUrl}
           target='_blank'

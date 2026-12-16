@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { FiBox, FiChevronDown, FiEdit2, FiLayers, FiPlus } from 'react-icons/fi'
@@ -7,6 +7,7 @@ import {
   getSellerProductsThunk
 } from '@shared/redux/thunks/products.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
@@ -32,6 +33,7 @@ const GetAllProducts = () => {
   const state = useSelector(state => state.products)
   const { pagination, loading, error } = state
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const [loaded, setLoaded] = useState(false) // true once this seller's own list has arrived
   const [message, setMessage] = useState('')
 
@@ -39,8 +41,13 @@ const GetAllProducts = () => {
   const products = loaded && !error ? state.products : []
 
   useEffect(() => {
-    dispatch(getSellerProductsThunk({ page, limit: 10 })).then(() => setLoaded(true))
-  }, [dispatch, page])
+    dispatch(getSellerProductsThunk({ page, limit: 10, search })).then(() => setLoaded(true))
+  }, [dispatch, page, search])
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [])
 
   const changeStatus = async (product, status) => {
     setMessage('')
@@ -54,7 +61,7 @@ const GetAllProducts = () => {
       return
     }
 
-    const refreshed = await dispatch(getSellerProductsThunk({ page, limit: 10 }))
+    const refreshed = await dispatch(getSellerProductsThunk({ page, limit: 10, search }))
     if (refreshed.error) {
       setMessage(refreshed.payload || 'Status updated, but the product list could not refresh')
     }
@@ -85,7 +92,7 @@ const GetAllProducts = () => {
       title='Products'
       description='Manage what you sell on ORLA'
       count={loaded ? pagination?.totalProducts : null}
-      countLabel='Total products'
+      countLabel={search ? 'Matching products' : 'Total products'}
       actions={
         <Link
           to='/seller/products/new'
@@ -96,6 +103,8 @@ const GetAllProducts = () => {
         </Link>
       }
     >
+      <SearchBox onSearch={handleSearch} placeholder='Search your products by name' />
+
       {(error || message) && (
         <PanelError>{message || error}</PanelError>
       )}
@@ -221,7 +230,7 @@ const GetAllProducts = () => {
             )}
 
             {!loading && !error && products.length === 0 && (
-              <TableMessage colSpan={5} title='No products yet' hint='Add your first product to start selling.' />
+              <TableMessage colSpan={5} title={search ? 'No matching products' : 'No products yet'} hint={search ? 'Try another product name.' : 'Add your first product to start selling.'} />
             )}
           </tbody>
         </table>

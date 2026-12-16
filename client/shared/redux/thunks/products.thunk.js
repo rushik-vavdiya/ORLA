@@ -52,9 +52,9 @@ export const updateProductThunk = createAsyncThunk(
 
 export const getSellerProductsThunk = createAsyncThunk(
   'product/getSellerProducts',
-  async ({ page = 1, limit = 10 } = {}, { rejectWithValue }) => {
+  async ({ page = 1, limit = 10, search } = {}, { rejectWithValue }) => {
     try {
-      const response = await getSellerProducts(page, limit)
+      const response = await getSellerProducts(page, limit, search)
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

@@ -30,6 +30,11 @@ const contactSchema = new mongoose.Schema(
         type: String,
         required: true,
     },
+    // When an admin last answered by email
+    repliedAt: {
+        type: Date,
+        default: null,
+    },
   },
   {
     timestamps: true,

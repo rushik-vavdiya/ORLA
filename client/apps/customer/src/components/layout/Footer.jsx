@@ -5,8 +5,8 @@ import { createNewsletterSignup } from '@shared/api/newsletter.api.js'
 import { onEnterViewport } from '../../utils/viewport.js'
 
 const shopLinks = [
-  { label: 'Women', to: '/collection?category=Women' },
-  { label: 'Men', to: '/collection?category=Men' },
+  { label: 'Women', to: '/collection/women' },
+  { label: 'Men', to: '/collection/men' },
   { label: 'Brands', to: '/#brands' },
   { label: 'New arrivals', to: '/#new' },
   { label: 'Winter edit', to: '/#offers' }

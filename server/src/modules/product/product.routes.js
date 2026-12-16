@@ -37,28 +37,32 @@ import {
   addProductImageSchema
 } from './product.validation.js'
 
+import { cacheResponse } from '../../middlewares/cache.middleware.js'
+
 const router = Router()
 
 router.get(
   '/all',
+  cacheResponse,
   validate(getAllProductsQuerySchema, 'query'),
   getAllProductsController
 )
 
-router.get('/sellers', getProductSellersController)
+router.get('/sellers', cacheResponse, getProductSellersController)
 
-router.get('/featured-sellers', getFeaturedSellerGroupsController)
+router.get('/featured-sellers', cacheResponse, getFeaturedSellerGroupsController)
 
-router.get('/offers', getFeaturedOffersController)
+router.get('/offers', cacheResponse, getFeaturedOffersController)
 
 // The best product of each seller (most ordered, most reviewed, best rated)
-router.get('/best-sellers', getBestSellersController)
+router.get('/best-sellers', cacheResponse, getBestSellersController)
 
 // Newest product of every seller
-router.get('/featured', getFeaturedProductsController)
+router.get('/featured', cacheResponse, getFeaturedProductsController)
 
 router.get(
   '/public/:slug',
+  cacheResponse,
   validate(productSlugSchema, 'params'),
   getPublicProductBySlugController
 )

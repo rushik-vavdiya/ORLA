@@ -2,9 +2,10 @@ import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import Product from '../product/product.model.js'
 import Category from './category.model.js'
+import { refreshPaths } from './category-path.js'
 
 const CATEGORY_LIST_FIELDS =
-  'userId name slug description parent bannerImage mainImage status createdAt updatedAt'
+  'userId name slug path description parent bannerImage mainImage status createdAt updatedAt'
 
 // The parent category must exist and be active
 const checkParentCategory = async parentId => {
@@ -13,6 +14,15 @@ const checkParentCategory = async parentId => {
   if (!parent) {
     throw new ApiError(400, 'Parent category not found or inactive')
   }
+
+  return parent
+}
+
+// The children of a removed category move up to its parent:
+// "men/jeans/cotton-jeans" becomes "men/cotton-jeans" when "jeans" is deleted
+const moveChildrenUp = async category => {
+  await Category.updateMany({ parent: category._id }, { parent: category.parent })
+  await refreshPaths()
 }
 
 // All the given category ids must be active (products use this)
@@ -52,7 +62,9 @@ export const createCategory = async ({ userId, name, slug, description, parent }
     parent: parentId
   })
 
-  return category
+  await refreshPaths()
+
+  return Category.findById(category._id).lean()
 }
 
 export const getCategories = async () => {
@@ -86,14 +98,25 @@ export const updateCategory = async (categoryId, updateData) => {
       throw new ApiError(400, 'A category cannot be its own parent')
     }
 
-    await checkParentCategory(updateData.parent)
+    const parent = await checkParentCategory(updateData.parent)
+
+    // Moving a category inside its own child would break the tree
+    if (parent.path.startsWith(`${category.path}/`)) {
+      throw new ApiError(400, 'A category cannot be moved inside its own child')
+    }
   }
 
   // Copy the new values onto the category
   Object.assign(category, updateData)
   await category.save()
 
-  return category
+  if (updateData.status === 'inactive') {
+    await moveChildrenUp(category)
+  } else {
+    await refreshPaths() // the slug or the parent may have changed
+  }
+
+  return Category.findById(categoryId).lean()
 }
 
 // We do not remove the category, we only make it inactive
@@ -104,12 +127,6 @@ export const deleteCategory = async categoryId => {
     throw new ApiError(404, 'Category not found')
   }
 
-  const hasActiveChild = await Category.exists({ parent: categoryId, status: 'active' })
-
-  if (hasActiveChild) {
-    throw new ApiError(409, 'Cannot deactivate category with active child categories')
-  }
-
   const hasActiveProduct = await Product.exists({ categories: categoryId, status: 'active' })
 
   if (hasActiveProduct) {
@@ -118,6 +135,7 @@ export const deleteCategory = async categoryId => {
 
   category.status = 'inactive'
   await category.save()
+  await moveChildrenUp(category)
 
   return category
 }

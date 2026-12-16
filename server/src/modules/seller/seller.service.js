@@ -49,6 +49,23 @@ export const applyForSeller = async ({
 
   const existingSeller = await Seller.findOne({ user: userId })
 
+  // A rejected applicant may correct the details and apply again. The last
+  // rejection reason is kept, so the admin can check that it was addressed.
+  if (existingSeller?.approvalStatus === 'rejected') {
+    existingSeller.set({
+      storeName,
+      description,
+      storeSlug,
+      sellerType,
+      storeAddress,
+      approvalStatus: 'pending',
+      reviewedAt: null,
+      resubmittedAt: new Date()
+    })
+
+    return existingSeller.save()
+  }
+
   if (existingSeller) {
     throw new ApiError(409, 'User already has a seller profile')
   }
@@ -140,14 +157,24 @@ export const getFollowedStores = async userId => {
   return stores
 }
 
-export const getMySellerFollowers = async ({ sellerId, page = 1, limit = 20 }) => {
+export const getMySellerFollowers = async ({ sellerId, page = 1, limit = 20, search }) => {
   const seller = await Seller.findById(sellerId).select('+followers').lean()
 
   if (!seller) {
     throw new ApiError(404, 'Seller not found')
   }
 
-  const followerIds = seller.followers || []
+  let followerIds = seller.followers || []
+
+  if (search) {
+    const matches = await User.find({
+      _id: mongoose.trusted({ $in: followerIds }),
+      name: new RegExp(escapeRegex(search), 'i')
+    }).distinct('_id')
+    const matched = new Set(matches.map(String))
+    followerIds = followerIds.filter(id => matched.has(String(id)))
+  }
+
   const totalFollowers = followerIds.length
   const pageIds = followerIds.slice((page - 1) * limit, page * limit)
   const users = await User.find({ _id: mongoose.trusted({ $in: pageIds }) }).select('name').lean()
@@ -183,7 +210,7 @@ export const approveSeller = async sellerId => {
       // Step 1: approve a pending application
       approvedSeller = await Seller.findOneAndUpdate(
         { _id: sellerId, approvalStatus: 'pending' },
-        { $set: { approvalStatus: 'approved' } },
+        { $set: { approvalStatus: 'approved', reviewedAt: new Date(), rejectionReason: '' } },
         { new: true, runValidators: true, session }
       )
 
@@ -210,12 +237,12 @@ export const approveSeller = async sellerId => {
 }
 
 // Changes a store from one approval status to another
-const changeApprovalStatus = async (sellerId, fromStatus, toStatus, errorMessage) => {
+const changeApprovalStatus = async (sellerId, fromStatus, toStatus, errorMessage, extra = {}) => {
   checkSellerId(sellerId)
 
   const seller = await Seller.findOneAndUpdate(
     { _id: sellerId, approvalStatus: fromStatus },
-    { $set: { approvalStatus: toStatus } },
+    { $set: { approvalStatus: toStatus, ...extra } },
     { new: true, runValidators: true }
   )
 
@@ -226,12 +253,13 @@ const changeApprovalStatus = async (sellerId, fromStatus, toStatus, errorMessage
   return seller
 }
 
-export const rejectSeller = async sellerId => {
+export const rejectSeller = async (sellerId, reason) => {
   return changeApprovalStatus(
     sellerId,
     'pending',
     'rejected',
-    'Seller application does not exist or is not pending'
+    'Seller application does not exist or is not pending',
+    { rejectionReason: reason, reviewedAt: new Date() }
   )
 }
 
@@ -242,6 +270,23 @@ export const suspendSeller = async sellerId => {
     'suspended',
     'Seller does not exist or is not currently approved'
   )
+}
+
+// Everything the admin needs to review one application
+export const getSellerById = async sellerId => {
+  checkSellerId(sellerId)
+
+  const seller = await Seller.findById(sellerId)
+    .populate('user', 'name email role status profileImage createdAt')
+    .lean()
+
+  if (!seller) {
+    throw new ApiError(404, 'Seller application not found')
+  }
+
+  const productCount = await Product.countDocuments({ seller: seller._id })
+
+  return { seller, productCount }
 }
 
 export const getPendingSellers = async () => {
@@ -262,7 +307,10 @@ export const getSellers = async ({ page, limit, search, approvalStatus, sortBy, 
   }
 
   if (search) {
-    filter.storeName = mongoose.trusted({ $regex: escapeRegex(search), $options: 'i' }) // i = ignore capitals
+    // Match the store name, or the name or email of its owner
+    const pattern = new RegExp(escapeRegex(search), 'i') // i = ignore capitals
+    const ownerIds = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).distinct('_id')
+    filter.$or = [{ storeName: pattern }, { user: mongoose.trusted({ $in: ownerIds }) }]
   }
 
   // 1 = smallest first, -1 = biggest first

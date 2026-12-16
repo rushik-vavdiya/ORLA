@@ -24,10 +24,12 @@ import {
   categoryImageSchema,
 } from "./category.validation.js";
 
+import { cacheResponse } from "../../middlewares/cache.middleware.js";
+
 const router = Router();
 
 // Public routes
-router.get("/", getCategoriesController);
+router.get("/", cacheResponse, getCategoriesController);
 
 router.get(
   "/:categoryId",

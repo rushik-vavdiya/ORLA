@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FiMail } from 'react-icons/fi'
 import { getContactMessages } from '@shared/api/contact.api.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
-import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
-import { thClass } from '@shared/components/panel/tableStyles.js'
-import { formatDateTime } from '@shared/utils/format.js'
+import filterRows from '@shared/utils/filterRows.js'
+import ContactBoard from '../components/ContactBoard.jsx'
+import ReplyDialog from '../components/ReplyDialog.jsx'
+import { CONTACTS_CHANGED } from '../hooks/useUnansweredContacts.js'
 
 const GetAllContacts = () => {
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [replyTo, setReplyTo] = useState(null) // the message being answered
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     let isCurrentRequest = true
@@ -39,7 +43,24 @@ const GetAllContacts = () => {
     }
   }, [])
 
-  const { pageRows, pagination } = usePagedRows(contacts)
+  const [search, setSearch] = useState('')
+  const matches = filterRows(contacts, search, contact => [contact.name, contact.email, contact.whatsappNumber, contact.about, contact.message])
+  // Answered messages go to the end; each group stays newest first
+  const ordered = [...matches].sort((a, b) => Boolean(a.repliedAt) - Boolean(b.repliedAt))
+  const { pageRows, pagination, setPage } = usePagedRows(ordered)
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [setPage])
+
+  // Swap in the saved message, so its card shows "Replied"
+  const handleSent = (contact, text) => {
+    setContacts(current => current.map(item => (item._id === contact._id ? contact : item)))
+    setReplyTo(null)
+    setNotice(text)
+    window.dispatchEvent(new Event(CONTACTS_CHANGED))
+  }
 
   return (
     <TablePanel
@@ -53,76 +74,29 @@ const GetAllContacts = () => {
         <PanelError>{error}</PanelError>
       )}
 
-      <div className='table-wrap overflow-x-auto'>
-        <table className='stack-table w-full min-w-[760px] text-left text-sm'>
-          <thead className='border-b border-line bg-ivory/70'>
-            <tr>
-              <th className={thClass}>
-                Sender
-              </th>
-              <th className={thClass}>
-                Topic
-              </th>
-              <th className={thClass}>
-                Message
-              </th>
-              <th className={thClass}>
-                Received
-              </th>
-            </tr>
-          </thead>
-          <tbody className='divide-y divide-line'>
-            {pageRows.map(contact => (
-              <tr key={contact._id} className='align-top transition-colors hover:bg-ivory/60'>
-                <td data-label='Sender' className='px-4 py-4 sm:px-6'>
-                  <p className='font-medium'>{contact.name}</p>
-                  <a
-                    href={`mailto:${contact.email}`}
-                    className='break-all text-[13px] text-ink-soft hover:text-clay'
-                  >
-                    {contact.email}
-                  </a>
-                  {contact.whatsappNumber && (
-                    <p className='mt-1 text-[13px] text-ink-soft'>
-                      WhatsApp: {contact.whatsappNumber}
-                    </p>
-                  )}
-                </td>
-                <td data-label='Topic' className='px-4 py-4 sm:px-6'>
-                  <span className='inline-flex rounded-full bg-stone px-3 py-1 text-xs'>
-                    {contact.about}
-                  </span>
-                </td>
-                <td data-label='Message' data-wide className='max-w-lg px-4 py-4 sm:px-6'>
-                  <details>
-                    <summary className='max-w-sm cursor-pointer text-ink-soft'>
-                      {contact.message.length > 100
-                        ? `${contact.message.slice(0, 100)}…`
-                        : contact.message}
-                    </summary>
-                    <p className='mt-3 whitespace-pre-wrap text-sm leading-6 text-ink-soft'>
-                      {contact.message}
-                    </p>
-                  </details>
-                </td>
-                <td data-label='Received' className='whitespace-nowrap px-4 py-4 text-ink-soft sm:px-6'>
-                  {formatDateTime(contact.createdAt)}
-                </td>
-              </tr>
-            ))}
+      <SearchBox onSearch={handleSearch} placeholder='Search by name, email, topic or message' />
 
-            {loading && contacts.length === 0 && (
-              <TableMessage colSpan={4}>Loading contact messages…</TableMessage>
-            )}
+      <ContactBoard contacts={pageRows} onReply={setReplyTo} />
 
-            {!loading && !error && contacts.length === 0 && (
-              <TableMessage colSpan={4} title='No contact messages yet' hint='Messages submitted by customers will appear here.' />
-            )}
-          </tbody>
-        </table>
-      </div>
+      {notice && <p role='status' className='mx-4 mb-4 border border-ok/20 bg-ok/5 px-3 py-2 text-sm text-ok sm:mx-6'>{notice}</p>}
+
+      {loading && contacts.length === 0 && (
+        <p role='status' className='px-6 py-16 text-center text-sm text-ink-soft'>Loading contact messages…</p>
+      )}
+
+      {!loading && !error && contacts.length === 0 && (
+        <p className='px-6 py-16 text-center text-sm text-ink-soft'>No contact messages yet.</p>
+      )}
+
+      {search && contacts.length > 0 && matches.length === 0 && (
+        <p className='px-6 py-16 text-center text-sm text-ink-soft'>Nothing matches your search.</p>
+      )}
 
       {pagination.total > 0 && <Pagination {...pagination} />}
+
+      {replyTo && (
+        <ReplyDialog contact={replyTo} onSent={handleSent} onClose={() => setReplyTo(null)} />
+      )}
     </TablePanel>
   )
 }

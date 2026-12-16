@@ -61,7 +61,8 @@ const App = () => (
         <Route path='/admin/*' element={<LeaveApp />} />
         <Route path='/seller/*' element={<LeaveApp />} />
         <Route path='/products/:slug' element={<ProductPage />} />
-        <Route path='/collection' element={<Collection />} />
+        {/* * = the category path, like /collection/men/bottomwear-men */}
+        <Route path='/collection/*' element={<Collection />} />
         <Route
           path='/profile'
           element={

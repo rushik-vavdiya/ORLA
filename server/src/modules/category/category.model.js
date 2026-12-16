@@ -27,6 +27,13 @@ const categorySchema = new mongoose.Schema(
       unique: true,
     },
 
+    // Slugs from the top category down, like "men/jeans/cotton-jeans"
+    path: {
+      type: String,
+      default: "",
+      index: true,
+    },
+
     description: {
       type: String,
       trim: true,

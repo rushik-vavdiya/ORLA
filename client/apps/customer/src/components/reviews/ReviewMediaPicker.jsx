@@ -105,7 +105,7 @@ const ReviewMediaPicker = ({ existing = [], value, onChange, disabled }) => {
       )}
 
       <p className='mt-2 text-xs text-ink-soft'>
-        Up to {MAX_REVIEW_IMAGES} photos (JPEG, PNG, WEBP, {MAX_IMAGE_MB} MB each) and one video (MP4, WEBM, MOV, {MAX_VIDEO_MB} MB).
+        Up to {MAX_REVIEW_IMAGES} photos (JPG, PNG, WEBP, AVIF, HEIC and more, {MAX_IMAGE_MB} MB each) and one video (MP4, WEBM, MOV, {MAX_VIDEO_MB} MB).
       </p>
       {error && <p role='alert' className='mt-2 text-xs text-bad'>{error}</p>}
     </div>

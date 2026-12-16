@@ -77,9 +77,9 @@ export const approveSellerThunk = createAsyncThunk(
 
 export const rejectSellerThunk = createAsyncThunk(
   'seller/rejectSeller',
-  async (sellerId, { rejectWithValue }) => {
+  async ({ sellerId, reason }, { rejectWithValue }) => {
     try {
-      const response = await rejectSeller(sellerId)
+      const response = await rejectSeller(sellerId, reason)
       return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))

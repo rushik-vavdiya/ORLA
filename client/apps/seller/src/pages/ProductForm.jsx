@@ -63,6 +63,7 @@ const ProductForm = () => {
   const previews = usePreviews(newFiles)
   const [loaded, setLoaded] = useState(!isEdit)
   const [loadError, setLoadError] = useState('')
+  const [hasVariants, setHasVariants] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -85,6 +86,7 @@ const ProductForm = () => {
       }
 
       const product = result.payload
+      setHasVariants(product.variants?.length > 0)
       setForm({
         title: product.title,
         slug: product.slug,
@@ -145,8 +147,11 @@ const ProductForm = () => {
       description: form.description.trim(),
       categories: categoryIds,
       pricePaise: toPaise(form.price),
-      compareAtPricePaise: form.comparePrice === '' ? null : toPaise(form.comparePrice),
-      stockQuantity: Number(form.stock)
+      compareAtPricePaise: form.comparePrice === '' ? null : toPaise(form.comparePrice)
+    }
+
+    if (!isEdit || !hasVariants) {
+      productData.stockQuantity = Number(form.stock)
     }
 
     if (form.sku.trim()) productData.sku = form.sku.trim()
@@ -280,8 +285,26 @@ const ProductForm = () => {
             <input id='product-compare' name='comparePrice' type='number' min='0' step='0.01' value={form.comparePrice} onChange={handleChange} className={inputClass} />
           </div>
           <div>
-            <label htmlFor='product-stock' className={labelClass}>Stock quantity</label>
-            <input id='product-stock' name='stock' type='number' min='0' step='1' value={form.stock} onChange={handleChange} required className={inputClass} />
+            <label htmlFor='product-stock' className={labelClass}>
+              {hasVariants ? 'Total variant stock' : 'Stock quantity'}
+            </label>
+            <input
+              id='product-stock'
+              name='stock'
+              type='number'
+              min='0'
+              step='1'
+              value={form.stock}
+              onChange={handleChange}
+              required={!hasVariants}
+              readOnly={hasVariants}
+              className={`${inputClass} read-only:bg-ivory`}
+            />
+            {hasVariants && (
+              <p className='mt-1.5 text-xs text-ink-soft'>
+                This total is managed by the stock levels of its variants.
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor='product-sku' className={labelClass}>SKU (optional)</label>
@@ -323,7 +346,7 @@ const ProductForm = () => {
             label='Add product images'
             className='border-dashed bg-ivory/40'
           >
-            <UploadHint title='Click or drag images here' hint='JPEG, PNG or WEBP, up to 5 MB each' />
+            <UploadHint title='Click or drag images here' hint='JPG, PNG, WEBP, AVIF, HEIC and more, up to 5 MB each' />
           </FileDrop>
         )}
 

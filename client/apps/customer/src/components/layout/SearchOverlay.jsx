@@ -5,6 +5,7 @@ import { getAllProducts } from '@shared/api/products.api.js'
 import { formatUsdPrice } from '@shared/utils/formatPrice.js'
 import { resizedImage } from '@shared/utils/image.js'
 import Container from '../common/Container.jsx'
+import { categoryLink } from '@shared/utils/categoryLink.js'
 
 const SUGGESTION_LIMIT = 5
 const DEBOUNCE_MS = 250
@@ -110,7 +111,7 @@ const SearchOverlay = ({ open, onClose }) => {
 
     // A search that is exactly a category name opens that category
     const exact = categories.find(category => category.name.toLowerCase() === term.toLowerCase())
-    navigate(exact ? `/collection?category=${encodeURIComponent(exact.slug)}` : `/collection?search=${encodeURIComponent(term)}`)
+    navigate(exact ? categoryLink(exact) : `/collection?search=${encodeURIComponent(term)}`)
     close()
   }
 
@@ -120,9 +121,9 @@ const SearchOverlay = ({ open, onClose }) => {
 
   return (
     <>
-      <div aria-hidden='true' onClick={close} className='fixed inset-0 top-20 z-[99] bg-ink/40 max-[860px]:top-16' />
+      <div aria-hidden='true' onClick={close} className='absolute left-0 right-0 top-full z-[99] h-screen bg-ink/40' />
       <div role='dialog' aria-label='Search' className='absolute left-0 right-0 top-full z-[100] max-h-[calc(100vh-5rem)] overflow-y-auto border-b border-line bg-white'>
-        <Container className='py-8 sm:py-10'>
+        <Container className='py-5 sm:py-10'>
           <form onSubmit={submit} role='search' className='flex items-center gap-4 border-b border-ink pb-3'>
             <SearchIcon />
             <label htmlFor='site-search' className='sr-only'>Search products and categories</label>
@@ -134,7 +135,7 @@ const SearchOverlay = ({ open, onClose }) => {
               type='search'
               autoComplete='off'
               placeholder='Search products or categories'
-              className='min-w-0 flex-1 bg-transparent font-[Inter_Tight,Inter,sans-serif] text-[clamp(22px,3.4vw,40px)] outline-none placeholder:text-ink/30 [&::-webkit-search-cancel-button]:hidden'
+              className='min-w-0 flex-1 bg-transparent font-[Inter_Tight,Inter,sans-serif] text-[clamp(16px,3.4vw,40px)] outline-none placeholder:text-ink/30 [&::-webkit-search-cancel-button]:hidden'
             />
             <button type='button' onClick={close} className='text-xs font-semibold uppercase tracking-widest hover:text-clay'>Close</button>
           </form>
@@ -147,7 +148,7 @@ const SearchOverlay = ({ open, onClose }) => {
                 {popular.map(category => (
                   <Link
                     key={category._id}
-                    to={`/collection?category=${encodeURIComponent(category.slug)}`}
+                    to={categoryLink(category)}
                     onClick={close}
                     className='border border-line px-5 py-2.5 text-sm transition-colors hover:border-ink hover:bg-ink hover:text-ivory'
                   >
@@ -176,7 +177,7 @@ const SearchOverlay = ({ open, onClose }) => {
                     {matchedCategories.map(category => (
                       <li key={category._id}>
                         <Link
-                          to={`/collection?category=${encodeURIComponent(category.slug)}`}
+                          to={categoryLink(category)}
                           onClick={close}
                           className='flex items-center justify-between border-b border-line py-3 text-sm transition-colors hover:text-clay'
                         >

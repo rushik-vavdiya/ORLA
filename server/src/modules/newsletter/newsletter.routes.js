@@ -6,10 +6,12 @@ import {
   getAllNewsletterSignupsController
 } from './newsletter.controller.js'
 import { createNewsletterSignupSchema } from './newsletter.validation.js'
+import emailTemplateRouter from './email-template.routes.js'
 
 const router = Router()
 
 router.post('/', validate(createNewsletterSignupSchema), createNewsletterSignupController)
 router.get('/', authenticate, authorizeRoles('admin'), getAllNewsletterSignupsController)
+router.use('/templates', authenticate, authorizeRoles('admin'), emailTemplateRouter)
 
 export default router

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FiUsers } from 'react-icons/fi'
 import { getMySellerFollowers } from '@shared/api/seller.api.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import { getInitials } from '@shared/utils/format.js'
 
@@ -14,6 +15,7 @@ const SellerFollowersPage = () => {
   const [followers, setFollowers] = useState([])
   const [pagination, setPagination] = useState(null)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -21,7 +23,7 @@ const SellerFollowersPage = () => {
   useEffect(() => {
     let active = true
 
-    getMySellerFollowers({ page, limit: PAGE_SIZE })
+    getMySellerFollowers({ page, limit: PAGE_SIZE, search: search || undefined })
       .then(response => {
         if (!active) return
         setError('')
@@ -38,7 +40,15 @@ const SellerFollowersPage = () => {
     return () => {
       active = false
     }
-  }, [page, reloadKey])
+  }, [page, search, reloadKey])
+
+  const handleSearch = useCallback(value => {
+    setLoading(true)
+    setFollowers([])
+    setPagination(null)
+    setPage(1)
+    setSearch(value)
+  }, [])
 
   const retry = () => {
     setLoading(true)
@@ -59,8 +69,10 @@ const SellerFollowersPage = () => {
       title='Followers'
       description='People following your store'
       count={pagination?.totalFollowers}
-      countLabel='Total followers'
+      countLabel={search ? 'Matching followers' : 'Total followers'}
     >
+      <SearchBox onSearch={handleSearch} placeholder='Search followers by name' />
+
       {error && (
         <div role='alert' className='flex flex-wrap items-center justify-between gap-3 border-b border-bad/20 bg-bad/5 px-6 py-3 text-sm text-bad'>
           <span>{error}</span>
@@ -88,8 +100,8 @@ const SellerFollowersPage = () => {
 
         {!loading && !error && followers.length === 0 && (
           <li className='px-6 py-16 text-center'>
-            <p className='font-medium'>No followers yet</p>
-            <p className='mt-1 text-sm text-ink-soft'>Customers who follow your store will appear here.</p>
+            <p className='font-medium'>{search ? 'No matching followers' : 'No followers yet'}</p>
+            <p className='mt-1 text-sm text-ink-soft'>{search ? 'Try another name.' : 'Customers who follow your store will appear here.'}</p>
           </li>
         )}
       </ul>

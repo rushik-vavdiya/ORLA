@@ -6,6 +6,7 @@ import {
   getSellerByUserId,
   getPendingSellers,
   getSellers,
+  getSellerById,
   approveSeller,
   rejectSeller,
   suspendSeller,
@@ -78,6 +79,12 @@ export const getSellersController = asyncHandler(async (req, res) => {
   sendResponse(req, res, 200, "Sellers retrieved successfully", result);
 });
 
+export const getSellerByIdController = asyncHandler(async (req, res) => {
+  const result = await getSellerById(req.validated.params.sellerId);
+
+  sendResponse(req, res, 200, "Seller application retrieved successfully", result);
+});
+
 export const approve = asyncHandler(async (req, res) => {
   const seller = await approveSeller(req.validated.params.sellerId);
 
@@ -123,7 +130,10 @@ export const getMySellerDashboardController = asyncHandler(async (req, res) => {
 
 
 export const reject = asyncHandler(async (req, res) => {
-  const seller = await rejectSeller(req.validated.params.sellerId);
+  const seller = await rejectSeller(
+    req.validated.params.sellerId,
+    req.validated.body.reason
+  );
 
   sendResponse(req, res, 200, "Seller application rejected", { seller });
 });

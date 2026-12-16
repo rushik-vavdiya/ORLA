@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { Link } from 'react-router-dom'
 import { FiBriefcase } from 'react-icons/fi'
 import {
   approveSellerThunk,
@@ -8,6 +9,7 @@ import {
   suspendSellerThunk
 } from '@shared/redux/thunks/seller.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
@@ -15,6 +17,8 @@ import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
 import { formatDate, getInitials } from '@shared/utils/format.js'
+import RejectSellerDialog from '../components/RejectSellerDialog.jsx'
+import { SELLER_STATUS_STYLES } from '../utils/sellerStatus.js'
 
 const FILTERS = [
   { label: 'All', value: '' },
@@ -24,27 +28,28 @@ const FILTERS = [
   { label: 'Suspended', value: 'suspended' }
 ]
 
-const STATUS_STYLES = {
-  pending: { pill: 'bg-warn/10 text-warn', dot: 'bg-warn' },
-  approved: { pill: 'bg-ok/10 text-ok', dot: 'bg-ok' },
-  rejected: { pill: 'bg-bad/10 text-bad', dot: 'bg-bad' },
-  suspended: { pill: 'bg-stone text-ink-soft', dot: 'bg-ink-soft' }
-}
-
 const GetAllSellers = () => {
   const [confirm, confirmDialog] = useConfirm()
   const dispatch = useDispatch()
   const { sellers, pagination, loading, error, dashboardStats } = useSelector(state => state.seller)
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [rejectTarget, setRejectTarget] = useState(null) // application being rejected
 
   // Load sellers, optionally only one approval status
   useEffect(() => {
     const params = { page, limit: 10 }
     if (status) params.approvalStatus = status
+    if (search) params.search = search
 
     dispatch(getSellersThunk(params))
-  }, [dispatch, page, status])
+  }, [dispatch, page, status, search])
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [])
 
   const handleFilter = value => {
     setStatus(value)
@@ -56,15 +61,10 @@ const GetAllSellers = () => {
     dispatch(approveSellerThunk(seller._id))
   }
 
-  const handleReject = async seller => {
-    const ok = await confirm({
-      title: 'Reject this application?',
-      message: `${seller.storeName} will be told their application was rejected.`,
-      confirmLabel: 'Reject'
-    })
-    if (ok) {
-      dispatch(rejectSellerThunk(seller._id))
-    }
+  // Rejecting needs a reason, asked in its own popup
+  const handleReject = reason => {
+    dispatch(rejectSellerThunk({ sellerId: rejectTarget._id, reason }))
+    setRejectTarget(null)
   }
 
   const handleSuspend = async seller => {
@@ -92,7 +92,7 @@ const GetAllSellers = () => {
       title='Sellers'
       description='Review applications and manage seller access'
       count={pagination?.totalSellers}
-      countLabel={`${status || 'Total'} sellers`}
+      countLabel={search ? 'Matching sellers' : `${status || 'Total'} sellers`}
     >
       <div className='flex gap-2 overflow-x-auto border-b border-line px-4 py-3 sm:px-6'>
         {FILTERS.map(filter => (
@@ -116,6 +116,8 @@ const GetAllSellers = () => {
         ))}
       </div>
 
+      <SearchBox onSearch={handleSearch} placeholder='Search by store, owner or email' />
+
       {error && (
         <PanelError>{error}</PanelError>
       )}
@@ -134,7 +136,7 @@ const GetAllSellers = () => {
 
           <tbody className='divide-y divide-line'>
             {sellers.map(seller => {
-              const style = STATUS_STYLES[seller.approvalStatus] || STATUS_STYLES.suspended
+              const style = SELLER_STATUS_STYLES[seller.approvalStatus] || SELLER_STATUS_STYLES.suspended
 
               return (
                 <tr key={seller._id} className='transition-colors hover:bg-ivory/60'>
@@ -174,14 +176,27 @@ const GetAllSellers = () => {
 
                   <td data-label='Applied' className='whitespace-nowrap px-4 py-4 text-ink-soft sm:px-6'>
                     {formatDate(seller.createdAt)}
+                    {seller.approvalStatus === 'pending' && seller.resubmittedAt && (
+                      <span className='block text-xs font-medium text-warn'>
+                        Sent again {formatDate(seller.resubmittedAt)}
+                      </span>
+                    )}
                   </td>
 
                   <td data-label='' className='px-4 py-4 text-right sm:px-6'>
+                    <div className='flex flex-wrap justify-end gap-2'>
+                    <Link
+                      to={seller._id}
+                      aria-label={`Review ${seller.storeName}`}
+                      className='min-w-[80px] border border-line px-4 py-2 text-center text-xs font-semibold tracking-wide transition-colors hover:border-ink hover:bg-ink hover:text-ivory'
+                    >
+                      Review
+                    </Link>
                     {seller.approvalStatus === 'pending' && (
-                      <div className='flex justify-end gap-2'>
+                      <>
                         <button
                           type='button'
-                          onClick={() => handleReject(seller)}
+                          onClick={() => setRejectTarget(seller)}
                           disabled={loading}
                           className='min-w-[80px] border border-bad/30 px-4 py-2 text-xs font-semibold tracking-wide text-bad transition-colors hover:border-bad hover:bg-bad hover:text-white disabled:cursor-not-allowed disabled:opacity-50'
                         >
@@ -195,7 +210,7 @@ const GetAllSellers = () => {
                         >
                           Approve
                         </button>
-                      </div>
+                      </>
                     )}
                     {seller.approvalStatus === 'approved' && (
                       <button
@@ -207,6 +222,7 @@ const GetAllSellers = () => {
                         Suspend
                       </button>
                     )}
+                    </div>
                   </td>
                 </tr>
               )
@@ -217,7 +233,7 @@ const GetAllSellers = () => {
             )}
 
             {!loading && !error && sellers.length === 0 && (
-              <TableMessage colSpan={5} title='No sellers found' hint={status ? `There are no ${status} sellers.` : 'Seller applications will appear here.'} />
+              <TableMessage colSpan={5} title='No sellers found' hint={search ? 'Try another store name, owner or email.' : status ? `There are no ${status} sellers.` : 'Seller applications will appear here.'} />
             )}
           </tbody>
         </table>
@@ -238,6 +254,13 @@ const GetAllSellers = () => {
         />
       )}
     </TablePanel>
+    {rejectTarget && (
+      <RejectSellerDialog
+        storeName={rejectTarget.storeName}
+        onSubmit={handleReject}
+        onClose={() => setRejectTarget(null)}
+      />
+    )}
     {confirmDialog}
     </>
   )

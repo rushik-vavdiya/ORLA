@@ -2,9 +2,12 @@ import { Route, Routes } from 'react-router-dom'
 import GetAllCategories from '../pages/GetAllCategories.jsx'
 import GetAllReviews from '../pages/GetAllReviews.jsx'
 import GetAllSellers from '../pages/GetAllSellers.jsx'
+import SellerReview from '../pages/SellerReview.jsx'
 import GetAllUsers from '../pages/GetAllUsers.jsx'
 import GetAllContacts from '../pages/GetAllContacts.jsx'
 import GetAllNewsletterSignups from '../pages/GetAllNewsletterSignups.jsx'
+import EmailTemplates from '../pages/EmailTemplates.jsx'
+import EmailTemplateEditor from '../pages/EmailTemplateEditor.jsx'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import ComingSoonPage from '../pages/AdminComingSoonPage.jsx'
 import DashboardPage from '../pages/AdminDashboardPage.jsx'
@@ -29,7 +32,11 @@ const AdminRoutes = () => (
       <Route path='reviews' element={<GetAllReviews />} />
       <Route path='contacts' element={<GetAllContacts />} />
       <Route path='newsletter' element={<GetAllNewsletterSignups />} />
+      <Route path='email-templates' element={<EmailTemplates />} />
+      <Route path='email-templates/new' element={<EmailTemplateEditor />} />
+      <Route path='email-templates/:templateId' element={<EmailTemplateEditor />} />
       <Route path='sellers' element={<GetAllSellers />} />
+      <Route path='sellers/:sellerId' element={<SellerReview />} />
       <Route path='*' element={<ComingSoonPage />} />
     </Route>
   </Routes>

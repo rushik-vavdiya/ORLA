@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import User from '../user/user.model.js'
 import { ApiError } from '../../utils/ApiError.js'
 import Seller from '../seller/seller.model.js'
 import SellerReview from './seller-review.model.js'
@@ -69,8 +70,19 @@ export const getSellerReviews = async sellerId => {
   return { reviews, summary }
 }
 
-export const getSellerManagedReviews = async ({ sellerId, page = 1, limit = 10 }) => {
+export const getSellerManagedReviews = async ({ sellerId, page = 1, limit = 10, search }) => {
   const filter = { sellerId }
+
+  // Customer name, headline or review text
+  if (search) {
+    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    const matchedUsers = await User.find({ name: pattern }).distinct('_id')
+    filter.$or = [
+      { headline: pattern },
+      { comment: pattern },
+      { userId: mongoose.trusted({ $in: matchedUsers }) }
+    ]
+  }
   const [reviews, totalReviews] = await Promise.all([
     SellerReview.find(filter)
       .populate('userId', 'name')

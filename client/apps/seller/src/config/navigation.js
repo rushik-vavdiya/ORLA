@@ -1,4 +1,4 @@
-import { FiBox, FiGrid, FiMessageCircle, FiShoppingCart, FiStar, FiUsers } from 'react-icons/fi'
+import { FiBox, FiGrid, FiMessageCircle, FiPackage, FiShoppingCart, FiStar, FiUsers } from 'react-icons/fi'
 
 // The sidebar is built from this list. To add a section, add one entry here
 // and one route in SellerApp.jsx.
@@ -11,7 +11,10 @@ export const sellerNavigation = [
   },
   {
     title: 'Catalog',
-    items: [{ label: 'Products', to: `${SELLER_BASE_PATH}/products`, icon: FiBox }]
+    items: [
+      { label: 'Products', to: `${SELLER_BASE_PATH}/products`, icon: FiBox },
+      { label: 'Inventory', to: `${SELLER_BASE_PATH}/inventory`, icon: FiPackage }
+    ]
   },
   {
     title: 'Sales',

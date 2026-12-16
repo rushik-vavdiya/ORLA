@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FiEye, FiEyeOff, FiStar } from 'react-icons/fi'
 import {
   getManagedProductReviews,
@@ -9,6 +9,7 @@ import {
   setManagedSellerReviewVisibility
 } from '@shared/api/sellerReviews.api.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
@@ -30,6 +31,7 @@ const SellerReviewsPage = ({ type }) => {
   const [reviews, setReviews] = useState([])
   const [pagination, setPagination] = useState(null)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [updatingId, setUpdatingId] = useState(null)
@@ -38,7 +40,7 @@ const SellerReviewsPage = ({ type }) => {
   useEffect(() => {
     let active = true
 
-    getReviews({ page, limit: PAGE_SIZE })
+    getReviews({ page, limit: PAGE_SIZE, search: search || undefined })
       .then(response => {
         if (!active) return
         setError('')
@@ -55,7 +57,15 @@ const SellerReviewsPage = ({ type }) => {
     return () => {
       active = false
     }
-  }, [getReviews, page, reloadKey])
+  }, [getReviews, page, search, reloadKey])
+
+  const handleSearch = useCallback(value => {
+    setLoading(true)
+    setReviews([])
+    setPagination(null)
+    setPage(1)
+    setSearch(value)
+  }, [])
 
   const retry = () => {
     setLoading(true)
@@ -95,8 +105,10 @@ const SellerReviewsPage = ({ type }) => {
       title={title}
       description='Choose which customer reviews are visible on your storefront'
       count={pagination?.totalReviews}
-      countLabel='Total reviews'
+      countLabel={search ? 'Matching reviews' : 'Total reviews'}
     >
+      <SearchBox onSearch={handleSearch} placeholder='Search reviews by customer or text' />
+
       {error && (
         <div role='alert' className='flex flex-wrap items-center justify-between gap-3 border-b border-bad/20 bg-bad/5 px-6 py-3 text-sm text-bad'>
           <span>{error}</span>
@@ -183,8 +195,8 @@ const SellerReviewsPage = ({ type }) => {
             {!loading && !error && reviews.length === 0 && (
               <TableMessage
                 colSpan={columnCount}
-                title='No reviews yet'
-                hint='Customer reviews will appear here after a purchase.'
+                title={search ? 'No matching reviews' : 'No reviews yet'}
+                hint={search ? 'Try another word or customer name.' : 'Customer reviews will appear here after a purchase.'}
               />
             )}
           </tbody>

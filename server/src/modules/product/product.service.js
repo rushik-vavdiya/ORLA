@@ -3,6 +3,7 @@ import Product from './product.model.js'
 import Category from '../category/category.model.js'
 import { checkActiveCategories } from '../category/category.service.js'
 import { attachVariants, CARD_VARIANT_FIELDS } from '../variants/variant.service.js'
+import Variant from '../variants/variant.model.js'
 import Seller from '../seller/seller.model.js'
 import Order from '../order/order.model.js'
 import ProductReview from '../product-reviews/product-review.model.js'
@@ -175,8 +176,12 @@ export const createProduct = async ({ sellerId, productData }) => {
   return product
 }
 
-export const getSellerProducts = async ({ sellerId, page = 1, limit = 10 }) => {
+export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search }) => {
   const filter = { seller: sellerId }
+
+  if (search) {
+    filter.title = new RegExp(escapeRegex(search), 'i')
+  }
 
   const [products, totalProducts] = await Promise.all([
     Product.find(filter)
@@ -257,6 +262,17 @@ export const updateProduct = async ({ productId, sellerId, updateData }) => {
   }
 
   const product = await findSellerProduct(productId, sellerId)
+
+  if (Object.prototype.hasOwnProperty.call(updateData, 'stockQuantity')) {
+    const hasVariants = await Variant.exists({
+      productId: product._id,
+      sellerId: sellerId
+    })
+
+    if (hasVariants) {
+      throw new ApiError(400, 'Update stock on the individual product variants')
+    }
+  }
 
   // Copy the new values onto the product
   Object.assign(product, updateData)
@@ -491,26 +507,11 @@ const loadProductCards = async picks => {
   return withRatings(cards)
 }
 
-// Ids of a top category (by slug) and all the categories below it
-const findCategoryTreeIds = (categories, slug) => {
-  const root = categories.find(category => category.slug === slug && !category.parent)
-
-  if (!root) {
-    return []
-  }
-
-  const ids = [root._id]
-
-  // The list grows while we loop, so children of children are found too
-  for (let i = 0; i < ids.length; i++) {
-    for (const category of categories) {
-      if (String(category.parent) === String(ids[i])) {
-        ids.push(category._id)
-      }
-    }
-  }
-
-  return ids
+// Ids of a top category and all the categories below it, found by path
+const findCategoryTreeIds = (categories, topPath) => {
+  return categories
+    .filter(category => category.path === topPath || category.path?.startsWith(`${topPath}/`))
+    .map(category => category._id)
 }
 
 // The newest active product of every store in these categories
@@ -539,7 +540,7 @@ const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
 // "The ORLA edit": the newest women's and men's product of every store,
 // shown one after the other: women, men, women, men
 export const getFeaturedProducts = async () => {
-  const categories = await Category.find().select('slug parent').lean()
+  const categories = await Category.find().select('path').lean()
   const womenIds = findCategoryTreeIds(categories, 'women')
   const menIds = findCategoryTreeIds(categories, 'men')
 
@@ -641,53 +642,35 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
 
 // ---------- Product list filters ----------
 
-// These categories and every active category below them,
-// so "Footwear" also finds Heels and Sneakers
+// These categories and every active category below them, so "footwear"
+// also finds heels and sneakers. A child's path starts with its parent's path.
 const withSubcategories = async categoryIds => {
-  const found = new Map()
+  const chosen = await Category.find({ _id: inList(categoryIds) }).select('path').lean()
 
-  for (const id of categoryIds) {
-    found.set(String(id), id)
-  }
+  const inside = chosen
+    .filter(category => category.path)
+    .map(category => ({ path: new RegExp(`^${escapeRegex(category.path)}/`) }))
 
-  let level = categoryIds
+  const children = inside.length
+    ? await Category.find({ status: 'active', $or: inside }).select('_id').lean()
+    : []
 
-  // Go down one level of the category tree at a time
-  while (level.length) {
-    const children = await Category.find({ status: 'active', parent: inList(level) })
-      .select('_id')
-      .lean()
-
-    level = []
-
-    for (const child of children) {
-      if (!found.has(String(child._id))) {
-        found.set(String(child._id), child._id)
-        level.push(child._id)
-      }
-    }
-  }
-
-  return inList([...found.values()])
+  return inList([...categoryIds, ...children.map(category => category._id)])
 }
 
-// Finds a category by name or slug
+// Finds a category by path ("men/jeans"), slug ("jeans") or name ("Jeans")
 const findCategoryFilter = async category => {
-  const slug = category.toLowerCase()
+  const path = category.toLowerCase()
+  // The last part of the path. It still works after a parent was deleted.
+  const slug = path.split('/').pop()
 
-  const records = await Category.find({
-    status: 'active',
-    $or: [{ name: category }, { slug: slug }] // name OR slug
-  })
-    .select('_id slug')
-    .lean()
+  const search = async where =>
+    Category.find({ status: 'active', ...where }).select('_id').lean()
 
-  // A slug is exactly one category. A name may match several.
-  let matches = records.filter(record => record.slug === slug)
+  let matches = await search({ path })
 
-  if (!matches.length) {
-    matches = records
-  }
+  if (!matches.length) matches = await search({ slug })
+  if (!matches.length) matches = await search({ name: category })
 
   return withSubcategories(matches.map(record => record._id))
 }

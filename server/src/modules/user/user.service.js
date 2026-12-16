@@ -158,7 +158,8 @@ export const getUsers = async ({
   }
 
   if (search) {
-    filter.name = mongoose.trusted({ $regex: escapeRegex(search), $options: 'i' }) // i = ignore capitals
+    const pattern = new RegExp(escapeRegex(search), 'i') // i = ignore capitals
+    filter.$or = [{ name: pattern }, { email: pattern }]
   }
 
   // 1 = smallest first, -1 = biggest first

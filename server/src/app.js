@@ -5,6 +5,7 @@ import { requestLogger } from "./config/logger.js";
 import { notFoundMiddleware } from "./middlewares/notFound.middleware.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
 import { compressMiddleware } from "./middlewares/compress.middleware.js";
+import { clearCacheOnWrite } from "./middlewares/cache.middleware.js";
 import v1Router from "./routes/v1.routes.js";
 import { apiLimiter, corsMiddleware, helmetMiddleware } from "./config/security.js";
 
@@ -33,6 +34,7 @@ app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(apiLimiter);
 app.use(compressMiddleware);
+app.use(clearCacheOnWrite);
 
 
 // 3. Health endpoint

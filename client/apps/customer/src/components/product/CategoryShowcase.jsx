@@ -7,6 +7,7 @@ import SectionHeading from '../common/SectionHeading.jsx'
 import { Skeleton } from '../common/Skeleton.jsx'
 import { getAllProducts } from '@shared/api/products.api.js'
 import { resizedImage } from '@shared/utils/image.js'
+import { categoryLink } from '@shared/utils/categoryLink.js'
 
 const tileLayouts = [
   'min-[961px]:col-start-1 min-[961px]:row-start-1 min-[961px]:row-span-2 max-[960px]:col-start-1 max-[960px]:row-start-1 max-[960px]:row-span-2',
@@ -79,7 +80,8 @@ const CategoryTile = ({ category, layoutIndex }) => {
 
   return (
     <Link
-      to={`/collection?category=${encodeURIComponent(category.slug || category.name)}`}
+      // A group tile ("Jeans" for women and men) has no path, so it searches by name
+      to={category.path ? categoryLink(category) : `/collection?category=${encodeURIComponent(category.slug)}`}
       aria-label={`Shop ${category.name}`}
       className={`group relative isolate block min-h-[170px] overflow-hidden bg-stone ${layoutClass}`}
     >

@@ -62,6 +62,27 @@ const sellerSchema = new mongoose.Schema(
       default: 'pending',
       required: true
     },
+
+    // Why the admin rejected the application; the applicant sees this text
+    rejectionReason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Rejection reason cannot exceed 500 characters'],
+      default: ''
+    },
+
+    // When the admin approved or rejected the application
+    reviewedAt: {
+      type: Date,
+      default: null
+    },
+
+    // When a rejected applicant last sent the application again
+    resubmittedAt: {
+      type: Date,
+      default: null
+    },
+
     logo: {
       url: {
         type: String,

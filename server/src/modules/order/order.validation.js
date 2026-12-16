@@ -23,6 +23,10 @@ export const orderIdSchema = z.object({
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must look like 2026-01-31')
 
+export const sellerOrdersQuerySchema = getMyOrdersSchema.extend({
+  search: z.string().trim().max(100).optional()
+})
+
 export const adminOrderOverviewSchema = z
   .object({
     startDate: dateOnly.optional(),

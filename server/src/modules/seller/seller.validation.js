@@ -29,6 +29,13 @@ export const sellerIdSchema = z.object({
   sellerId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid seller ID"),
 });
 
+export const rejectSellerSchema = z.object({
+  reason: z.string({ error: "Please give a reason for rejecting" })
+    .trim()
+    .min(10, "Reason must be at least 10 characters")
+    .max(500, "Reason cannot exceed 500 characters"),
+}).strict();
+
 export const getSellersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
@@ -41,4 +48,5 @@ export const getSellersQuerySchema = z.object({
 export const getSellerFollowersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(100).optional(),
 }).strict();

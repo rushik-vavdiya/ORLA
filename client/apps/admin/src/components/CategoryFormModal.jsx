@@ -163,7 +163,7 @@ const CategoryFormModal = ({ category, categories, onClose, onSaved, onCreated }
             >
               <option value=''>None (top level)</option>
               {parentOptions.map(item => (
-                <option key={item._id} value={item._id}>{item.name}</option>
+                <option key={item._id} value={item._id}>{item.path || item.name}</option>
               ))}
             </select>
           </div>

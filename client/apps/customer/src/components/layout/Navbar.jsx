@@ -2,15 +2,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import Container from '../common/Container.jsx'
+import Avatar from '../common/Avatar.jsx'
 import logo from '@shared/assets/images/logo.svg'
 import SearchOverlay from './SearchOverlay.jsx'
 import CartDrawer from '../cart/CartDrawer.jsx'
 import WishlistDrawer from '../wishlist/WishlistDrawer.jsx'
 import { logoutThunk } from '@shared/redux/thunks/auth.thunk.js'
+import { getAllCategoriesThunk } from '@shared/redux/thunks/category.thunk.js'
+import { resizedImage } from '@shared/utils/image.js'
 
 const Icon = ({ name, className = 'h-5 w-5' }) => {
   const paths = {
     menu: <path d="M3 8h18M3 16h12" />,
+    chevron: <path d="m9 6 6 6-6 6" />,
     close: <path d="m6 6 12 12M18 6 6 18" />,
     search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
     account: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6" /></>,
@@ -35,7 +39,6 @@ const Navbar = () => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [wishlistOpen, setWishlistOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
-  const [search, setSearch] = useState('')
   const [stuck, setStuck] = useState(false)
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [logoutError, setLogoutError] = useState('')
@@ -44,6 +47,7 @@ const Navbar = () => {
   const { user } = useSelector((state) => state.auth)
   const wishlistCount = useSelector((state) => state.wishlist.items.length)
   const cartCount = useSelector((state) => state.cart.totalItems)
+  const categories = useSelector((state) => state.category.categories)
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > 10)
@@ -51,6 +55,10 @@ const Navbar = () => {
     onScroll()
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  useEffect(() => {
+    if (menuOpen && !categories.length) dispatch(getAllCategoriesThunk())
+  }, [menuOpen, categories.length, dispatch])
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -65,6 +73,12 @@ const Navbar = () => {
 
   // Sellers and admins land on their own dashboard; everyone else sees the customer profile
   const profilePath = user?.role === 'seller' ? '/seller' : user?.role === 'admin' ? '/admin' : '/profile'
+
+  // Photo of the category behind a link such as "/collection/women"
+  const categoryImage = (to) => {
+    const category = categories.find((item) => `/collection/${item.path}` === to)
+    return category?.mainImage || category?.bannerImage
+  }
 
   const closeMenu = () => setMenuOpen(false)
   const closeSearch = useCallback(() => setSearchOpen(false), [])
@@ -109,16 +123,9 @@ const Navbar = () => {
     setCartOpen(true)
   }
 
-  const submitSearch = (event) => {
-    event.preventDefault()
-    const query = search.trim()
-    if (query) navigate(`/collection?search=${encodeURIComponent(query)}`)
-    setSearchOpen(false)
-  }
-
   const primaryLinks = [
-    ['Women', '/collection?category=Women'],
-    ['Men', '/collection?category=Men'],
+    ['Women', '/collection/women'],
+    ['Men', '/collection/men'],
     ['Shop all', '/collection'],
     ['About', '/about'],
     ['FAQ', '/faq'],
@@ -129,7 +136,10 @@ const Navbar = () => {
     <>
       <header className={`sticky top-0 z-[90] border-b border-[var(--line)] transition-colors duration-300 ${stuck ? 'bg-[rgba(246,242,235,.98)]' : 'bg-[var(--ivory)]'}`}>
         <Container className="grid h-20 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 font-[Inter,system-ui,sans-serif] max-[860px]:h-16 max-[560px]:gap-1 max-[600px]:grid-cols-[88px_minmax(0,1fr)_88px]">
-          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} className="hidden h-11 w-11 items-center justify-center max-[1100px]:inline-flex"><Icon name="menu" /></button>
+          <div className="hidden items-center max-[1100px]:flex">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} className="inline-flex h-11 w-11 items-center justify-center"><Icon name="menu" /></button>
+            <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} className="hidden h-11 w-11 items-center justify-center max-[600px]:inline-flex"><Icon name="search" /></button>
+          </div>
 
           <nav aria-label="Primary navigation" className="flex min-w-0 items-center gap-[clamp(12px,1.5vw,26px)] max-[1100px]:hidden">
             <ul className="flex min-w-0 items-center gap-[clamp(12px,1.5vw,26px)] overflow-x-auto whitespace-nowrap font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-[.01em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -231,62 +241,93 @@ const Navbar = () => {
 
       {menuOpen && <div className="fixed inset-0 z-[110] bg-[rgba(23,22,20,.45)]" onClick={closeMenu} aria-hidden="true" />}
       <aside aria-label="Mobile menu" aria-hidden={!menuOpen} inert={!menuOpen} className={`fixed bottom-0 left-0 top-0 z-[120] flex w-[min(440px,92vw)] flex-col bg-[var(--ivory)] transition-transform duration-500 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center justify-between border-b border-[var(--line)] px-7 py-5"><Link to="/" onClick={closeMenu}><img loading='lazy' src={logo} alt="ORLA" className="w-[132px]" /></Link><button type="button" onClick={closeMenu} aria-label="Close menu" className="grid h-11 w-11 place-items-center"><Icon name="close" /></button></div>
-        {/* Search (moved here from the top bar on phones) */}
-        <form
-          role="search"
-          onSubmit={(event) => {
-            submitSearch(event)
-            closeMenu()
-          }}
-          className="mx-7 mt-5 flex items-center gap-3 border border-[var(--line)] bg-[var(--white)] px-4 focus-within:border-[var(--ink)]"
-        >
-          <Icon name="search" />
-          <label htmlFor="menu-search" className="sr-only">Search products</label>
-          <input
-            id="menu-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search products or labels"
-            className="min-w-0 flex-1 bg-transparent py-3.5 font-[Inter,system-ui,sans-serif] text-[15px] outline-none placeholder:text-black/35"
-          />
-        </form>
+        <div className="border-b border-[var(--line)] bg-[var(--white)] px-6 pb-5 pt-4 font-[Inter,system-ui,sans-serif]">
+          <div className="flex items-center justify-between">
+            <Link to="/" onClick={closeMenu}><img loading='lazy' src={logo} alt="ORLA" className="w-[140px]" /></Link>
+            <button type="button" onClick={closeMenu} aria-label="Close menu" className="grid size-10 place-items-center rounded-full border border-[var(--line)] transition-colors hover:border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--ivory)]"><Icon name="close" className="size-4" /></button>
+          </div>
 
-        {/* Account (moved here from the top bar on phones) */}
-        {user ? (
+          {/* Account (moved here from the top bar on phones) */}
           <Link
-            to={profilePath}
+            to={user ? profilePath : '/login'}
             onClick={closeMenu}
-            className="mx-7 mt-3 flex items-center gap-3 border border-[var(--line)] px-4 py-3.5 font-[Inter,system-ui,sans-serif] text-[15px] font-medium transition-colors hover:border-[var(--ink)]"
+            className="group mt-4 flex items-center gap-3 bg-[var(--ink)] p-3 text-[var(--ivory)]"
           >
-            <Icon name="account" />
-            <span className="flex-1">{user.role === 'customer' ? 'My account' : 'Dashboard'}</span>
-            <span aria-hidden="true">→</span>
+            {user ? (
+              <Avatar src={user.avatar} name={user.name} className="size-11 shrink-0 text-sm !bg-[var(--clay)] !text-white" />
+            ) : (
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--clay)] text-white"><Icon name="account" /></span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold">
+                {user ? `Hello, ${user.name?.split(' ')[0] || 'there'}` : 'Welcome to ORLA'}
+              </span>
+              <span className="mt-0.5 block text-xs opacity-70">
+                {!user ? 'Sign in or create account' : user.role === 'customer' ? 'View my account' : 'Go to dashboard'}
+              </span>
+            </span>
+            <span aria-hidden="true" className="pr-1 transition-transform group-hover:translate-x-1">→</span>
           </Link>
-        ) : (
-          <Link
-            to="/login"
-            onClick={closeMenu}
-            className="mx-7 mt-3 flex items-center gap-3 bg-[var(--ink)] px-4 py-3.5 font-[Inter,system-ui,sans-serif] text-[15px] font-medium text-[var(--ivory)] transition-colors hover:bg-[var(--clay)]"
-          >
-            <Icon name="account" />
-            <span className="flex-1">Sign in / Create account</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
 
-        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-7 py-5">
-          {primaryLinks.map(([label, to]) => <Link key={label} to={to} onClick={closeMenu} className="block border-b border-[var(--line)] py-3 font-[Inter,system-ui,sans-serif] text-[28px] font-semibold tracking-[-.03em]">{label}</Link>)}
-          <p className="pb-2 pt-6 text-[11px] font-semibold uppercase tracking-[.16em] text-[var(--clay)]">More</p>
-          {moreLinks.map(([label, to]) => <Link key={label} to={to} onClick={closeMenu} className="block py-2 text-[15px] font-medium">{label}</Link>)}
+        </div>
+
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-6 py-5 font-[Inter,system-ui,sans-serif]">
+          {/* Women and Men as two large cards */}
+          <div className="grid grid-cols-2 gap-3">
+            {primaryLinks.slice(0, 2).map(([label, to]) => (
+              <NavLink
+                key={label}
+                to={to}
+                onClick={closeMenu}
+                className={({ isActive }) => `relative isolate flex h-40 items-end justify-between overflow-hidden bg-[var(--ink)] p-3 text-white ${isActive ? 'outline-2 outline-offset-2 outline-[var(--clay)]' : ''}`}
+              >
+                {categoryImage(to) && (
+                  <img src={resizedImage(categoryImage(to), 480)} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover" />
+                )}
+                <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(23,22,20,0)_40%,rgba(23,22,20,.75))]" />
+                <span className="text-xl font-semibold tracking-[-.02em]">{label}</span>
+                <span aria-hidden="true" className="grid size-8 place-items-center rounded-full border border-white/70">→</span>
+              </NavLink>
+            ))}
+          </div>
+
+          {/* The other pages as a compact list */}
+          <ul className="mt-3 divide-y divide-[var(--line)] border border-[var(--line)] bg-[var(--white)]">
+            {primaryLinks.slice(2).map(([label, to]) => (
+              <li key={label}>
+                <NavLink
+                  to={to}
+                  end
+                  onClick={closeMenu}
+                  className={({ isActive }) => `flex min-h-12 items-center justify-between px-4 text-[15px] font-medium transition-colors hover:bg-[var(--stone)] ${isActive ? 'text-[var(--clay)]' : ''}`}
+                >
+                  {label}
+                  <Icon name="chevron" className="size-4 text-black/35" />
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+
+          <p className="pb-3 pt-6 text-[11px] font-semibold uppercase tracking-[.16em] text-[var(--clay)]">Help &amp; info</p>
+          <div className="flex flex-wrap gap-2">
+            {moreLinks.map(([label, to]) => (
+              <NavLink
+                key={label}
+                to={to}
+                onClick={closeMenu}
+                className={({ isActive }) => `rounded-full border px-4 py-2 text-[13px] font-medium transition-colors hover:border-[var(--ink)] ${isActive ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]' : 'border-[var(--line)] bg-[var(--white)]'}`}
+              >
+                {label}
+              </NavLink>
+            ))}
+          </div>
         </nav>
         {logoutError && menuOpen && (
-          <p role="alert" className="px-7 py-2 text-xs text-[var(--clay)]">
+          <p role="alert" className="px-6 py-2 text-xs text-[var(--clay)]">
             {logoutError}
           </p>
         )}
-        <div className="flex gap-6 border-t border-[var(--line)] px-7 py-5 text-[11px] uppercase tracking-[.12em]">
+        <div className="flex gap-6 border-t border-[var(--line)] px-6 py-5 text-[11px] uppercase tracking-[.12em]">
           <Link to="/seller" onClick={closeMenu}>Vendor dashboard</Link>
           {user && (
             <button

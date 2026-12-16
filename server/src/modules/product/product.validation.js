@@ -49,13 +49,14 @@ export const productStatusSchema = z.object({
 export const getSellerProductsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
+  search: z.string().trim().max(100).optional(),
 }).strict();
 
 export const getAllProductsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   categories: categoriesQuerySchema,
-  category: z.string().trim().min(1).max(80).optional(),
+  category: z.string().trim().min(1).max(300).optional(), // path, slug or name
   search: z.string().trim().min(1).max(100).optional(),
   seller: z.string().trim().min(1).max(500).optional(),
   minPrice: z.coerce.number().finite().min(0).optional(),

@@ -4,7 +4,17 @@ const MAX_REVIEW_VIDEOS = 1
 export const MAX_IMAGE_MB = 5
 export const MAX_VIDEO_MB = 50
 
-export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
+const IMAGE_TYPES = [
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
+  'image/heic', 'image/heif', 'image/bmp', 'image/tiff'
+]
+// Some computers give no type for these, so the name is checked too
+const UNTYPED_IMAGE = /\.(avif|heic|heif)$/i
+
+export const IMAGE_ACCEPT = [...IMAGE_TYPES, '.avif', '.heic', '.heif'].join(',')
+export const IMAGE_FORMATS = 'JPG, PNG, WEBP, GIF, AVIF, HEIC, BMP or TIFF'
+export const isImageFile = file =>
+  IMAGE_TYPES.includes(file.type) || (!file.type && UNTYPED_IMAGE.test(file.name))
 export const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime'
 
 // media = { files: File[], removed: string[] (public ids of saved files to delete) }
@@ -23,7 +33,7 @@ export const checkReviewFile = (file, current) => {
     return ''
   }
 
-  if (!IMAGE_ACCEPT.split(',').includes(file.type)) return 'Photos must be JPEG, PNG or WEBP.'
+  if (!isImageFile(file)) return `Photos must be ${IMAGE_FORMATS}.`
   if (file.size > MAX_IMAGE_MB * 1024 * 1024) return `Photos must be under ${MAX_IMAGE_MB} MB.`
   if (current.images >= MAX_REVIEW_IMAGES) return `You can add up to ${MAX_REVIEW_IMAGES} photos.`
   return ''

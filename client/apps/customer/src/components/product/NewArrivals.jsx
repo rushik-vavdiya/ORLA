@@ -126,7 +126,7 @@ const NewArrivals = () => {
 
       <div className='mt-10 flex justify-center'>
         <Link
-          to={`/collection?category=${department}`}
+          to={`/collection/${department}`}
           className='group inline-flex min-h-12 items-center gap-3 border-b border-ink pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:border-clay hover:text-clay'
         >
           Shop all {label.toLowerCase()}

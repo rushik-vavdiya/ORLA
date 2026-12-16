@@ -2,6 +2,7 @@ import {
   FiBox,
   FiBriefcase,
   FiGrid,
+  FiLayout,
   FiMail,
   FiSend,
   FiSettings,
@@ -39,8 +40,9 @@ export const adminNavigation = [
   {
     title: 'System',
     items: [
-      { label: 'Contact messages', to: `${ADMIN_BASE_PATH}/contacts`, icon: FiMail },
+      { label: 'Contact messages', to: `${ADMIN_BASE_PATH}/contacts`, icon: FiMail, badge: 'unansweredContacts' },
       { label: 'Newsletter signups', to: `${ADMIN_BASE_PATH}/newsletter`, icon: FiSend },
+      { label: 'Email templates', to: `${ADMIN_BASE_PATH}/email-templates`, icon: FiLayout },
       { label: 'Reviews', to: `${ADMIN_BASE_PATH}/reviews`, icon: FiStar },
       { label: 'Settings', to: `${ADMIN_BASE_PATH}/settings`, icon: FiSettings }
     ]

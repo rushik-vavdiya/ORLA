@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiEye, FiEyeOff, FiStar } from 'react-icons/fi'
 import {
@@ -6,10 +6,12 @@ import {
   setReviewVisibilityThunk
 } from '@shared/redux/thunks/websiteReview.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
+import filterRows from '@shared/utils/filterRows.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
 import { formatDate } from '@shared/utils/format.js'
@@ -22,7 +24,14 @@ const GetAllReviews = () => {
     dispatch(getAdminReviewsThunk())
   }, [dispatch])
 
-  const { pageRows, pagination } = usePagedRows(reviews)
+  const [search, setSearch] = useState('')
+  const matches = filterRows(reviews, search, review => [review.userId?.name, review.message])
+  const { pageRows, pagination, setPage } = usePagedRows(matches)
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [setPage])
 
   const hiddenCount = reviews.filter(review => review.isHidden).length
 
@@ -45,6 +54,8 @@ const GetAllReviews = () => {
       countLabel={`Total reviews: ${reviews.length}`}
     >
       {error && <PanelError>{error}</PanelError>}
+
+      <SearchBox onSearch={handleSearch} placeholder='Search reviews by customer or text' />
 
       <div className='table-wrap overflow-x-auto'>
         <table className='stack-table w-full min-w-[760px] text-left text-sm'>
@@ -124,6 +135,10 @@ const GetAllReviews = () => {
 
             {!loading && !error && reviews.length === 0 && (
               <TableMessage colSpan={5} title='No reviews yet' hint='Customer reviews will appear here.' />
+            )}
+
+            {search && reviews.length > 0 && matches.length === 0 && (
+              <TableMessage colSpan={5} title='Nothing matches your search' />
             )}
           </tbody>
         </table>

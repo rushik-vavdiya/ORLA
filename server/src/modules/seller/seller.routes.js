@@ -11,6 +11,7 @@ import {
   getMySellerProfile,
   getPending,
   getSellersController,
+  getSellerByIdController,
   approve,
   reject,
   getSellerWorkspace,
@@ -29,6 +30,7 @@ import {
   applyForSellerSchema,
   getSellerFollowersQuerySchema,
   getSellersQuerySchema,
+  rejectSellerSchema,
   sellerIdSchema,
 } from "./seller.validation.js";
 
@@ -105,6 +107,7 @@ router.patch(
   authenticate,
   authorizeRoles("admin"),
   validate(sellerIdSchema, "params"),
+  validate(rejectSellerSchema),
   reject
 );
 
@@ -163,6 +166,16 @@ router.patch(
   uploadImage.single("profileImage"),
   validateImageFile,
   updateSellerProfileImageController
+);
+
+// Admin: one application in full. Kept after the other /admin/... GET routes,
+// so "pending" and "dashboard" are not read as a seller ID.
+router.get(
+  "/admin/:sellerId",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(sellerIdSchema, "params"),
+  getSellerByIdController
 );
 
 export default router;

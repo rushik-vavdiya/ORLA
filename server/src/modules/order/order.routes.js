@@ -11,6 +11,7 @@ import {
   adminOrderOverviewSchema,
   createOrderSchema,
   getMyOrdersSchema,
+  sellerOrdersQuerySchema,
   orderIdSchema
 } from './order.validation.js'
 
@@ -60,7 +61,7 @@ router.get(
 router.get(
   '/seller',
   requireApprovedSeller,
-  validate(getMyOrdersSchema, 'query'),
+  validate(sellerOrdersQuerySchema, 'query'),
   getOrdersBySellerController
 )
 

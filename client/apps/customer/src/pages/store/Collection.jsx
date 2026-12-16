@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
@@ -7,11 +7,14 @@ import ProductGrid from '../../components/product/ProductGrid.jsx'
 import collectionCategoryBanner from '@shared/assets/images/collection-category-banner.webp'
 import { getAllCategories } from '@shared/api/category.api.js'
 import { getProductSellers } from '@shared/api/products.api.js'
+import { findCategory } from '@shared/utils/categoryLink.js'
 import Container from '../../components/common/Container.jsx'
 
 const Collection = () => {
   const [searchParams] = useSearchParams()
-  const categoryQuery = searchParams.get('category')?.trim() || ''
+  // From the address (/collection/men/...) or from an older ?category= link
+  const categoryPathInUrl = useParams()['*']
+  const categoryQuery = categoryPathInUrl || searchParams.get('category')?.trim() || ''
   const [categories, setCategories] = useState([])
   const [sellers, setSellers] = useState([])
   const [categoryError, setCategoryError] = useState('')
@@ -47,11 +50,7 @@ const Collection = () => {
     }
   }, [])
 
-  const activeCategory = categories.find(
-    category =>
-      category.name.toLowerCase() === categoryQuery.toLowerCase() ||
-      category.slug.toLowerCase() === categoryQuery.toLowerCase()
-  )
+  const activeCategory = categoryQuery ? findCategory(categories, categoryQuery) : null
   const bannerTitle = activeCategory?.name || categoryQuery || 'All collections'
 
   return (

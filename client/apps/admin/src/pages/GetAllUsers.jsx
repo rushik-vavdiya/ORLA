@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiUsers } from 'react-icons/fi'
 import {
@@ -7,6 +7,7 @@ import {
   unblockAdminUserThunk
 } from '@shared/redux/thunks/admin.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
@@ -20,11 +21,20 @@ const GetAllUsers = () => {
   const dispatch = useDispatch()
   const { users, pagination, loading, error } = useSelector(state => state.admin)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
 
   // Load only the users whose role is customer
   useEffect(() => {
-    dispatch(getAdminUsersThunk({ role: 'customer', page, limit: 10 }))
-  }, [dispatch, page])
+    const params = { role: 'customer', page, limit: 10 }
+    if (search) params.search = search
+
+    dispatch(getAdminUsersThunk(params))
+  }, [dispatch, page, search])
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [])
 
   // Blocking asks first; unblocking happens at once
   const handleChangeStatus = async user => {
@@ -52,8 +62,10 @@ const GetAllUsers = () => {
       title='Customers'
       description='Everyone who has signed up to shop on ORLA'
       count={pagination?.totalUsers}
-      countLabel='Total customers'
+      countLabel={search ? 'Matching customers' : 'Total customers'}
     >
+      <SearchBox onSearch={handleSearch} placeholder='Search by name or email' />
+
       {error && (
         <PanelError>{error}</PanelError>
       )}
@@ -125,7 +137,7 @@ const GetAllUsers = () => {
             )}
 
             {!loading && !error && users.length === 0 && (
-              <TableMessage colSpan={4} title='No customers yet' hint='New sign-ups will appear here.' />
+              <TableMessage colSpan={4} title={search ? 'No matching customers' : 'No customers yet'} hint={search ? 'Try another name or email.' : 'New sign-ups will appear here.'} />
             )}
           </tbody>
         </table>

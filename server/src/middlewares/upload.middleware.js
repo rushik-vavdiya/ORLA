@@ -2,16 +2,30 @@ import multer from 'multer'
 import { ApiError } from '../utils/ApiError.js'
 import { fileTypeFromBuffer } from "file-type";
 
-const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+// Image formats that can be uploaded. SVG is left out: it can contain scripts.
+const IMAGE_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/heic',
+  'image/heif',
+  'image/bmp',
+  'image/tiff'
+]
+const INVALID_IMAGE = 'Invalid image. Use JPG, PNG, WEBP, GIF, AVIF, HEIC, BMP or TIFF.'
+
+// Some computers send no type for AVIF and HEIC files. These are let in here
+// and checked by their content afterwards.
+const mayBeImage = file =>
+  IMAGE_TYPES.includes(file.mimetype) || file.mimetype === 'application/octet-stream'
 
 const storage = multer.memoryStorage()
 
 const fileFilter = (req, file, cb) => {
-  if (!allowedMimeTypes.includes(file.mimetype)) {
-    return cb(new ApiError(
-      400,
-      'Invalid file type. Only JPEG, PNG, GIF, and WEBP are allowed.'
-    ))
+  if (!mayBeImage(file)) {
+    return cb(new ApiError(400, INVALID_IMAGE))
   }
   cb(null, true)
 }
@@ -35,17 +49,11 @@ export const validateImageFile = async (req, res, next) => {
 
     const detectedType = await fileTypeFromBuffer(req.file.buffer);
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
-
     if (
       !detectedType ||
-      !allowedTypes.includes(detectedType.mime)
+      !IMAGE_TYPES.includes(detectedType.mime)
     ) {
-      throw new ApiError(400, "Invalid image file");
+      throw new ApiError(400, INVALID_IMAGE);
     }
 
     req.file.detectedMimeType = detectedType.mime;
@@ -59,7 +67,6 @@ export const validateImageFile = async (req, res, next) => {
 
 // ---------- Review photos and video ----------
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime']
 const MAX_REVIEW_IMAGE_SIZE = 5 * 1024 * 1024
 const MAX_REVIEW_VIDEO_SIZE = 50 * 1024 * 1024
@@ -68,14 +75,16 @@ const MAX_REVIEW_VIDEO_SIZE = 50 * 1024 * 1024
 export const uploadReviewMedia = multer({
   storage,
   fileFilter: (req, file, cb) => {
-    const allowed = file.fieldname === 'video' ? VIDEO_TYPES : IMAGE_TYPES
+    const allowed = file.fieldname === 'video'
+      ? VIDEO_TYPES.includes(file.mimetype)
+      : mayBeImage(file)
 
-    if (!allowed.includes(file.mimetype)) {
+    if (!allowed) {
       return cb(new ApiError(
         400,
         file.fieldname === 'video'
           ? 'Invalid video type. Only MP4, WEBM and MOV are allowed.'
-          : 'Invalid photo type. Only JPEG, PNG and WEBP are allowed.'
+          : INVALID_IMAGE
       ))
     }
 

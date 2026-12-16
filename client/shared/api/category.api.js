@@ -1,8 +1,8 @@
-import { Api, multipartConfig } from './client'
+import { Api, cachedGet, multipartConfig } from './client'
 
 
 
-export const getAllCategories = () => Api.get('/categories');
+export const getAllCategories = () => cachedGet('/categories', { maxAge: 24 * 60 * 60 * 1000 });
 
 export const createCategory = (categoryData) => Api.post('/categories', categoryData);
 

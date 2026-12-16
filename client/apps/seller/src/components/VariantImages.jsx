@@ -97,7 +97,7 @@ const VariantImages = ({ variant }) => {
           label={`Add images to ${variant.variantName}`}
           className='border-dashed bg-white'
         >
-          <UploadHint title={status || 'Click or drag images here'} hint='JPEG, PNG or WEBP, up to 5 MB each' />
+          <UploadHint title={status || 'Click or drag images here'} hint='JPG, PNG, WEBP, AVIF, HEIC and more, up to 5 MB each' />
         </FileDrop>
       )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getAllProducts } from '@shared/api/products.api.js'
+import { findCategory } from '@shared/utils/categoryLink.js'
 import ProductCard from './ProductCard'
 import { ProductGridSkeleton } from '../common/Skeleton.jsx'
 import Container from '../common/Container.jsx'
@@ -93,13 +94,16 @@ const ProductGrid = ({
     Number.isSafeInteger(requestedPage) && requestedPage > 0
       ? requestedPage
       : 1
-  const selectedCategory = searchParams.get('category')?.trim() || 'all'
+  // The collection page keeps the category in the path, other pages in ?category=
+  const categoryPathInUrl = useParams()['*'] || ''
+  const selectedCategory = categoryPathInUrl || searchParams.get('category')?.trim() || 'all'
   const filterParams = {}
   FILTER_QUERY_KEYS.forEach(key => {
     const value = searchParams.get(key)
     if (value != null && value !== '') filterParams[key] = value
   })
   if (seller) filterParams.seller = seller
+  if (categoryPathInUrl) filterParams.category = categoryPathInUrl
   // A page can start with a sort of its own until the shopper picks another
   if (defaultSort && !filterParams.sortBy) filterParams.sortBy = defaultSort
   const filtersKey = JSON.stringify(filterParams)
@@ -194,11 +198,21 @@ const ProductGrid = ({
       if (value) nextParams.set(key, value)
       else nextParams.delete(key)
     })
+
+    let { pathname } = location
+
+    // On the collection page the category goes into the path
+    if (showFilters) {
+      const category = 'category' in changes ? changes.category : selectedCategory
+      pathname = category && category !== 'all' ? `/collection/${category}` : '/collection'
+      nextParams.delete('category')
+    }
+
     const search = nextParams.toString()
-    navigate({
-      pathname: location.pathname,
-      search: search ? `?${search}` : ''
-    })
+    navigate(
+      { pathname, search: search ? `?${search}` : '' },
+      { state: { keepScroll: true } } // filtering should not jump to the top
+    )
   }
 
   const selectCategory = category =>
@@ -224,6 +238,14 @@ const ProductGrid = ({
     changes.seller = form.getAll('seller').join(',')
     changes.categories = form.getAll('categories').join(',')
 
+    // One ticked type gets its own address: /collection/men/bottomwear-men/jeans-men
+    const ticked = form.getAll('categories')
+    const onlyType = ticked.length === 1 && categories.find(item => String(item._id) === ticked[0])
+    if (onlyType?.path) {
+      changes.category = onlyType.path
+      changes.categories = ''
+    }
+
     // The sort select holds one value like "price-asc"
     const [sortBy, order] = (form.get('sort') || '').toString().split('-')
     changes.sortBy = sortBy === 'price' || sortBy === 'rating' ? sortBy : ''
@@ -238,14 +260,12 @@ const ProductGrid = ({
   // Category tree: top-level categories first; once one is picked (or one
   // of its children), its children show as a second row
   const matchesCategory = (category, value) =>
+    category.path === value.toLowerCase() ||
     category.slug?.toLowerCase() === value.toLowerCase() ||
     category.name?.toLowerCase() === value.toLowerCase()
   const parentIdOf = category => (category.parent ? String(category.parent) : '')
   const activeCategory =
-    selectedCategory === 'all'
-      ? null
-      : categories.find(category => category.slug?.toLowerCase() === selectedCategory.toLowerCase()) ||
-        categories.find(category => matchesCategory(category, selectedCategory))
+    selectedCategory === 'all' ? null : findCategory(categories, selectedCategory)
   const parentCategories = categories.filter(category => !category.parent)
   // The category and its parents, top-level first: Women › Footwear › Heels
   const categoryPath = category => {
@@ -302,7 +322,7 @@ const ProductGrid = ({
   useEffect(() => {
     if (changedByForm.current) changedByForm.current = false
     else setFormVersion(version => version + 1)
-  }, [location.search])
+  }, [location.pathname, location.search])
 
   const applyLive = event => {
     const form = event.currentTarget
@@ -596,7 +616,7 @@ const ProductGrid = ({
           {parentCategories.map(category =>
             departmentTab(
               category._id,
-              category.slug,
+              category.path,
               category.name,
               category === activePath[0]
             )
@@ -614,7 +634,7 @@ const ProductGrid = ({
           {listLevel > 0 && (
             <button
               type='button'
-              onClick={() => selectCategory(activePath[listLevel - 1].slug)}
+              onClick={() => selectCategory(activePath[listLevel - 1].path)}
               className='mb-2 flex min-h-9 cursor-pointer items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-ink-soft transition-colors hover:text-clay'
             >
               <span aria-hidden='true'>‹</span>
@@ -625,7 +645,7 @@ const ProductGrid = ({
           <div className='border-y border-line'>
             {levelRow(
               'all',
-              listParent.slug,
+              listParent.path,
               `All ${listParent.name.toLowerCase()}`,
               !openedType && tickedIds.length === 0
             )}
@@ -634,7 +654,7 @@ const ProductGrid = ({
               : listOptions.map(category =>
                   levelRow(
                     category._id,
-                    category.slug,
+                    category.path,
                     category.name,
                     category === openedType,
                     childrenOf(String(category._id)).length > 0
@@ -642,7 +662,7 @@ const ProductGrid = ({
                 )}
           </div>
           {/* Keeps this list open while several types are ticked */}
-          {allowMany && <input type='hidden' name='category' value={listParent.slug} />}
+          {allowMany && <input type='hidden' name='category' value={listParent.path} />}
         </fieldset>
       )}
 

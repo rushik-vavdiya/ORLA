@@ -132,6 +132,77 @@ export const Api = axios.create({
   }
 })
 
+// ----- Saved copies of the public catalogue -----
+// A saved copy is shown at once and refreshed in the background, so pages
+// seen before do not wait for the server. Only the shop turns this on:
+// the seller and admin panels must always show the latest data.
+const CACHE_PREFIX = 'orla.cache:'
+const FRESH_MS = 60 * 1000 // younger than this: no request at all
+
+let cacheOn = false
+const pending = new Map() // one request at a time for each address
+
+export const enablePublicCache = () => {
+  cacheOn = true
+}
+
+const clearPublicCache = () => {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(CACHE_PREFIX))
+      .forEach((key) => localStorage.removeItem(key))
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+const readCopy = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+const saveCopy = (key, data) => {
+  try {
+    localStorage.setItem(key, JSON.stringify({ data, savedAt: Date.now() }))
+  } catch {
+    clearPublicCache() // storage is full: start again
+  }
+}
+
+// maxAge: how old a saved copy may be and still be shown
+export const cachedGet = (url, { params, maxAge = 10 * 60 * 1000 } = {}) => {
+  if (!cacheOn) return Api.get(url, { params })
+
+  const key = CACHE_PREFIX + Api.getUri({ url, params })
+  const copy = readCopy(key)
+  const age = copy ? Date.now() - copy.savedAt : Infinity
+
+  if (age < FRESH_MS) return Promise.resolve({ data: copy.data })
+
+  let request = pending.get(key)
+
+  if (!request) {
+    request = Api.get(url, { params })
+      .then((response) => {
+        saveCopy(key, response.data)
+        return response
+      })
+      .finally(() => pending.delete(key))
+
+    pending.set(key, request)
+  }
+
+  if (age < maxAge) {
+    request.catch(() => {}) // the saved copy is already on screen
+    return Promise.resolve({ data: copy.data })
+  }
+
+  return request
+}
+
 // Pass as the third argument when sending a FormData (files). Without it the
 // default JSON header would turn the form into JSON and the files would be lost.
 export const multipartConfig = {
@@ -139,6 +210,9 @@ export const multipartConfig = {
 }
 
 Api.interceptors.request.use((config) => {
+  // After a change (order, review, follow...) the saved copies are out of date
+  if (config.method !== 'get' && !config.url?.startsWith('/auth')) clearPublicCache()
+
   const accessToken = getAccessToken()
 
   if (accessToken) {

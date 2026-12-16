@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react'
-import { FiSend } from 'react-icons/fi'
+import { useCallback, useEffect, useState } from 'react'
+import { FiClock, FiUserPlus, FiUsers } from 'react-icons/fi'
 import { getNewsletterSignups } from '@shared/api/newsletter.api.js'
-import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
-import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
-import { thClass } from '@shared/components/panel/tableStyles.js'
+import filterRows from '@shared/utils/filterRows.js'
 import { formatDateTime } from '@shared/utils/format.js'
+import NewsletterSender from '../components/NewsletterSender.jsx'
+import SignupBoard from '../components/SignupBoard.jsx'
+
+// Signed up within the last 30 days
+const isRecent = date => Date.now() - new Date(date) < 30 * 24 * 60 * 60 * 1000
 
 const GetAllNewsletterSignups = () => {
   const [signups, setSignups] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
   useEffect(() => {
     let isCurrentRequest = true
 
@@ -39,55 +42,74 @@ const GetAllNewsletterSignups = () => {
     }
   }, [])
 
-  const { pageRows, pagination } = usePagedRows(signups)
+  const [search, setSearch] = useState('')
+  const matches = filterRows(signups, search, signup => [signup.email])
+  const { pageRows, pagination, setPage } = usePagedRows(matches, 30)
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [setPage])
+
+  // Every address once, however often it was signed up
+  const subscribers = [...new Set(signups.map(signup => signup.email.trim().toLowerCase()))]
+
+  const newThisMonth = signups.filter(signup => isRecent(signup.createdAt)).length
+  const latest = signups.length
+    ? formatDateTime(Math.max(...signups.map(signup => new Date(signup.createdAt))))
+    : '—'
+
+  const stats = [
+    { label: 'Subscribers', value: subscribers.length, icon: FiUsers },
+    { label: 'New in 30 days', value: newThisMonth, icon: FiUserPlus },
+    { label: 'Latest signup', value: latest, icon: FiClock }
+  ]
 
   return (
-    <TablePanel
-      icon={FiSend}
-      title='Newsletter signups'
-      description='Email addresses submitted through the site footer'
-      count={signups.length}
-      countLabel='Total signups'
-    >
-      {error && (
-        <PanelError>{error}</PanelError>
-      )}
+    <div className='grid gap-6'>
+      {error && <PanelError>{error}</PanelError>}
 
-      <div className='table-wrap overflow-x-auto'>
-        <table className='stack-table w-full min-w-[560px] text-left text-sm'>
-          <thead className='border-b border-line bg-ivory/70'>
-            <tr>
-              <th className={thClass}>
-                Email address
-              </th>
-              <th className={thClass}>
-                Signed up
-              </th>
-            </tr>
-          </thead>
-          <tbody className='divide-y divide-line'>
-            {pageRows.map(signup => (
-              <tr key={signup._id} className='transition-colors hover:bg-ivory/60'>
-                <td data-label='Email address' className='px-4 py-4 font-medium sm:px-6'>{signup.email}</td>
-                <td data-label='Signed up' className='whitespace-nowrap px-4 py-4 text-ink-soft sm:px-6'>
-                  {formatDateTime(signup.createdAt)}
-                </td>
-              </tr>
-            ))}
+      <dl className='grid gap-4 sm:grid-cols-3'>
+        {stats.map(({ label, value, icon: Icon }) => (
+          <div key={label} className='flex items-center gap-4 border border-line bg-white p-5'>
+            <span className='grid size-12 shrink-0 place-items-center rounded-full bg-clay/10 text-clay'>
+              <Icon aria-hidden='true' className='size-5' />
+            </span>
+            <div className='min-w-0'>
+              <dt className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>{label}</dt>
+              <dd className='mt-1 font-display text-xl font-semibold'>{loading ? '…' : value}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
 
-            {loading && signups.length === 0 && (
-              <TableMessage colSpan={2}>Loading newsletter signups…</TableMessage>
-            )}
+      <NewsletterSender subscribers={subscribers} />
 
-            {!loading && !error && signups.length === 0 && (
-              <TableMessage colSpan={2} title='No newsletter signups yet' hint='Footer subscriptions will appear here.' />
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section aria-labelledby='subscribers-title' className='overflow-hidden border border-line bg-white'>
+        <header className='px-4 pt-5 sm:px-6'>
+          <h2 id='subscribers-title' className='font-display text-lg font-semibold'>Subscribers</h2>
+          <p className='text-sm text-ink-soft'>Email addresses submitted through the site footer</p>
+        </header>
 
-      {pagination.total > 0 && <Pagination {...pagination} />}
-    </TablePanel>
+        <SearchBox onSearch={handleSearch} placeholder='Search by email address' />
+
+        <SignupBoard signups={pageRows} />
+
+        {loading && signups.length === 0 && (
+          <p role='status' className='px-6 py-16 text-center text-sm text-ink-soft'>Loading newsletter signups…</p>
+        )}
+
+        {!loading && !error && signups.length === 0 && (
+          <p className='px-6 py-16 text-center text-sm text-ink-soft'>No newsletter signups yet.</p>
+        )}
+
+        {search && signups.length > 0 && matches.length === 0 && (
+          <p className='px-6 py-16 text-center text-sm text-ink-soft'>Nothing matches your search.</p>
+        )}
+
+        {pagination.total > 0 && <Pagination {...pagination} />}
+      </section>
+    </div>
   )
 }
 

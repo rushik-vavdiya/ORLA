@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiShoppingCart } from 'react-icons/fi'
 import {
@@ -7,6 +7,7 @@ import {
   processSellerOrderThunk
 } from '@shared/redux/thunks/orders.thunk.js'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
@@ -31,6 +32,7 @@ const GetAllOrders = () => {
   const state = useSelector(state => state.orders)
   const { pagination, loading, error } = state
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
   const [loaded, setLoaded] = useState(false) // true once this seller's own list has arrived
   const [message, setMessage] = useState('')
 
@@ -38,8 +40,16 @@ const GetAllOrders = () => {
   const orders = loaded && !error ? state.orders : []
 
   useEffect(() => {
-    dispatch(getSellerOrdersThunk({ page, limit: 10 })).then(() => setLoaded(true))
-  }, [dispatch, page])
+    const params = { page, limit: 10 }
+    if (search) params.search = search
+
+    dispatch(getSellerOrdersThunk(params)).then(() => setLoaded(true))
+  }, [dispatch, page, search])
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [])
 
   const changeStatus = async (thunk, order) => {
     setMessage('')
@@ -59,8 +69,10 @@ const GetAllOrders = () => {
       title='Orders'
       description='Orders that include your products'
       count={loaded ? pagination?.totalOrders : null}
-      countLabel='Total orders'
+      countLabel={search ? 'Matching orders' : 'Total orders'}
     >
+      <SearchBox onSearch={handleSearch} placeholder='Search by order number, customer or product' />
+
       {(error || message) && (
         <PanelError>{message || error}</PanelError>
       )}
@@ -153,7 +165,7 @@ const GetAllOrders = () => {
             )}
 
             {loaded && !error && orders.length === 0 && (
-              <TableMessage colSpan={6} title='No orders yet' hint='Orders for your products will appear here.' />
+              <TableMessage colSpan={6} title={search ? 'No matching orders' : 'No orders yet'} hint={search ? 'Try another order number, customer or product.' : 'Orders for your products will appear here.'} />
             )}
           </tbody>
         </table>

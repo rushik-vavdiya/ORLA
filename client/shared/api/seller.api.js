@@ -21,8 +21,11 @@ export const getSellers = (params = {}) =>
 export const approveSeller = sellerId =>
   Api.patch(`/sellers/admin/${sellerId}/approve`)
 
-export const rejectSeller = sellerId =>
-  Api.patch(`/sellers/admin/${sellerId}/reject`)
+export const getSellerById = sellerId =>
+  Api.get(`/sellers/admin/${sellerId}`)
+
+export const rejectSeller = (sellerId, reason) =>
+  Api.patch(`/sellers/admin/${sellerId}/reject`, { reason })
 
 export const suspendSeller = sellerId =>
   Api.patch(`/sellers/admin/${sellerId}/suspend`)

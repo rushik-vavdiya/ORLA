@@ -1,12 +1,22 @@
 import { Readable } from 'node:stream'
+import { fileTypeFromBuffer } from 'file-type'
 import cloudinary from '../../config/cloudinary.js'
+
+// Browsers cannot show these, so Cloudinary saves them as JPG
+const SAVE_AS_JPG = ['image/heic', 'image/heif', 'image/tiff', 'image/bmp']
 
 // Uploads a file to Cloudinary and returns { url, publicId }.
 // resourceType is 'image' or 'video'.
-export const uploadToCloudinary = (buffer, folder, resourceType = 'image') => {
+export const uploadToCloudinary = async (buffer, folder, resourceType = 'image') => {
+  const detected = await fileTypeFromBuffer(buffer)
+
   // Cloudinary answers with a callback, so we wrap it in a Promise to use await
   return new Promise((resolve, reject) => {
     const options = { folder: folder, resource_type: resourceType }
+
+    if (SAVE_AS_JPG.includes(detected?.mime)) {
+      options.format = 'jpg'
+    }
 
     // This function runs when the upload is finished
     const onFinish = (error, result) => {

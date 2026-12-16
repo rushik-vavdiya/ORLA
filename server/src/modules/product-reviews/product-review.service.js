@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import User from '../user/user.model.js'
 import Product from '../product/product.model.js'
 import ProductReview from './product-review.model.js'
 import { ApiError } from '../../utils/ApiError.js'
@@ -55,9 +56,24 @@ export const getProductReviews = async productId => {
   return reviews
 }
 
-export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit = 10 }) => {
+export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit = 10, search }) => {
   const productIds = await Product.distinct('_id', { seller: sellerId })
   const filter = { productId: mongoose.trusted({ $in: productIds }) }
+
+  // Product name, customer name, headline or review text
+  if (search) {
+    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    const [matchedProducts, matchedUsers] = await Promise.all([
+      Product.distinct('_id', { seller: sellerId, title: pattern }),
+      User.find({ name: pattern }).distinct('_id')
+    ])
+    filter.$or = [
+      { headline: pattern },
+      { comment: pattern },
+      { productId: mongoose.trusted({ $in: matchedProducts }) },
+      { userId: mongoose.trusted({ $in: matchedUsers }) }
+    ]
+  }
   const [reviews, totalReviews] = await Promise.all([
     ProductReview.find(filter)
       .populate('userId', 'name')

@@ -355,8 +355,18 @@ const sellerScopedOrder = (order, sellerId) => {
   return { ...orderData, items: sellerItems }
 }
 
-export const getOrdersBySeller = async ({ sellerid, page = 1, limit = 10 }) => {
+export const getOrdersBySeller = async ({ sellerid, page = 1, limit = 10, search }) => {
   const filter = { 'items.seller': sellerid }
+
+  // Order number, customer name, or the name of one of this seller's own items
+  if (search) {
+    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    filter.$or = [
+      { orderNumber: pattern },
+      { 'shippingAddress.fullName': pattern },
+      { items: mongoose.trusted({ $elemMatch: { seller: sellerid, productName: pattern } }) }
+    ]
+  }
 
   const [orders, totalOrders] = await Promise.all([
     Order.find(filter)

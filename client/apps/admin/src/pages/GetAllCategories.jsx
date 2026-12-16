@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiEdit2, FiPlus, FiTag, FiTrash2 } from 'react-icons/fi'
 import {
@@ -8,10 +8,12 @@ import {
 import { useConfirm } from '@shared/components/common/useConfirm.jsx'
 import CategoryFormModal from '../components/CategoryFormModal.jsx'
 import TablePanel from '@shared/components/panel/TablePanel.jsx'
+import SearchBox from '@shared/components/panel/SearchBox.jsx'
 import PanelError from '@shared/components/panel/PanelError.jsx'
 import TableMessage from '@shared/components/panel/TableMessage.jsx'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
+import filterRows from '@shared/utils/filterRows.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { thClass } from '@shared/components/panel/tableStyles.js'
 
@@ -29,7 +31,14 @@ const GetAllCategories = () => {
     dispatch(getAllCategoriesThunk())
   }, [dispatch])
 
-  const { pageRows, pagination } = usePagedRows(categories)
+  const [search, setSearch] = useState('')
+  const matches = filterRows(categories, search, category => [category.name, category.path, category.slug])
+  const { pageRows, pagination, setPage } = usePagedRows(matches)
+
+  const handleSearch = useCallback(value => {
+    setSearch(value)
+    setPage(1)
+  }, [setPage])
 
   // A category stores only its parent's id, so find the parent's name in the list
   const getParentName = parentId =>
@@ -41,7 +50,7 @@ const GetAllCategories = () => {
   const handleDelete = async category => {
     const confirmed = await confirm({
       title: `Delete ${category.name}?`,
-      message: 'The category is deactivated and no longer shown in the store or in this list.',
+      message: 'The category is deactivated and no longer shown in the store or in this list. Its child categories move up to its parent.',
       confirmLabel: 'Delete'
     })
     if (!confirmed) return
@@ -49,6 +58,7 @@ const GetAllCategories = () => {
     setDeleteError('')
     const result = await dispatch(deleteCategoryThunk(category._id))
     if (result.error) setDeleteError(result.payload)
+    else handleSaved() // the children have a new parent and path now
   }
 
   return (
@@ -75,12 +85,14 @@ const GetAllCategories = () => {
 
       {deleteError && <PanelError>{deleteError}</PanelError>}
 
+      <SearchBox onSearch={handleSearch} placeholder='Search categories by name or path' />
+
       <div className='table-wrap overflow-x-auto'>
         <table className='stack-table w-full min-w-[560px] text-left text-sm'>
           <thead className='border-b border-line bg-ivory/70'>
             <tr>
               <th className={thClass}>Category</th>
-              <th className={thClass}>Slug</th>
+              <th className={thClass}>Path</th>
               <th className={thClass}>Parent</th>
               <th className={thClass}>Status</th>
               <th className={`${thClass} text-right`}>Action</th>
@@ -122,7 +134,7 @@ const GetAllCategories = () => {
                     </div>
                   </td>
 
-                  <td data-label='Slug' className='px-4 py-4 text-ink-soft sm:px-6'>/{category.slug}</td>
+                  <td data-label='Path' className='px-4 py-4 text-ink-soft sm:px-6'>{category.path || category.slug}</td>
 
                   <td data-label='Parent' data-end className='px-4 py-4 sm:px-6'>
                     {parentName ? (
@@ -166,6 +178,10 @@ const GetAllCategories = () => {
 
             {!loading && !error && categories.length === 0 && (
               <TableMessage colSpan={5} title='No categories yet' />
+            )}
+
+            {search && categories.length > 0 && matches.length === 0 && (
+              <TableMessage colSpan={5} title='Nothing matches your search' />
             )}
           </tbody>
         </table>

@@ -140,6 +140,7 @@ const SellerApplication = () => {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [reapplying, setReapplying] = useState(false) // editing a rejected application
 
   // Find out whether this user has already applied
   useEffect(() => {
@@ -175,6 +176,27 @@ const SellerApplication = () => {
     setStep(number)
   }
 
+  // Opens the form again, filled with what was sent last time
+  const startReapply = () => {
+    const address = profile.storeAddress || {}
+
+    setForm({
+      storeName: profile.storeName || '',
+      storeSlug: profile.storeSlug || '',
+      sellerType: profile.sellerType || emptyForm.sellerType,
+      description: profile.description || '',
+      addressLine1: address.addressLine1 || '',
+      addressLine2: address.addressLine2 || '',
+      city: address.city || '',
+      state: address.state || '',
+      postalCode: address.postalCode || '',
+      country: address.country || emptyForm.country
+    })
+    setSlugEdited(true) // keep their store link when they change the name
+    goToStep(0)
+    setReapplying(true)
+  }
+
   const submitApplication = async () => {
     setSaving(true)
     setError('')
@@ -203,6 +225,7 @@ const SellerApplication = () => {
     }
 
     setProfile(result.payload.seller)
+    setReapplying(false)
   }
 
   // Every step is a form: Next checks the fields of that step, the last step sends everything
@@ -227,7 +250,7 @@ const SellerApplication = () => {
   }
 
   // Already applied: show where the application stands
-  if (profile) {
+  if (profile && !reapplying) {
     const info = STATUS_INFO[profile.approvalStatus] || STATUS_INFO.pending
     const Icon = info.icon
 
@@ -242,6 +265,31 @@ const SellerApplication = () => {
             <p className='mt-1 text-sm leading-relaxed text-ink-soft'>{info.text}</p>
           </div>
         </div>
+
+        {profile.approvalStatus === 'rejected' && (
+          <div className='mt-6 border border-bad/30 bg-bad/5 p-4 sm:p-5'>
+            <h3 className={smallLabelClass}>Reason for rejection</h3>
+            <p className='mt-2 whitespace-pre-line break-words text-sm leading-relaxed'>
+              {profile.rejectionReason || 'No reason was recorded for this application.'}
+            </p>
+            {profile.reviewedAt && (
+              <p className='mt-3 text-xs text-ink-soft'>Reviewed on {formatDate(profile.reviewedAt)}</p>
+            )}
+            {user?.role === 'customer' && (
+              <button
+                type='button'
+                onClick={startReapply}
+                className='mt-4 min-h-12 bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+              >
+                Edit and apply again
+              </button>
+            )}
+            <p className='mt-4 border-t border-bad/20 pt-4 text-sm text-ink-soft'>
+              Questions about this decision?{' '}
+              <Link to='/contact' className='font-semibold text-ink underline underline-offset-4 hover:text-clay'>Contact us</Link>.
+            </p>
+          </div>
+        )}
 
         <dl className='mt-6 grid gap-5 border-t border-line pt-6 text-sm sm:grid-cols-2'>
           <div>
@@ -279,6 +327,20 @@ const SellerApplication = () => {
     .join(', ')
 
   return (
+    <>
+    {reapplying && (
+      <div className='mb-4 flex flex-wrap items-start justify-between gap-4 border border-bad/30 bg-bad/5 p-4 sm:p-5'>
+        <div className='min-w-0'>
+          <h2 className={smallLabelClass}>Please fix this before sending again</h2>
+          <p className='mt-2 whitespace-pre-line break-words text-sm leading-relaxed'>
+            {profile.rejectionReason || 'No reason was recorded for this application.'}
+          </p>
+        </div>
+        <button type='button' onClick={() => setReapplying(false)} className='text-xs font-semibold underline underline-offset-4 hover:text-clay'>
+          Cancel
+        </button>
+      </div>
+    )}
     <div className='grid overflow-hidden border border-line bg-white shadow-[0_24px_60px_-40px_rgba(23,22,20,0.35)] lg:grid-cols-[280px_minmax(0,1fr)]'>
       <aside className='flex flex-col gap-10 bg-ink px-5 py-6 text-ivory sm:px-8 lg:py-10'>
         <StepList step={step} />
@@ -442,6 +504,7 @@ const SellerApplication = () => {
         </div>
       </form>
     </div>
+    </>
   )
 }
 

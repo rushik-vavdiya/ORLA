@@ -89,19 +89,19 @@ const ProductPage = () => {
     <>
       <AnnouncementBar />
       <Navbar />
-      <main className='min-h-[60vh] bg-ivory py-8 text-ink md:py-10'>
+      <main className='min-h-[60vh] bg-ivory py-8 text-ink md:py-6'>
         <Container>
           {loading ? (
             <div role='status' aria-label='Loading product'>
-              <Skeleton className='mb-6 h-3 w-56' />
-              <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(340px,.88fr)] lg:gap-[clamp(36px,5vw,88px)]'>
-                <div className='grid gap-3 md:grid-cols-[72px_minmax(0,1fr)]'>
+              <Skeleton className='mb-4 h-3 w-56' />
+              <div className='grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)] lg:gap-[clamp(32px,4vw,64px)]'>
+                <div className='grid gap-3 md:grid-cols-[72px_auto] md:justify-center lg:grid-cols-[72px_minmax(0,1fr)]'>
                   <div className='order-2 flex gap-2 md:order-1 md:flex-col'>
                     {Array.from({ length: 4 }, (_, index) => (
                       <Skeleton key={index} className='aspect-[4/5] w-[64px] md:w-full' />
                     ))}
                   </div>
-                  <Skeleton className='order-1 aspect-[4/5] w-full md:order-2' />
+                  <Skeleton className='order-1 aspect-[2/3] w-full md:order-2 md:w-[clamp(300px,calc((100svh_-_200px)*0.667),var(--stage-max))] md:[--stage-max:min(573px,75vw)] lg:aspect-[4/3] lg:w-full' />
                 </div>
                 <div>
                   <Skeleton className='h-3 w-28' />
@@ -137,7 +137,7 @@ const ProductPage = () => {
             <>
               <nav
                 aria-label='Breadcrumb'
-                className='mb-6 flex flex-wrap items-center gap-2 text-xs text-ink-soft'
+                className='mb-4 flex flex-wrap items-center gap-2 text-xs text-ink-soft'
               >
                 <Link to='/' className='transition-colors hover:text-clay'>
                   Home
@@ -153,7 +153,7 @@ const ProductPage = () => {
                 <span className='text-ink'>{product.title}</span>
               </nav>
 
-              <section className='content-in grid items-start gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(340px,.88fr)] lg:gap-[clamp(36px,5vw,88px)]'>
+              <section className='content-in grid items-start gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)] lg:gap-[clamp(32px,4vw,64px)]'>
                 <ProductGallery
                   key={`gallery-${product._id}-${galleryKey}`}
                   images={images}
