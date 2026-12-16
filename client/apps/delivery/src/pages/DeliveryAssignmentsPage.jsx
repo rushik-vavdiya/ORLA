@@ -15,7 +15,8 @@ const TITLES = {
   active: {
     eyebrow: 'Route',
     title: 'Assignments',
-    subtitle: 'Open jobs in your city/state — first to accept wins. Then your accepted route.'
+    subtitle:
+      'Jobs near the seller store (city / state / country). First to accept wins, then scan & ship.'
   },
   out_for_delivery: {
     eyebrow: 'Route',
@@ -75,8 +76,9 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
               </h2>
               {available.length === 0 ? (
                 <div className='border border-line bg-white px-6 py-10 text-center text-sm text-ink-soft'>
-                  No open jobs in your city or state right now. When a seller downloads a label
-                  here, the job appears for the first delivery partner to accept.
+                  No open jobs matching your city, state or country right now. When a seller in
+                  your area prepares a label, the job appears for the first delivery partner to
+                  accept.
                 </div>
               ) : (
                 <ul className='grid gap-3'>
@@ -99,9 +101,14 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
                             <p className='mt-2 text-sm font-medium'>{item.customer.name}</p>
                             <p className='mt-1 flex items-start gap-2 text-[13px] text-ink-soft'>
                               <FiMapPin aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
-                              {item.customer.addressLine1}, {item.customer.city}
-                              {item.customer.state ? `, ${item.customer.state}` : ''}{' '}
-                              {item.customer.postalCode}
+                              Pickup:{' '}
+                              {[item.seller?.storeName, item.seller?.city, item.seller?.state, item.seller?.country]
+                                .filter(Boolean)
+                                .join(' · ') || 'Seller store'}
+                            </p>
+                            <p className='mt-1 text-[13px] text-ink-soft'>
+                              Drop: {item.customer.addressLine1}, {item.customer.city}
+                              {item.customer.state ? `, ${item.customer.state}` : ''}
                             </p>
                             <p className='mt-2 text-xs text-ink-soft'>
                               Est. by {formatEstimatedDelivery(item)}

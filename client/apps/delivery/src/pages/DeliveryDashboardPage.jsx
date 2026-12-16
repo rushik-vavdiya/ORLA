@@ -53,7 +53,8 @@ const DeliveryDashboardPage = () => {
             Welcome back, {user?.name || 'rider'}
           </h1>
           <p className='mt-2 text-sm text-ink-soft'>
-            Open jobs match your city or state. First partner to accept gets the assignment.
+            Open jobs match the seller&apos;s city, state or country. First partner to accept,
+            then scan and ship.
           </p>
         </div>
 

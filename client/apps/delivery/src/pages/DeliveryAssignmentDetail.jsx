@@ -267,29 +267,48 @@ const DeliveryAssignmentDetail = () => {
           </dl>
         </Panel>
 
-        <Panel title='Deliver to'>
-          <div className='space-y-4 p-5 text-sm leading-relaxed'>
-            <div className='flex gap-3'>
+        <div className='grid gap-6'>
+          <Panel title='Pickup (seller store)'>
+            <div className='flex gap-3 p-5 text-sm leading-relaxed'>
               <FiMapPin aria-hidden='true' className='mt-1 size-4 shrink-0 text-ink-soft' />
-              <address className='not-italic'>
-                <p className='font-semibold'>{item.customer.name}</p>
-                <p>{item.customer.addressLine1}</p>
-                {item.customer.addressLine2 && <p>{item.customer.addressLine2}</p>}
+              <div>
+                <p className='font-semibold'>{item.seller?.storeName || 'Seller'}</p>
                 <p>
-                  {item.customer.city}, {item.customer.state} {item.customer.postalCode}
+                  {[item.seller?.city, item.seller?.state, item.seller?.country]
+                    .filter(Boolean)
+                    .join(', ') || 'Store location not set'}
                 </p>
-                {item.customer.country && <p>{item.customer.country}</p>}
-              </address>
+                <p className='mt-1 text-[13px] text-ink-soft'>
+                  Matched to your area by seller city / state / country
+                </p>
+              </div>
             </div>
-            <a
-              href={`tel:${String(item.customer.phone || '').replace(/\s/g, '')}`}
-              className='inline-flex min-h-11 items-center gap-2 border border-line px-4 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink hover:bg-ink hover:text-ivory'
-            >
-              <FiPhone aria-hidden='true' className='size-3.5' />
-              {item.customer.phone}
-            </a>
-          </div>
-        </Panel>
+          </Panel>
+
+          <Panel title='Deliver to'>
+            <div className='space-y-4 p-5 text-sm leading-relaxed'>
+              <div className='flex gap-3'>
+                <FiMapPin aria-hidden='true' className='mt-1 size-4 shrink-0 text-ink-soft' />
+                <address className='not-italic'>
+                  <p className='font-semibold'>{item.customer.name}</p>
+                  <p>{item.customer.addressLine1}</p>
+                  {item.customer.addressLine2 && <p>{item.customer.addressLine2}</p>}
+                  <p>
+                    {item.customer.city}, {item.customer.state} {item.customer.postalCode}
+                  </p>
+                  {item.customer.country && <p>{item.customer.country}</p>}
+                </address>
+              </div>
+              <a
+                href={`tel:${String(item.customer.phone || '').replace(/\s/g, '')}`}
+                className='inline-flex min-h-11 items-center gap-2 border border-line px-4 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink hover:bg-ink hover:text-ivory'
+              >
+                <FiPhone aria-hidden='true' className='size-3.5' />
+                {item.customer.phone}
+              </a>
+            </div>
+          </Panel>
+        </div>
       </div>
     </div>
   )

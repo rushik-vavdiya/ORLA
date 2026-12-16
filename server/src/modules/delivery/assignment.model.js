@@ -14,7 +14,17 @@ const assignmentSchema = new mongoose.Schema(
       trim: true
     },
 
-    // Snapshot of drop location for matching / display
+    // Seller store location — used to match delivery partners (not customer drop)
+    seller: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Seller',
+      default: null
+    },
+    sellerStoreName: {
+      type: String,
+      trim: true,
+      default: ''
+    },
     city: { type: String, required: true, trim: true },
     state: { type: String, trim: true, default: '' },
     country: { type: String, trim: true, default: '' },
@@ -68,6 +78,7 @@ const assignmentSchema = new mongoose.Schema(
       min: 0
     },
 
+    // Customer drop address (display only — matching uses seller city/state/country)
     shippingAddress: {
       type: mongoose.Schema.Types.Mixed,
       required: true

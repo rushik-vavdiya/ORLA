@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import Order from '../order/order.model.js'
+import Seller from '../seller/seller.model.js'
 import DeliveryAssignment from './assignment.model.js'
 
 export const normalizePlace = value =>
@@ -20,13 +21,13 @@ const buildItemsSnapshot = order =>
     quantity: item.quantity || 1
   }))
 
-const locationFromAddress = address => {
-  const city = String(address?.city || '').trim()
-  const state = String(address?.state || '').trim()
-  const country = String(address?.country || '').trim()
+const locationFromSellerStore = storeAddress => {
+  const city = String(storeAddress?.city || '').trim()
+  const state = String(storeAddress?.state || '').trim()
+  const country = String(storeAddress?.country || '').trim()
 
   if (!city) {
-    throw new ApiError(400, 'Order shipping city is required for delivery assignment')
+    throw new ApiError(400, 'Seller store city is required for delivery assignment')
   }
 
   return {
@@ -41,24 +42,20 @@ const locationFromAddress = address => {
 
 const partnerLocation = partner => ({
   cityNorm: normalizePlace(partner.city),
-  stateNorm: normalizePlace(partner.address?.state),
-  countryNorm: normalizePlace(partner.address?.country)
+  stateNorm: normalizePlace(partner.address?.state || partner.state),
+  countryNorm: normalizePlace(partner.address?.country || partner.country)
 })
 
-// Same city (tightened by partner state/country when set), or same state
+// Match delivery boy to seller store: same city, or same state, or same country
 export const partnerMatchesLocation = (partner, location) => {
   const mine = partnerLocation(partner)
-  if (!mine.cityNorm && !mine.stateNorm) return false
+  if (!mine.cityNorm && !mine.stateNorm && !mine.countryNorm) return false
 
-  // In the same city the state is not compared: customers type it in many ways
-  if (mine.cityNorm && mine.cityNorm === location.cityNorm) {
-    if (mine.countryNorm && location.countryNorm && mine.countryNorm !== location.countryNorm) {
-      return false
-    }
+  if (mine.cityNorm && mine.cityNorm === location.cityNorm) return true
+  if (mine.stateNorm && location.stateNorm && mine.stateNorm === location.stateNorm) return true
+  if (mine.countryNorm && location.countryNorm && mine.countryNorm === location.countryNorm) {
     return true
   }
-
-  if (mine.stateNorm && location.stateNorm && mine.stateNorm === location.stateNorm) return true
 
   return false
 }
@@ -69,12 +66,36 @@ const locationMatchFilter = partner => {
 
   if (mine.cityNorm) clauses.push({ cityNorm: mine.cityNorm })
   if (mine.stateNorm) clauses.push({ stateNorm: mine.stateNorm })
+  if (mine.countryNorm) clauses.push({ countryNorm: mine.countryNorm })
 
   if (clauses.length === 0) {
-    throw new ApiError(400, 'Set your delivery city (and state if possible) to see jobs')
+    throw new ApiError(400, 'Set your delivery city (and state/country if possible) to see jobs')
   }
 
   return { $or: clauses }
+}
+
+const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Prefer the seller who just acted; else first active line item's seller with a store city
+const resolveSellerForAssignment = async (order, preferredSellerId = null) => {
+  const ids = []
+
+  if (preferredSellerId) ids.push(String(preferredSellerId))
+
+  for (const item of activeItems(order)) {
+    const id = String(item.seller)
+    if (!ids.includes(id)) ids.push(id)
+  }
+
+  for (const id of ids) {
+    if (!mongoose.isValidObjectId(id)) continue
+
+    const seller = await Seller.findById(id).select('storeName storeAddress').lean()
+    if (seller?.storeAddress?.city) return seller
+  }
+
+  return null
 }
 
 export const serializeAssignment = doc => {
@@ -107,10 +128,17 @@ export const serializeAssignment = doc => {
       phone: address.phone || '',
       addressLine1: address.addressLine1 || '',
       addressLine2: address.addressLine2 || '',
-      city: address.city || data.city || '',
-      state: address.state || data.state || '',
+      city: address.city || '',
+      state: address.state || '',
       postalCode: address.postalCode || '',
-      country: address.country || data.country || ''
+      country: address.country || ''
+    },
+    seller: {
+      id: data.seller ? String(data.seller) : null,
+      storeName: data.sellerStoreName || '',
+      city: data.city || '',
+      state: data.state || '',
+      country: data.country || ''
     },
     items: (data.items || []).map(item => ({
       name: item.productName || item.name,
@@ -119,6 +147,7 @@ export const serializeAssignment = doc => {
     })),
     notes: '',
     acceptedBy: data.acceptedBy ? String(data.acceptedBy) : null,
+    // Pickup match location (seller store)
     location: {
       city: data.city,
       state: data.state,
@@ -130,16 +159,27 @@ export const serializeAssignment = doc => {
 // Riders can take a job once every store has downloaded its label
 const DELIVERABLE_STATUSES = ['processing', 'shipped']
 
-export const ensureOpenDeliveryAssignment = async (order, session = null) => {
+export const ensureOpenDeliveryAssignment = async (order, session = null, { sellerId = null } = {}) => {
   if (!order || !DELIVERABLE_STATUSES.includes(order.orderStatus)) return null
 
-  const location = locationFromAddress(order.shippingAddress)
+  const seller = await resolveSellerForAssignment(order, sellerId)
+
+  if (!seller) {
+    throw new ApiError(
+      400,
+      'Seller store address (city) is required before a delivery assignment can open'
+    )
+  }
+
+  const location = locationFromSellerStore(seller.storeAddress)
   const items = buildItemsSnapshot(order)
   const packageCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0)
 
   const payload = {
     order: order._id,
     orderNumber: order.orderNumber,
+    seller: seller._id,
+    sellerStoreName: seller.storeName || '',
     ...location,
     status: 'open',
     acceptedBy: null,
@@ -167,6 +207,22 @@ export const ensureOpenDeliveryAssignment = async (order, session = null) => {
       return existing
     }
 
+    // Keep seller match location fresh on existing open jobs
+    if (existing.status === 'open') {
+      existing.set({
+        seller: seller._id,
+        sellerStoreName: seller.storeName || '',
+        ...location,
+        shippingAddress: order.shippingAddress,
+        items,
+        packageCount: packageCount || 1,
+        totalPaise: order.totalPaise || 0,
+        estimatedDeliveryAt: order.estimatedDeliveryAt || existing.estimatedDeliveryAt
+      })
+      if (session) await existing.save({ session })
+      else await existing.save()
+    }
+
     return existing
   }
 
@@ -179,37 +235,51 @@ export const ensureOpenDeliveryAssignment = async (order, session = null) => {
 }
 
 export const listAvailableAssignments = async partner => {
-  // Backfill: open jobs for ready orders in this partner's area
   const match = locationMatchFilter(partner)
-  const area = []
+
+  // Backfill: open jobs for ready orders whose seller store matches this rider
+  const sellerArea = []
   if (partner.city) {
-    area.push({ 'shippingAddress.city': new RegExp(`^${escapeRegex(partner.city)}$`, 'i') })
+    sellerArea.push({ 'storeAddress.city': new RegExp(`^${escapeRegex(partner.city)}$`, 'i') })
   }
   if (partner.address?.state) {
-    area.push({ 'shippingAddress.state': new RegExp(`^${escapeRegex(partner.address.state)}$`, 'i') })
+    sellerArea.push({
+      'storeAddress.state': new RegExp(`^${escapeRegex(partner.address.state)}$`, 'i')
+    })
+  }
+  if (partner.address?.country) {
+    sellerArea.push({
+      'storeAddress.country': new RegExp(`^${escapeRegex(partner.address.country)}$`, 'i')
+    })
   }
 
-  const shipped = area.length
-    ? await Order.find({ orderStatus: mongoose.trusted({ $in: DELIVERABLE_STATUSES }), $or: area })
-        .select(
-          '_id orderNumber orderStatus shippingAddress items totalPaise paymentMethod estimatedDeliveryAt'
-        )
-        .limit(50)
-        .lean()
-    : []
+  if (sellerArea.length) {
+    const sellers = await Seller.find({ $or: sellerArea }).select('_id').limit(100).lean()
+    const sellerIds = sellers.map(row => row._id)
 
-  // Asked in one go: one question per order made this list slow
-  const existing = await DeliveryAssignment.find({ order: mongoose.trusted({ $in: shipped.map(order => order._id) }) })
-    .select('order')
-    .lean()
-  const hasJob = new Set(existing.map(row => String(row.order)))
+    const readyOrders = sellerIds.length
+      ? await Order.find({
+          orderStatus: mongoose.trusted({ $in: DELIVERABLE_STATUSES }),
+          'items.seller': mongoose.trusted({ $in: sellerIds })
+        })
+          .select(
+            '_id orderNumber orderStatus shippingAddress items totalPaise estimatedDeliveryAt'
+          )
+          .limit(50)
+          .lean()
+      : []
 
-  for (const order of shipped) {
-    if (!hasJob.has(String(order._id))) {
+    for (const order of readyOrders) {
       try {
-        await ensureOpenDeliveryAssignment(order)
+        const preferred = order.items?.find(
+          item =>
+            item.sellerStatus !== 'cancelled' &&
+            sellerIds.some(id => String(id) === String(item.seller))
+        )?.seller
+        // Creates missing jobs and refreshes seller city/state/country on open ones
+        await ensureOpenDeliveryAssignment(order, null, { sellerId: preferred })
       } catch {
-        // skip bad address snapshots
+        // skip sellers without a usable store city
       }
     }
   }
@@ -224,8 +294,6 @@ export const listAvailableAssignments = async partner => {
 
   return rows.filter(row => partnerMatchesLocation(partner, row)).map(serializeAssignment)
 }
-
-const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Adds each order's status, so the rider knows if the label still has to be scanned
 const withOrderStatus = async rows => {
@@ -268,7 +336,7 @@ export const getAssignmentForPartner = async (partner, assignmentId) => {
 
   if (row.status === 'open') {
     if (!partnerMatchesLocation(partner, row)) {
-      throw new ApiError(403, 'This job is outside your coverage area')
+      throw new ApiError(403, 'This job is outside your coverage area (seller location)')
     }
     return serializeAssignment(row)
   }
@@ -297,7 +365,7 @@ export const acceptAssignment = async (partner, assignmentId) => {
   }
 
   if (!partnerMatchesLocation(partner, current)) {
-    throw new ApiError(403, 'This job is outside your coverage area')
+    throw new ApiError(403, 'This job is outside your coverage area (seller location)')
   }
 
   const accepted = await DeliveryAssignment.findOneAndUpdate(
@@ -316,7 +384,6 @@ export const acceptAssignment = async (partner, assignmentId) => {
     throw new ApiError(409, 'Someone already accepted this delivery')
   }
 
-  // With the order's status, so the panel asks for a scan first
   const [assignment] = await withOrderStatus([accepted.toObject({ flattenMaps: true })])
   return assignment
 }
@@ -384,7 +451,6 @@ export const syncAssignmentWithOrderStatus = async (order, nextStatus, session =
   )
 }
 
-// The order was cancelled, so no rider should keep the job
 export const cancelAssignment = (order, session) =>
   DeliveryAssignment.updateOne(
     { order: order._id, status: mongoose.trusted({ $in: ['open', 'accepted'] }) },
@@ -392,7 +458,6 @@ export const cancelAssignment = (order, session) =>
     { session }
   )
 
-// Some items were cancelled, so the parcel now holds less
 export const updateAssignmentItems = (order, session) => {
   const items = buildItemsSnapshot(order)
   const packageCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0)

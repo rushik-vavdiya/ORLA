@@ -546,7 +546,7 @@ export const cancelOrderBySeller = async ({ sellerid, orderid, reason }) => {
     if (order.orderStatus === 'cancelled') {
       await cancelAssignment(order, session)
     } else if (['processing', 'shipped'].includes(order.orderStatus)) {
-      await ensureOpenDeliveryAssignment(order, session)
+      await ensureOpenDeliveryAssignment(order, session, { sellerId: sellerid })
       await updateAssignmentItems(order, session)
     }
 
@@ -595,9 +595,9 @@ const updateSellerOrderStatus = async ({ sellerid, orderid, expectedStatus, next
 
       await order.save({ session })
 
-      // When every store has its label, riders are offered the job
+      // When every store has its label, riders near the seller store are offered the job
       if (order.orderStatus === 'processing' && nextStatus === 'processing') {
-        await ensureOpenDeliveryAssignment(order, session)
+        await ensureOpenDeliveryAssignment(order, session, { sellerId: sellerid })
       }
 
       updatedOrder = order
