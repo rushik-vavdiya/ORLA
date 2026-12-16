@@ -75,8 +75,8 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
               </h2>
               {available.length === 0 ? (
                 <div className='border border-line bg-white px-6 py-10 text-center text-sm text-ink-soft'>
-                  No open jobs in your city or state right now. When a seller marks an order shipped
-                  here, it appears for the first delivery partner to accept.
+                  No open jobs in your city or state right now. When a seller downloads a label
+                  here, the job appears for the first delivery partner to accept.
                 </div>
               ) : (
                 <ul className='grid gap-3'>
@@ -153,6 +153,7 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
                 {mine.map(item => {
                   const style = STATUS_STYLES[item.status] || STATUS_STYLES.assigned
                   const action = NEXT_ACTION[item.status]
+                  const needsScan = item.orderStatus === 'processing'
 
                   return (
                     <li key={item.id} className='border border-line bg-white p-5 sm:p-6'>
@@ -191,7 +192,15 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
                           >
                             Details
                           </Link>
-                          {action && (
+                          {needsScan && (
+                            <Link
+                              to={`${DELIVERY_BASE_PATH}/scan`}
+                              className='inline-flex min-h-11 items-center bg-ink px-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'
+                            >
+                              Scan label
+                            </Link>
+                          )}
+                          {action && !needsScan && (
                             <button
                               type='button'
                               disabled={busyId === item.id}

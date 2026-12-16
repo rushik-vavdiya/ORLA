@@ -13,7 +13,9 @@ import {
   ensureOpenDeliveryAssignment,
   partnerMatchesLocation,
   requireAcceptedAssignment,
-  syncAssignmentWithOrderStatus
+  syncAssignmentWithOrderStatus,
+  cancelAssignment,
+  updateAssignmentItems
 } from '../delivery/assignment.service.js'
 import DeliveryAssignment from '../delivery/assignment.model.js'
 
@@ -361,6 +363,7 @@ export const cancelOrder = async ({ userId, orderId }) => {
 
     order.orderStatus = 'cancelled'
     await order.save({ session })
+    await cancelAssignment(order, session)
 
     return serializeOrder(order)
   })
@@ -540,8 +543,11 @@ export const cancelOrderBySeller = async ({ sellerid, orderid, reason }) => {
 
     await order.save({ session })
 
-    if (order.orderStatus === 'shipped') {
+    if (order.orderStatus === 'cancelled') {
+      await cancelAssignment(order, session)
+    } else if (['processing', 'shipped'].includes(order.orderStatus)) {
       await ensureOpenDeliveryAssignment(order, session)
+      await updateAssignmentItems(order, session)
     }
 
     return sellerScopedOrder(order, sellerid)
@@ -589,8 +595,8 @@ const updateSellerOrderStatus = async ({ sellerid, orderid, expectedStatus, next
 
       await order.save({ session })
 
-      // When the whole order reaches shipped, open a first-accept delivery job
-      if (order.orderStatus === 'shipped' && nextStatus === 'shipped') {
+      // When every store has its label, riders are offered the job
+      if (order.orderStatus === 'processing' && nextStatus === 'processing') {
         await ensureOpenDeliveryAssignment(order, session)
       }
 
@@ -609,16 +615,6 @@ export const confirmOrderBySeller = async ({ sellerid, orderid }) => {
     orderid,
     expectedStatus: 'pending',
     nextStatus: 'confirmed'
-  })
-}
-
-// Used after scanning the label
-export const shipOrderBySeller = async ({ sellerid, orderid }) => {
-  return updateSellerOrderStatus({
-    sellerid,
-    orderid,
-    expectedStatus: 'processing',
-    nextStatus: 'shipped'
   })
 }
 
@@ -665,6 +661,7 @@ const deliveryScanPayload = (order, { partner = null, assignment = null } = {}) 
     contactHidden: !seesContact,
     isShipped: shipped,
     canAcceptAssignment: Boolean(openForMe),
+    canMarkShipped: status === 'processing' && Boolean(mine),
     assignmentId: assignment?._id ? String(assignment._id) : null,
     assignmentStatus: assignment?.status || null,
     isMyAssignment: Boolean(mine),
@@ -673,6 +670,17 @@ const deliveryScanPayload = (order, { partner = null, assignment = null } = {}) 
     isDelivered: status === 'delivered',
     isCancelled: status === 'cancelled' || status === 'returned'
   }
+}
+
+// Used after scanning the label's barcode, which holds the order number
+export const findOrderIdByNumber = async orderNumber => {
+  const order = await Order.findOne({ orderNumber }).select('_id').lean()
+
+  if (!order) {
+    throw new ApiError(404, 'No order has this barcode')
+  }
+
+  return String(order._id)
 }
 
 export const getOrderForDelivery = async (orderId, partner) => {
@@ -688,7 +696,7 @@ export const getOrderForDelivery = async (orderId, partner) => {
 
   let assignment = await DeliveryAssignment.findOne({ order: orderId })
 
-  if (!assignment && order.orderStatus === 'shipped') {
+  if (!assignment && ['processing', 'shipped'].includes(order.orderStatus)) {
     assignment = await ensureOpenDeliveryAssignment(order)
   }
 
@@ -700,13 +708,19 @@ export const advanceOrderByDelivery = async ({ orderId, nextStatus, partner }) =
     throw new ApiError(400, 'Invalid order ID')
   }
 
-  if (!['out_for_delivery', 'delivered'].includes(nextStatus)) {
+  // What the order must be before the rider can move it on
+  const steps = {
+    shipped: ['processing', 'This order is not waiting to be shipped'],
+    out_for_delivery: ['shipped', 'Scan the label and mark this order as shipped first'],
+    delivered: ['out_for_delivery', 'Order must be out for delivery before it can be marked delivered']
+  }
+
+  if (!steps[nextStatus]) {
     throw new ApiError(400, 'Invalid delivery status')
   }
 
-  await requireAcceptedAssignment(partner, orderId)
-
-  const expectedStatus = nextStatus === 'out_for_delivery' ? 'shipped' : 'out_for_delivery'
+  const accepted = await requireAcceptedAssignment(partner, orderId)
+  const [expectedStatus, wrongStatusMessage] = steps[nextStatus]
 
   const session = await mongoose.startSession()
 
@@ -722,12 +736,7 @@ export const advanceOrderByDelivery = async ({ orderId, nextStatus, partner }) =
       }
 
       if (order.orderStatus !== expectedStatus) {
-        throw new ApiError(
-          409,
-          nextStatus === 'out_for_delivery'
-            ? 'Order must be marked shipped by the seller before delivery can start'
-            : 'Order must be out for delivery before it can be marked delivered'
-        )
+        throw new ApiError(409, wrongStatusMessage)
       }
 
       for (const item of order.items) {
@@ -738,7 +747,8 @@ export const advanceOrderByDelivery = async ({ orderId, nextStatus, partner }) =
 
       syncOrderStatus(order)
       await order.save({ session })
-      assignment = await syncAssignmentWithOrderStatus(order, nextStatus, session)
+      // Shipping leaves the job itself unchanged, so keep the accepted one
+      assignment = (await syncAssignmentWithOrderStatus(order, nextStatus, session)) || accepted
       updated = order
     })
 
@@ -981,12 +991,13 @@ export const downloadLabel = async ({ sellerid, orderid }) => {
     item => String(item.seller) === String(sellerid) && item.sellerStatus !== 'cancelled'
   )
 
-  if (order.orderStatus === 'cancelled' || items.length === 0) {
+  if (['cancelled', 'returned'].includes(order.orderStatus) || items.length === 0) {
     throw new ApiError(409, 'Cancelled items do not need a label')
   }
 
-  if (items.some(item => itemStage(order, item) !== 'confirmed')) {
-    throw new ApiError(409, 'A label can only be downloaded while the order is Confirmed')
+  // Any time after confirming, as often as needed
+  if (items.some(item => itemStage(order, item) === 'pending')) {
+    throw new ApiError(409, 'Confirm the order before downloading the label')
   }
 
   const [withImages] = await addItemImages([{ ...order, items }])

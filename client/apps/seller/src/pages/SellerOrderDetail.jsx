@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
   FiCheck,
@@ -21,8 +21,7 @@ import {
   confirmSellerOrder,
   getSellerOrder,
   getSellerOrderLabel,
-  processSellerOrder,
-  shipSellerOrder
+  processSellerOrder
 } from '@shared/api/orders.api.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import Loader from '@shared/components/common/Loader.jsx'
@@ -46,8 +45,8 @@ const STEPS = [
 // What the store should understand or do at each step
 const NEXT_STEP = {
   pending: 'New order. Confirm it so the customer knows you have it.',
-  confirmed: 'Confirmed. Downloading the label marks this order as shipped.',
-  processing: 'Being packed. Click Mark as shipped when you hand the parcel over for delivery.',
+  confirmed: 'Confirmed. Download the label to call a delivery partner.',
+  processing: 'Stick the label on the parcel. The delivery partner marks it shipped after scanning it.',
   shipped: 'The order is on its way.',
   out_for_delivery: 'The order is out for delivery today.',
   delivered: 'The customer has received your products.',
@@ -161,9 +160,6 @@ const contactClass =
 
 const SellerOrderDetail = () => {
   const { orderId } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const scanned = searchParams.get('scan') === 'ship' // shows the "Mark as shipped?" popup
-  const scanDialog = useRef(null)
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -203,7 +199,7 @@ const SellerOrderDetail = () => {
     }
   }, [orderId, version])
 
-  // Saves the label file first; only then is the order marked as shipped
+  // Saves the label file. The first download also sends the job to delivery partners.
   const saveLabel = async () => {
     let response
 
@@ -228,28 +224,8 @@ const SellerOrderDetail = () => {
     link.click()
     URL.revokeObjectURL(url)
 
-    // The server moves one step at a time: Processing, then Shipped
-    try {
-      await processSellerOrder(order._id)
-      await shipSellerOrder(order._id)
-    } finally {
-      // if the second step fails, the page still shows where the order is now
-      setVersion(value => value + 1)
-    }
+    if (status === 'confirmed') await processSellerOrder(order._id)
   }
-
-  useEffect(() => {
-    if (scanned && order) scanDialog.current?.showModal()
-  }, [scanned, order])
-
-  // Removes ?scan=ship so a reload does not ask again
-  const closeScan = () => setSearchParams({}, { replace: true })
-
-  const markShipped = () =>
-    run(async () => {
-      await shipSellerOrder(order._id)
-      closeScan()
-    })
 
   const run = async request => {
     setSaving(true)
@@ -338,16 +314,10 @@ const SellerOrderDetail = () => {
                 {saving ? 'Saving…' : 'Confirm order'}
               </button>
             )}
-            {status === 'confirmed' && (
+            {!['pending', 'cancelled', 'returned'].includes(status) && (
               <button type='button' disabled={saving} onClick={() => run(saveLabel)} className={`flex items-center gap-2 ${primaryClass}`}>
                 <FiDownload aria-hidden='true' className='size-4' />
-                {saving ? 'Please wait…' : 'Download label'}
-              </button>
-            )}
-            {status === 'processing' && (
-              <button type='button' disabled={saving} onClick={() => setSearchParams({ scan: 'ship' })} className={`flex items-center gap-2 ${primaryClass}`}>
-                <FiTruck aria-hidden='true' className='size-4' />
-                Mark as shipped
+                {saving ? 'Please wait…' : status === 'confirmed' ? 'Download label' : 'Download label again'}
               </button>
             )}
           </div>
@@ -355,7 +325,7 @@ const SellerOrderDetail = () => {
 
         {status === 'confirmed' && (
           <p className='-mt-2 px-5 pb-4 text-xs text-ink-soft sm:px-6'>
-            Downloading the label marks this order as Shipped. It cannot be downloaded again, or cancelled afterwards.
+            The first download sends this order to delivery partners. You can download the label again at any time.
           </p>
         )}
 
@@ -475,38 +445,6 @@ const SellerOrderDetail = () => {
           </div>
         </aside>
       </div>
-
-      {scanned && (
-        <dialog
-          ref={scanDialog}
-          aria-labelledby='scan-title'
-          onClose={closeScan}
-          className='m-auto w-[min(420px,calc(100vw-2rem))] border-0 bg-white p-6 text-center text-ink shadow-2xl backdrop:bg-ink/60'
-        >
-          <FiTruck aria-hidden='true' className='mx-auto size-9 text-clay' />
-          <h2 id='scan-title' className='mt-3 font-display text-lg font-semibold'>
-            {status === 'processing' ? 'Mark this order as Shipped?' : `Order is ${STATUS_STYLES[status].label}`}
-          </h2>
-          <p className='mt-1 break-all text-sm text-ink-soft'>{order.orderNumber}</p>
-          <p className='mt-3 text-sm'>
-            {status === 'processing' && `${quantity} ${quantity === 1 ? 'item' : 'items'} to ${name}, ${address.city}. The customer will see it.`}
-            {(status === 'pending' || status === 'confirmed') && 'It is not ready to ship. Confirm the order and download the label first.'}
-            {['shipped', 'out_for_delivery', 'delivered'].includes(status) && 'Nothing to do, it was already sent.'}
-            {(status === 'cancelled' || status === 'returned') && 'Do not send this parcel.'}
-          </p>
-          {error && <p role='alert' className='mt-3 text-sm text-bad'>{error}</p>}
-          <div className='mt-5 flex justify-center gap-2'>
-            {status === 'processing' && (
-              <button type='button' disabled={saving} onClick={markShipped} className={primaryClass}>
-                {saving ? 'Saving…' : 'Yes, shipped'}
-              </button>
-            )}
-            <button type='button' disabled={saving} onClick={closeScan} className='min-h-11 border border-line px-5 text-xs font-semibold uppercase tracking-[0.12em] hover:border-ink'>
-              {status === 'processing' ? 'Not yet' : 'Close'}
-            </button>
-          </div>
-        </dialog>
-      )}
 
       {cancelOpen && (
         <dialog

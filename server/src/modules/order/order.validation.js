@@ -48,3 +48,10 @@ export const adminOrderOverviewSchema = z
     message: 'Provide both startDate and endDate, or neither',
     path: ['startDate']
   })
+
+// The text inside the label's barcode
+export const orderNumberSchema = z
+  .object({
+    orderNumber: z.string().trim().toUpperCase().regex(/^MH-\d+-[A-F\d]+$/, 'Not an ORLA order barcode').max(60)
+  })
+  .strict()

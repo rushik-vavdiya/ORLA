@@ -1,11 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode'
-import { FiCamera, FiImage, FiType } from 'react-icons/fi'
+import { Html5Qrcode, Html5QrcodeScannerState, Html5QrcodeSupportedFormats } from 'html5-qrcode'
+import { FiAlignJustify, FiCamera, FiImage, FiType } from 'react-icons/fi'
+import { findDeliveryOrderByNumber } from '@shared/api/orders.api.js'
 import { DELIVERY_BASE_PATH } from '../config/navigation.js'
-import { parseScanPayload } from '../utils/parseScanPayload.js'
+import { parseOrderNumber, parseScanPayload } from '../utils/parseScanPayload.js'
 
 const SCANNER_ID = 'delivery-qr-reader'
+
+// Each camera scanner reads only its own kind of code
+const SCANNERS = {
+  qr: {
+    format: Html5QrcodeSupportedFormats.QR_CODE,
+    box: { width: 240, height: 240 },
+    hint: 'Looking for the square QR code…'
+  },
+  barcode: {
+    format: Html5QrcodeSupportedFormats.CODE_128,
+    // a wide, low frame, the shape of a barcode
+    box: (width, height) => ({ width: Math.round(width * 0.95), height: Math.round(Math.min(height, 260) * 0.45) }),
+    hint: 'Looking for the striped barcode… hold it close and straight'
+  }
+}
 
 const safeStopScanner = async scanner => {
   if (!scanner) return
@@ -33,7 +49,7 @@ const DeliveryScanPage = () => {
   const navigate = useNavigate()
   const scannerRef = useRef(null)
   const handledRef = useRef(false)
-  const [mode, setMode] = useState('camera') // camera | upload | manual
+  const [mode, setMode] = useState('qr') // qr | barcode | upload | manual
   const [error, setError] = useState('')
   const [scanning, setScanning] = useState(false)
   const [manual, setManual] = useState('')
@@ -41,13 +57,30 @@ const DeliveryScanPage = () => {
   const goToOrder = async payload => {
     if (handledRef.current) return
 
-    const orderId = parseScanPayload(payload)
-    if (!orderId) {
-      setError('No order QR found. Use a shipping label QR from ORLA.')
+    let orderId = parseScanPayload(payload)
+    const orderNumber = parseOrderNumber(payload)
+
+    if (!orderId && !orderNumber) {
+      setError('No order code found. Use a shipping label from ORLA.')
       return
     }
 
     handledRef.current = true
+
+    if (!orderId) {
+      try {
+        const response = await findDeliveryOrderByNumber(orderNumber)
+        orderId = response.data.data.orderId
+      } catch (requestError) {
+        setError(requestError.response?.data?.message || 'Could not find this order')
+        // wait a moment, or the camera would ask again many times a second
+        setTimeout(() => {
+          handledRef.current = false
+        }, 2000)
+        return
+      }
+    }
+
     const scanner = scannerRef.current
     scannerRef.current = null
     await safeStopScanner(scanner)
@@ -55,7 +88,8 @@ const DeliveryScanPage = () => {
   }
 
   useEffect(() => {
-    if (mode !== 'camera') return undefined
+    const config = SCANNERS[mode]
+    if (!config) return undefined
 
     let active = true
     handledRef.current = false
@@ -72,13 +106,13 @@ const DeliveryScanPage = () => {
       const host = document.getElementById(SCANNER_ID)
       if (!host) return
 
-      scanner = new Html5Qrcode(SCANNER_ID)
+      scanner = new Html5Qrcode(SCANNER_ID, { formatsToSupport: [config.format], verbose: false })
       scannerRef.current = scanner
 
       try {
         await scanner.start(
           { facingMode: 'environment' },
-          { fps: 8, qrbox: { width: 240, height: 240 } },
+          { fps: 8, qrbox: config.box },
           decoded => {
             if (!active || handledRef.current) return
             goToOrder(decoded)
@@ -130,7 +164,7 @@ const DeliveryScanPage = () => {
       const decoded = await fileScanner.scanFile(file, true)
       await goToOrder(decoded)
     } catch {
-      setError('Could not read a QR code in that image. Try a clearer photo of the label.')
+      setError('Could not read a code in that image. Try a clearer, closer photo of the label.')
     } finally {
       await safeStopScanner(fileScanner)
     }
@@ -149,13 +183,14 @@ const DeliveryScanPage = () => {
           Scan shipping label
         </h1>
         <p className='mt-2 text-sm text-ink-soft'>
-          Point your camera at the label QR, or upload a photo. Only delivery partners can use this.
+          Scan the QR code or the barcode on the label, or upload a photo. Only delivery partners can use this.
         </p>
       </header>
 
       <div className='mb-4 flex flex-wrap gap-2'>
         {[
-          { key: 'camera', label: 'Camera', icon: FiCamera },
+          { key: 'qr', label: 'QR scanner', icon: FiCamera },
+          { key: 'barcode', label: 'Barcode scanner', icon: FiAlignJustify },
           { key: 'upload', label: 'Upload image', icon: FiImage },
           { key: 'manual', label: 'Enter code', icon: FiType }
         ].map(({ key, label, icon: Icon }) => (
@@ -184,19 +219,39 @@ const DeliveryScanPage = () => {
         </p>
       )}
 
-      {mode === 'camera' && (
+      {SCANNERS[mode] && (
         <div className='overflow-hidden border border-line bg-white p-4'>
-          <div id={SCANNER_ID} className='min-h-[240px] overflow-hidden bg-ink/5' />
+          {/* a new box for each scanner, so the last camera cannot linger in it */}
+          <div key={mode} id={SCANNER_ID} className='min-h-[240px] overflow-hidden bg-ink/5' />
           <p className='mt-3 text-center text-xs text-ink-soft'>
-            {scanning ? 'Looking for a QR code…' : 'Waiting for camera…'}
+            {scanning ? SCANNERS[mode].hint : 'Waiting for camera…'}
           </p>
         </div>
+      )}
+
+      {mode === 'barcode' && (
+        <form onSubmit={handleManual} className='mt-4 flex flex-wrap gap-2 border border-line bg-white p-4'>
+          <label htmlFor='scanner-machine' className='basis-full text-xs text-ink-soft'>
+            Using a barcode scanner machine? Click the box, then scan the sticker.
+          </label>
+          <input
+            id='scanner-machine'
+            value={manual}
+            onChange={event => setManual(event.target.value)}
+            placeholder='MH-…'
+            autoComplete='off'
+            className='min-h-11 min-w-0 flex-1 border border-line bg-ivory px-3 text-sm outline-none focus:border-clay'
+          />
+          <button type='submit' className='min-h-11 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory hover:bg-clay'>
+            Open order
+          </button>
+        </form>
       )}
 
       {mode === 'upload' && (
         <div className='border border-line bg-white p-8 text-center'>
           <FiImage aria-hidden='true' className='mx-auto size-8 text-clay' />
-          <p className='mt-3 text-sm text-ink-soft'>Upload a photo of the shipping label QR.</p>
+          <p className='mt-3 text-sm text-ink-soft'>Upload a photo of the label’s QR code or barcode.</p>
           <label className='mt-5 inline-flex min-h-11 cursor-pointer items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'>
             Choose image
             <input
@@ -217,13 +272,13 @@ const DeliveryScanPage = () => {
             htmlFor='manual-order'
             className='mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft'
           >
-            Order ID or QR link
+            Order number, order ID or QR link
           </label>
           <input
             id='manual-order'
             value={manual}
             onChange={event => setManual(event.target.value)}
-            placeholder='Paste QR URL or order id'
+            placeholder='MH-…, order id or link'
             className='min-h-12 w-full border border-line bg-ivory px-3 text-sm outline-none focus:border-clay focus:ring-1 focus:ring-clay'
           />
           <button

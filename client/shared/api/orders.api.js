@@ -27,15 +27,19 @@ export const cancelSellerOrder = (orderId, reason) =>
 export const confirmSellerOrder = orderId =>
   Api.patch(`/orders/seller/${orderId}/confirm`)
 
-export const shipSellerOrder = orderId =>
-  Api.patch(`/orders/seller/${orderId}/ship`)
-
 export const processSellerOrder = orderId =>
   Api.patch(`/orders/seller/${orderId}/process`)
 
 // Delivery partner — scan label / update delivery status
 export const getDeliveryOrder = orderId =>
   Api.get(`/orders/delivery/${orderId}`)
+
+// The label's barcode holds the order number; this gives the order's id
+export const findDeliveryOrderByNumber = orderNumber =>
+  Api.get(`/orders/delivery/number/${encodeURIComponent(orderNumber)}`)
+
+export const shipDeliveryOrder = orderId =>
+  Api.patch(`/orders/delivery/${orderId}/shipped`)
 
 export const startDeliveryOrder = orderId =>
   Api.patch(`/orders/delivery/${orderId}/out-for-delivery`)

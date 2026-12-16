@@ -16,3 +16,9 @@ export const parseScanPayload = raw => {
 
   return null
 }
+
+// The barcode on the label holds the order number, such as MH-1765-9F2C
+export const parseOrderNumber = raw => {
+  const text = String(raw || '').trim().toUpperCase()
+  return /^MH-\d+-[A-F\d]+$/.test(text) ? text : null
+}

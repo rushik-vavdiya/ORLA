@@ -14,7 +14,8 @@ import {
   getMyOrdersSchema,
   sellerOrdersQuerySchema,
   cancelSellerOrderSchema,
-  orderIdSchema
+  orderIdSchema,
+  orderNumberSchema
 } from './order.validation.js'
 
 import {
@@ -28,11 +29,12 @@ import {
   getOrderByIdForSellerController,
   confirmOrderBySellerController,
   processOrderBySellerController,
-  shipOrderBySellerController,
   cancelOrderBySellerController,
   downloadLabelController,
   getOrderForDeliveryController,
   startDeliveryController,
+  shipDeliveryController,
+  findOrderByNumberController,
   completeDeliveryController
 } from './order.controller.js'
 
@@ -94,13 +96,6 @@ router.patch(
   processOrderBySellerController
 )
 
-router.patch(
-  '/seller/:orderId/ship',
-  requireApprovedSeller,
-  validate(orderIdSchema, 'params'),
-  shipOrderBySellerController
-)
-
 router.get(
   '/seller/:orderId/label',
   requireApprovedSeller,
@@ -121,6 +116,20 @@ router.get(
   requireApprovedDelivery,
   validate(orderIdSchema, 'params'),
   getOrderForDeliveryController
+)
+
+router.get(
+  '/delivery/number/:orderNumber',
+  requireApprovedDelivery,
+  validate(orderNumberSchema, 'params'),
+  findOrderByNumberController
+)
+
+router.patch(
+  '/delivery/:orderId/shipped',
+  requireApprovedDelivery,
+  validate(orderIdSchema, 'params'),
+  shipDeliveryController
 )
 
 router.patch(

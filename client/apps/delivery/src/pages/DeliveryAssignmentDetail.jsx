@@ -103,8 +103,8 @@ const DeliveryAssignmentDetail = () => {
     setError('')
 
     try {
-      const response = await acceptAssignment(assignmentId)
-      setItem(response.data.data.assignment)
+      await acceptAssignment(assignmentId)
+      await load() // also brings the order's status
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -162,6 +162,8 @@ const DeliveryAssignmentDetail = () => {
   const style = STATUS_STYLES[item.status] || STATUS_STYLES.assigned
   const action = NEXT_ACTION[item.status]
   const isOpen = item.status === 'open'
+  // The parcel has to be scanned before the delivery can start
+  const needsScan = !isOpen && item.orderStatus === 'processing'
 
   return (
     <div className='mx-auto grid max-w-5xl gap-6'>
@@ -199,7 +201,15 @@ const DeliveryAssignmentDetail = () => {
               {saving ? 'Accepting…' : 'Accept first'}
             </button>
           )}
-          {action && !isOpen && (
+          {needsScan && (
+            <Link
+              to={`${DELIVERY_BASE_PATH}/scan`}
+              className='inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'
+            >
+              Scan label
+            </Link>
+          )}
+          {action && !isOpen && !needsScan && (
             <button
               type='button'
               disabled={saving}
@@ -209,7 +219,7 @@ const DeliveryAssignmentDetail = () => {
               {saving ? 'Updating…' : action.label}
             </button>
           )}
-          {item.orderId && (
+          {item.orderId && !needsScan && (
             <Link
               to={`${DELIVERY_BASE_PATH}/scan/${item.orderId}`}
               className='inline-flex min-h-11 items-center border border-line px-5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink'

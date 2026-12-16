@@ -13,6 +13,7 @@ import { acceptAssignment } from '@shared/api/delivery.api.js'
 import {
   completeDeliveryOrder,
   getDeliveryOrder,
+  shipDeliveryOrder,
   startDeliveryOrder
 } from '@shared/api/orders.api.js'
 import { formatDateTime } from '@shared/utils/format.js'
@@ -20,6 +21,7 @@ import { estimatedDeliveryLabel } from '@shared/utils/delivery.js'
 import { formatPaise as formatPrice } from '@shared/utils/formatPrice.js'
 import Panel from '../components/dashboard/Panel.jsx'
 import { DELIVERY_BASE_PATH } from '../config/navigation.js'
+import ShippedConfirm from '../components/ShippedConfirm.jsx'
 
 const STATUS_STYLES = {
   pending: { pill: 'bg-warn/10 text-warn', dot: 'bg-warn', label: 'Pending' },
@@ -38,6 +40,7 @@ const DeliveryScanResultPage = () => {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [notNow, setNotNow] = useState(false) // the rider closed the popup
 
   const load = async () => {
     setLoading(true)
@@ -155,14 +158,18 @@ const DeliveryScanResultPage = () => {
                 ? 'Already delivered'
                 : order.isShipped
                   ? 'Shipped — ready for delivery'
-                  : 'Not shipped yet'}
+                  : order.canMarkShipped
+                    ? 'Ready to be marked shipped'
+                    : 'Not shipped yet'}
             </h2>
             <p className='mt-1 text-sm text-ink-soft'>
               {order.isCancelled
                 ? 'Do not deliver this parcel.'
                 : order.isDelivered
                 ? 'This parcel is complete. No further action needed.'
-                : order.canAcceptAssignment
+                : order.canMarkShipped
+                  ? 'You have the parcel? Confirm that it is shipped.'
+                  : order.canAcceptAssignment
                   ? 'Open in your area — accept first to claim this delivery.'
                   : order.isMyAssignment
                     ? 'You accepted this job. Continue delivery when ready.'
@@ -170,12 +177,23 @@ const DeliveryScanResultPage = () => {
                       ? 'Another delivery partner already accepted this order.'
                       : order.isShipped
                         ? 'Shipped, but not open for your city/state yet.'
-                        : 'Wait until every store has marked this order as shipped.'}
+                        : 'Wait until every store has downloaded its label.'}
             </p>
           </div>
         </div>
 
         <div className='mt-5 flex flex-wrap gap-2'>
+          {order.canMarkShipped && (
+            <button
+              type='button'
+              disabled={saving}
+              onClick={() => setNotNow(false)}
+              className='inline-flex min-h-11 items-center gap-2 bg-ok px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:opacity-90 disabled:opacity-60'
+            >
+              <FiTruck aria-hidden='true' className='size-4' />
+              Mark as shipped
+            </button>
+          )}
           {order.canAcceptAssignment && order.assignmentId && (
             <button
               type='button'
@@ -225,6 +243,16 @@ const DeliveryScanResultPage = () => {
           )}
         </div>
       </section>
+
+      {order.canMarkShipped && !notNow && (
+        <ShippedConfirm
+          order={order}
+          saving={saving}
+          error={error}
+          onYes={() => run(shipDeliveryOrder)}
+          onClose={() => setNotNow(true)}
+        />
+      )}
 
       {error && (
         <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>

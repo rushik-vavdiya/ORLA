@@ -93,6 +93,7 @@ export const serializeAssignment = doc => {
     orderId: String(data.order),
     orderNumber: data.orderNumber,
     status: uiStatus,
+    orderStatus: data.orderStatus || null,
     assignmentStatus: data.status,
     offeredAt: data.createdAt,
     assignedAt: data.acceptedAt || data.createdAt,
@@ -126,9 +127,11 @@ export const serializeAssignment = doc => {
   }
 }
 
-// Opens a pool job when the seller finishes shipping the order
+// Riders can take a job once every store has downloaded its label
+const DELIVERABLE_STATUSES = ['processing', 'shipped']
+
 export const ensureOpenDeliveryAssignment = async (order, session = null) => {
-  if (!order || order.orderStatus !== 'shipped') return null
+  if (!order || !DELIVERABLE_STATUSES.includes(order.orderStatus)) return null
 
   const location = locationFromAddress(order.shippingAddress)
   const items = buildItemsSnapshot(order)
@@ -153,7 +156,7 @@ export const ensureOpenDeliveryAssignment = async (order, session = null) => {
   const existing = await DeliveryAssignment.findOne({ order: order._id }).session(session)
 
   if (existing) {
-    // Re-open only if it was cancelled and the order is shipped again
+    // Re-open only if it was cancelled and the order is ready again
     if (existing.status === 'cancelled') {
       existing.set({
         ...payload,
@@ -176,7 +179,7 @@ export const ensureOpenDeliveryAssignment = async (order, session = null) => {
 }
 
 export const listAvailableAssignments = async partner => {
-  // Backfill: open jobs for already-shipped orders in this partner's area
+  // Backfill: open jobs for ready orders in this partner's area
   const match = locationMatchFilter(partner)
   const area = []
   if (partner.city) {
@@ -187,7 +190,7 @@ export const listAvailableAssignments = async partner => {
   }
 
   const shipped = area.length
-    ? await Order.find({ orderStatus: 'shipped', $or: area })
+    ? await Order.find({ orderStatus: mongoose.trusted({ $in: DELIVERABLE_STATUSES }), $or: area })
         .select(
           '_id orderNumber orderStatus shippingAddress items totalPaise paymentMethod estimatedDeliveryAt'
         )
@@ -219,6 +222,16 @@ export const listAvailableAssignments = async partner => {
 
 const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// Adds each order's status, so the rider knows if the label still has to be scanned
+const withOrderStatus = async rows => {
+  const orders = await Order.find({ _id: mongoose.trusted({ $in: rows.map(row => row.order) }) })
+    .select('orderStatus')
+    .lean()
+  const statuses = new Map(orders.map(order => [String(order._id), order.orderStatus]))
+
+  return rows.map(row => serializeAssignment({ ...row, orderStatus: statuses.get(String(row.order)) }))
+}
+
 export const listMyAssignments = async (partner, { status } = {}) => {
   const filter = {
     acceptedBy: partner._id,
@@ -234,7 +247,7 @@ export const listMyAssignments = async (partner, { status } = {}) => {
   }
 
   const rows = await DeliveryAssignment.find(filter).sort({ updatedAt: -1 }).limit(100).lean()
-  return rows.map(serializeAssignment)
+  return withOrderStatus(rows)
 }
 
 export const getAssignmentForPartner = async (partner, assignmentId) => {
@@ -259,7 +272,8 @@ export const getAssignmentForPartner = async (partner, assignmentId) => {
     throw new ApiError(403, 'This assignment belongs to another delivery partner')
   }
 
-  return serializeAssignment(row)
+  const [assignment] = await withOrderStatus([row])
+  return assignment
 }
 
 export const acceptAssignment = async (partner, assignmentId) => {
@@ -360,5 +374,25 @@ export const syncAssignmentWithOrderStatus = async (order, nextStatus, session =
     },
     { $set: patch },
     { returnDocument: 'after', session }
+  )
+}
+
+// The order was cancelled, so no rider should keep the job
+export const cancelAssignment = (order, session) =>
+  DeliveryAssignment.updateOne(
+    { order: order._id, status: mongoose.trusted({ $in: ['open', 'accepted'] }) },
+    { $set: { status: 'cancelled' } },
+    { session }
+  )
+
+// Some items were cancelled, so the parcel now holds less
+export const updateAssignmentItems = (order, session) => {
+  const items = buildItemsSnapshot(order)
+  const packageCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0)
+
+  return DeliveryAssignment.updateOne(
+    { order: order._id },
+    { $set: { items, packageCount, totalPaise: order.totalPaise } },
+    { session }
   )
 }
