@@ -11,9 +11,12 @@
     }
   ],
   "rewrites": [
-    { "source": "/seller/:path*", "destination": "/seller/index.html" },
-    { "source": "/admin/:path*", "destination": "/admin/index.html" },
-    { "source": "/delivery/:path*", "destination": "/delivery/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/seller", "destination": "/seller/index.html" },
+    { "source": "/seller/((?!assets/).*)", "destination": "/seller/index.html" },
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/((?!assets/).*)", "destination": "/admin/index.html" },
+    { "source": "/delivery", "destination": "/delivery/index.html" },
+    { "source": "/delivery/((?!assets/).*)", "destination": "/delivery/index.html" },
+    { "source": "/((?!assets/|seller/|admin/|delivery/).*)", "destination": "/index.html" }
   ]
 }

@@ -1,7 +1,11 @@
 import { useEffect } from 'react'
+import Loader from './Loader.jsx'
 
 const KEY = 'orla.leftApp'
 let leaving = false // React runs effects twice in development
+
+// Coming back with the Back button can restore this page as it was
+window.addEventListener('pageshow', () => { leaving = false })
 
 // Used for URLs that belong to another app (for example /login inside the
 // seller app): load the page from the server, which opens the right app.
@@ -23,7 +27,7 @@ const LeaveApp = () => {
     window.location.replace(href)
   }, [])
 
-  return null
+  return <Loader className='min-h-screen' />
 }
 
 export default LeaveApp

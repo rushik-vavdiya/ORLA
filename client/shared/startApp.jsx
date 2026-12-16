@@ -9,6 +9,8 @@ import { SESSION_EXPIRED_KEY, setAuthListeners } from './api/client.js'
 import { clearAuthState } from './redux/slices/auth.slice.js'
 import { refreshThunk } from './redux/thunks/auth.thunk.js'
 import { installImageFallback } from './utils/imageFallback.js'
+import { reloadOnOldFiles } from './utils/reloadOnOldFiles.js'
+import ErrorBoundary from './components/common/ErrorBoundary.jsx'
 import { loadRates } from './utils/formatPrice.js'
 
 // Every app (customer, seller, admin) starts the same way
@@ -20,6 +22,7 @@ export const startApp = async App => {
   document.head.appendChild(icon)
 
   installImageFallback()
+  reloadOnOldFiles()
 
   // Keep Redux in step when the api layer renews the token on its own
   setAuthListeners({
@@ -57,9 +60,11 @@ export const startApp = async App => {
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <Provider store={store}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ErrorBoundary>
       </Provider>
     </StrictMode>,
   )

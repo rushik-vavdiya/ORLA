@@ -24,6 +24,8 @@ const ProductPage = () => {
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Images of the picked variant; null until one is picked
+  const [variantImages, setVariantImages] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -63,7 +65,6 @@ const ProductPage = () => {
 
   // Images of the variant on show. Starts with the first variant that has
   // images; picking a variant without images keeps the current ones.
-  const [variantImages, setVariantImages] = useState(null)
   const defaultVariantImages =
     product?.variants?.map(getVariantImages).find(list => list.length) || []
   const shownVariantImages = variantImages || defaultVariantImages

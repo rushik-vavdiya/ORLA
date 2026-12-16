@@ -151,13 +151,14 @@ const CurrencySwitcher = () => {
         onClick={toggle}
         aria-expanded={open}
         aria-label={`Currency: ${currencyName(current)}. Change currency`}
-        className='flex h-12 items-center gap-2.5 rounded-full border border-line bg-white/95 py-1.5 pl-1.5 pr-4 text-sm font-semibold text-ink shadow-[0_10px_30px_rgba(23,22,20,.18)] backdrop-blur transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none'
+        className='flex h-12 items-center gap-2.5 rounded-full border border-line bg-white/95 p-1.5 sm:pr-4 text-sm font-semibold text-ink shadow-[0_10px_30px_rgba(23,22,20,.18)] backdrop-blur transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none'
       >
         <span className={`grid size-9 place-items-center rounded-full bg-ink text-ivory ${signSize(CURRENCY_SYMBOLS[current])}`}>
           {CURRENCY_SYMBOLS[current]}
         </span>
-        {current}
-        <FiChevronUp aria-hidden='true' className={`size-4 text-ink-soft transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+        {/* only the sign on phones, so the button covers less of the page */}
+        <span className='hidden sm:inline'>{current}</span>
+        <FiChevronUp aria-hidden='true' className={`hidden sm:block size-4 text-ink-soft transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
       </button>
     </div>
   )
