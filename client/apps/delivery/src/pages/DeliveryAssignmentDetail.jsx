@@ -224,7 +224,7 @@ const DeliveryAssignmentDetail = () => {
               to={`${DELIVERY_BASE_PATH}/scan/${item.orderId}`}
               className='inline-flex min-h-11 items-center border border-line px-5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink'
             >
-              Scan / label
+              Order details
             </Link>
           )}
         </div>

@@ -17,8 +17,9 @@ export const parseScanPayload = raw => {
   return null
 }
 
-// The barcode on the label holds the order number, such as MH-1765-9F2C
+// The barcode on the label holds 13 digits of the order number. A person may
+// also type the full number, such as MH-1765...-9F2C
 export const parseOrderNumber = raw => {
   const text = String(raw || '').trim().toUpperCase()
-  return /^MH-\d+-[A-F\d]+$/.test(text) ? text : null
+  return /^(MH-\d+-[A-F\d]+|\d{13})$/.test(text) ? text : null
 }

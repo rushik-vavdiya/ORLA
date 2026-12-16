@@ -46,7 +46,7 @@ const STEPS = [
 const NEXT_STEP = {
   pending: 'New order. Confirm it so the customer knows you have it.',
   confirmed: 'Confirmed. Download the label to call a delivery partner.',
-  processing: 'Stick the label on the parcel. The delivery partner marks it shipped after scanning it.',
+  processing: 'Your work is done. Stick the label on the parcel; the delivery partner does the rest.',
   shipped: 'The order is on its way.',
   out_for_delivery: 'The order is out for delivery today.',
   delivered: 'The customer has received your products.',
@@ -314,7 +314,7 @@ const SellerOrderDetail = () => {
                 {saving ? 'Saving…' : 'Confirm order'}
               </button>
             )}
-            {!['pending', 'cancelled', 'returned'].includes(status) && (
+            {['confirmed', 'processing', 'shipped'].includes(status) && (
               <button type='button' disabled={saving} onClick={() => run(saveLabel)} className={`flex items-center gap-2 ${primaryClass}`}>
                 <FiDownload aria-hidden='true' className='size-4' />
                 {saving ? 'Please wait…' : status === 'confirmed' ? 'Download label' : 'Download label again'}
@@ -325,7 +325,7 @@ const SellerOrderDetail = () => {
 
         {status === 'confirmed' && (
           <p className='-mt-2 px-5 pb-4 text-xs text-ink-soft sm:px-6'>
-            The first download sends this order to delivery partners. You can download the label again at any time.
+            The first download sends this order to delivery partners. You can download the label again until it is out for delivery.
           </p>
         )}
 

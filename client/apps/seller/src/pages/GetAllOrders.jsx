@@ -180,7 +180,7 @@ const GetAllOrders = () => {
                         {many ? `Confirm all ${count}` : 'Confirm'}
                       </button>
                     )}
-                    {!isClosed && index === 0 && sellerStatus === 'confirmed' && (
+                    {!isClosed && index === 0 && ['confirmed', 'processing', 'shipped'].includes(sellerStatus) && (
                       <Link
                         to={order._id}
                         className='inline-block border border-clay/30 px-4 py-2 text-xs font-semibold tracking-wide text-clay transition-colors hover:border-clay hover:bg-clay hover:text-white'

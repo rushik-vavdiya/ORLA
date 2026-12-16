@@ -52,6 +52,6 @@ export const adminOrderOverviewSchema = z
 // The text inside the label's barcode
 export const orderNumberSchema = z
   .object({
-    orderNumber: z.string().trim().toUpperCase().regex(/^MH-\d+-[A-F\d]+$/, 'Not an ORLA order barcode').max(60)
+    orderNumber: z.string().trim().toUpperCase().regex(/^(MH-\d+-[A-F\d]+|\d{13})$/, 'Not an ORLA order barcode').max(60)
   })
   .strict()

@@ -205,8 +205,9 @@ const thankYou = doc => {
 // items: this store's products, each with an image URL
 export const createLabelPdf = async ({ order, items, wholeOrder }) => {
   const [bars, qr, ...photos] = await Promise.all([
-    // Line barcode holds the order number, for a scanner machine
-    bwipjs.toBuffer({ bcid: 'code128', text: order.orderNumber, scale: 4, height: 14 }),
+    // Line barcode: the delivery partner scans it to update the order. It holds only
+    // the number in the middle of "MH-1765...-9F2C", so the bars are wide enough for a camera.
+    bwipjs.toBuffer({ bcid: 'code128', text: order.orderNumber.split('-')[1] || order.orderNumber, scale: 4, height: 14, paddingwidth: 8 }),
     // Square barcode: delivery partner scans to check shipped status and deliver
     bwipjs.toBuffer({
       bcid: 'qrcode',

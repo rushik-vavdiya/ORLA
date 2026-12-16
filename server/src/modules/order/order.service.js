@@ -672,15 +672,24 @@ const deliveryScanPayload = (order, { partner = null, assignment = null } = {}) 
   }
 }
 
-// Used after scanning the label's barcode, which holds the order number
-export const findOrderIdByNumber = async orderNumber => {
-  const order = await Order.findOne({ orderNumber }).select('_id').lean()
+// Used after scanning the label's barcode. It holds the middle number of the
+// order number; a typed code may also be the full order number.
+export const findOrderIdByNumber = async code => {
+  const filter = /^\d+$/.test(code)
+    ? { orderNumber: mongoose.trusted({ $regex: `^MH-${code}-` }) }
+    : { orderNumber: code }
+  const orders = await Order.find(filter).select('_id').limit(2).lean()
 
-  if (!order) {
+  if (orders.length === 0) {
     throw new ApiError(404, 'No order has this barcode')
   }
 
-  return String(order._id)
+  // Two orders made in the same millisecond: the full number tells them apart
+  if (orders.length > 1) {
+    throw new ApiError(409, 'Type the full order number printed under the barcode')
+  }
+
+  return String(orders[0]._id)
 }
 
 export const getOrderForDelivery = async (orderId, partner) => {
@@ -995,9 +1004,13 @@ export const downloadLabel = async ({ sellerid, orderid }) => {
     throw new ApiError(409, 'Cancelled items do not need a label')
   }
 
-  // Any time after confirming, as often as needed
+  // As often as needed, from Confirmed until the parcel goes out for delivery
   if (items.some(item => itemStage(order, item) === 'pending')) {
     throw new ApiError(409, 'Confirm the order before downloading the label')
+  }
+
+  if (items.some(item => ['out_for_delivery', 'delivered'].includes(itemStage(order, item)))) {
+    throw new ApiError(409, 'This parcel has already left, so the label is closed')
   }
 
   const [withImages] = await addItemImages([{ ...order, items }])

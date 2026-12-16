@@ -20,7 +20,7 @@ const ShippedConfirm = ({ order, saving, error, onYes, onClose }) => {
       className='m-auto w-[min(420px,calc(100vw-2rem))] border-0 bg-white p-6 text-center text-ink shadow-2xl backdrop:bg-ink/60'
     >
       <FiTruck aria-hidden='true' className='mx-auto size-9 text-clay' />
-      <h2 id='shipped-title' className='mt-3 font-display text-lg font-semibold'>Mark this order as Shipped?</h2>
+      <h2 id='shipped-title' className='mt-3 font-display text-lg font-semibold'>Collected? Mark it Shipped</h2>
       <p className='mt-1 break-all text-sm text-ink-soft'>{order.orderNumber}</p>
       <p className='mt-3 text-sm'>Confirm only when you have the parcel. The customer will see it.</p>
       {error && <p role='alert' className='mt-3 text-sm text-bad'>{error}</p>}

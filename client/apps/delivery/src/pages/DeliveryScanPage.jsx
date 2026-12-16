@@ -5,23 +5,9 @@ import { FiAlignJustify, FiCamera, FiImage, FiType } from 'react-icons/fi'
 import { findDeliveryOrderByNumber } from '@shared/api/orders.api.js'
 import { DELIVERY_BASE_PATH } from '../config/navigation.js'
 import { parseOrderNumber, parseScanPayload } from '../utils/parseScanPayload.js'
+import BarcodeCamera from '../components/BarcodeCamera.jsx'
 
 const SCANNER_ID = 'delivery-qr-reader'
-
-// Each camera scanner reads only its own kind of code
-const SCANNERS = {
-  qr: {
-    format: Html5QrcodeSupportedFormats.QR_CODE,
-    box: { width: 240, height: 240 },
-    hint: 'Looking for the square QR code…'
-  },
-  barcode: {
-    format: Html5QrcodeSupportedFormats.CODE_128,
-    // a wide, low frame, the shape of a barcode
-    box: (width, height) => ({ width: Math.round(width * 0.95), height: Math.round(Math.min(height, 260) * 0.45) }),
-    hint: 'Looking for the striped barcode… hold it close and straight'
-  }
-}
 
 const safeStopScanner = async scanner => {
   if (!scanner) return
@@ -84,15 +70,15 @@ const DeliveryScanPage = () => {
     const scanner = scannerRef.current
     scannerRef.current = null
     await safeStopScanner(scanner)
-    navigate(`${DELIVERY_BASE_PATH}/scan/${orderId}`)
+    // Only the barcode (the order number) may change the order; the QR only shows it
+    navigate(`${DELIVERY_BASE_PATH}/scan/${orderId}`, { state: { byBarcode: Boolean(orderNumber) } })
   }
 
   useEffect(() => {
-    const config = SCANNERS[mode]
-    if (!config) return undefined
+    handledRef.current = false // a new tab may scan again
+    if (mode !== 'qr') return undefined // the barcode tab has its own camera
 
     let active = true
-    handledRef.current = false
     let scanner = null
 
     const start = async () => {
@@ -106,13 +92,13 @@ const DeliveryScanPage = () => {
       const host = document.getElementById(SCANNER_ID)
       if (!host) return
 
-      scanner = new Html5Qrcode(SCANNER_ID, { formatsToSupport: [config.format], verbose: false })
+      scanner = new Html5Qrcode(SCANNER_ID, { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false })
       scannerRef.current = scanner
 
       try {
         await scanner.start(
           { facingMode: 'environment' },
-          { fps: 8, qrbox: config.box },
+          { fps: 8, qrbox: { width: 240, height: 240 } },
           decoded => {
             if (!active || handledRef.current) return
             goToOrder(decoded)
@@ -183,14 +169,14 @@ const DeliveryScanPage = () => {
           Scan shipping label
         </h1>
         <p className='mt-2 text-sm text-ink-soft'>
-          Scan the QR code or the barcode on the label, or upload a photo. Only delivery partners can use this.
+          Scan the barcode to update the order. Scan the QR code to only see what is inside. Only delivery partners can use this.
         </p>
       </header>
 
       <div className='mb-4 flex flex-wrap gap-2'>
         {[
-          { key: 'qr', label: 'QR scanner', icon: FiCamera },
-          { key: 'barcode', label: 'Barcode scanner', icon: FiAlignJustify },
+          { key: 'qr', label: 'QR: view details', icon: FiCamera },
+          { key: 'barcode', label: 'Barcode: update status', icon: FiAlignJustify },
           { key: 'upload', label: 'Upload image', icon: FiImage },
           { key: 'manual', label: 'Enter code', icon: FiType }
         ].map(({ key, label, icon: Icon }) => (
@@ -219,12 +205,13 @@ const DeliveryScanPage = () => {
         </p>
       )}
 
-      {SCANNERS[mode] && (
+      {mode === 'barcode' && <BarcodeCamera onCode={goToOrder} onError={setError} />}
+
+      {mode === 'qr' && (
         <div className='overflow-hidden border border-line bg-white p-4'>
-          {/* a new box for each scanner, so the last camera cannot linger in it */}
-          <div key={mode} id={SCANNER_ID} className='min-h-[240px] overflow-hidden bg-ink/5' />
+          <div id={SCANNER_ID} className='min-h-[240px] overflow-hidden bg-ink/5' />
           <p className='mt-3 text-center text-xs text-ink-soft'>
-            {scanning ? SCANNERS[mode].hint : 'Waiting for camera…'}
+            {scanning ? 'Looking for the square QR code…' : 'Waiting for camera…'}
           </p>
         </div>
       )}
@@ -238,7 +225,7 @@ const DeliveryScanPage = () => {
             id='scanner-machine'
             value={manual}
             onChange={event => setManual(event.target.value)}
-            placeholder='MH-…'
+            placeholder='Scan here, or type MH-…'
             autoComplete='off'
             className='min-h-11 min-w-0 flex-1 border border-line bg-ivory px-3 text-sm outline-none focus:border-clay'
           />

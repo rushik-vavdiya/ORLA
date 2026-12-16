@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
   FiCheckCircle,
@@ -36,6 +36,8 @@ const STATUS_STYLES = {
 
 const DeliveryScanResultPage = () => {
   const { orderId } = useParams()
+  // true after scanning the barcode; a QR scan only shows the order
+  const byBarcode = Boolean(useLocation().state?.byBarcode)
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -152,7 +154,9 @@ const DeliveryScanResultPage = () => {
           )}
           <div>
             <h2 className='font-display text-xl font-semibold tracking-[-0.02em]'>
-              {order.isCancelled
+              {!byBarcode && !order.isCancelled && !order.isDelivered
+                ? 'Order details only'
+                : order.isCancelled
                 ? 'Order cancelled'
                 : order.isDelivered
                 ? 'Already delivered'
@@ -163,7 +167,9 @@ const DeliveryScanResultPage = () => {
                     : 'Not shipped yet'}
             </h2>
             <p className='mt-1 text-sm text-ink-soft'>
-              {order.isCancelled
+              {!byBarcode && !order.isCancelled && !order.isDelivered
+                ? 'Scan the barcode on the sticker to change the status.'
+                : order.isCancelled
                 ? 'Do not deliver this parcel.'
                 : order.isDelivered
                 ? 'This parcel is complete. No further action needed.'
@@ -182,69 +188,71 @@ const DeliveryScanResultPage = () => {
           </div>
         </div>
 
-        <div className='mt-5 flex flex-wrap gap-2'>
-          {order.canMarkShipped && (
-            <button
-              type='button'
-              disabled={saving}
-              onClick={() => setNotNow(false)}
-              className='inline-flex min-h-11 items-center gap-2 bg-ok px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:opacity-90 disabled:opacity-60'
-            >
-              <FiTruck aria-hidden='true' className='size-4' />
-              Mark as shipped
-            </button>
-          )}
-          {order.canAcceptAssignment && order.assignmentId && (
-            <button
-              type='button'
-              disabled={saving}
-              onClick={async () => {
-                setSaving(true)
-                setError('')
-                try {
-                  await acceptAssignment(order.assignmentId)
-                  await load()
-                } catch (requestError) {
-                  setError(
-                    requestError.response?.data?.message ||
-                      requestError.message ||
-                      'Could not accept this job'
-                  )
-                } finally {
-                  setSaving(false)
-                }
-              }}
-              className='inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
-            >
-              {saving ? 'Accepting…' : 'Accept first'}
-            </button>
-          )}
-          {order.canStartDelivery && (
-            <button
-              type='button'
-              disabled={saving}
-              onClick={() => run(startDeliveryOrder)}
-              className='inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
-            >
-              <FiTruck aria-hidden='true' className='size-4' />
-              {saving ? 'Updating…' : 'Start out for delivery'}
-            </button>
-          )}
-          {order.canMarkDelivered && (
-            <button
-              type='button'
-              disabled={saving}
-              onClick={() => run(completeDeliveryOrder)}
-              className='inline-flex min-h-11 items-center gap-2 bg-ok px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:opacity-90 disabled:opacity-60'
-            >
-              <FiCheckCircle aria-hidden='true' className='size-4' />
-              {saving ? 'Updating…' : 'Mark delivered'}
-            </button>
-          )}
-        </div>
+        {byBarcode && (
+          <div className='mt-5 flex flex-wrap gap-2'>
+            {order.canMarkShipped && (
+              <button
+                type='button'
+                disabled={saving}
+                onClick={() => setNotNow(false)}
+                className='inline-flex min-h-11 items-center gap-2 bg-ok px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:opacity-90 disabled:opacity-60'
+              >
+                <FiTruck aria-hidden='true' className='size-4' />
+                Mark as shipped
+              </button>
+            )}
+            {order.canAcceptAssignment && order.assignmentId && (
+              <button
+                type='button'
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true)
+                  setError('')
+                  try {
+                    await acceptAssignment(order.assignmentId)
+                    await load()
+                  } catch (requestError) {
+                    setError(
+                      requestError.response?.data?.message ||
+                        requestError.message ||
+                        'Could not accept this job'
+                    )
+                  } finally {
+                    setSaving(false)
+                  }
+                }}
+                className='inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
+              >
+                {saving ? 'Accepting…' : 'Accept first'}
+              </button>
+            )}
+            {order.canStartDelivery && (
+              <button
+                type='button'
+                disabled={saving}
+                onClick={() => run(startDeliveryOrder)}
+                className='inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
+              >
+                <FiTruck aria-hidden='true' className='size-4' />
+                {saving ? 'Updating…' : 'Start out for delivery'}
+              </button>
+            )}
+            {order.canMarkDelivered && (
+              <button
+                type='button'
+                disabled={saving}
+                onClick={() => run(completeDeliveryOrder)}
+                className='inline-flex min-h-11 items-center gap-2 bg-ok px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:opacity-90 disabled:opacity-60'
+              >
+                <FiCheckCircle aria-hidden='true' className='size-4' />
+                {saving ? 'Updating…' : 'Mark delivered'}
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
-      {order.canMarkShipped && !notNow && (
+      {byBarcode && order.canMarkShipped && !notNow && (
         <ShippedConfirm
           order={order}
           saving={saving}
