@@ -271,7 +271,8 @@ export const openDeliveryJob = async (
     estimatedDeliveryAt: order.estimatedDeliveryAt || null,
     packageCount,
     totalPaise: order.totalPaise || 0,
-    codPaise: 0,
+    // Collect cash only for COD orders
+    codPaise: order.paymentMethod === 'cod' ? order.totalPaise || 0 : 0,
     shippingAddress: order.shippingAddress,
     items
   }

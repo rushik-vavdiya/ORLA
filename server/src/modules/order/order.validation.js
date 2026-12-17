@@ -8,6 +8,8 @@ export const createOrderSchema = z.object({
       /^[0-9a-fA-F]{24}$/,
       "Invalid address ID"
     ),
+  // Checkout: cash on delivery places the order now; online uses /payments/checkout/*
+  paymentMethod: z.enum(['cod', 'razorpay']).default('cod')
 });
 
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { FiGrid, FiHeart, FiLock, FiLogOut, FiMapPin, FiPackage, FiStar, FiUser } from 'react-icons/fi'
+import { FiCreditCard, FiGrid, FiHeart, FiLock, FiLogOut, FiMapPin, FiPackage, FiStar, FiUser } from 'react-icons/fi'
 import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
@@ -27,6 +27,7 @@ const navigation = [
     title: 'Shopping',
     items: [
       { label: 'My orders', to: `${BASE}/orders`, icon: FiPackage },
+      { label: 'Payments', to: `${BASE}/payments`, icon: FiCreditCard },
       { label: 'Write a review', to: `${BASE}/reviews`, icon: FiStar },
       { label: 'Followed stores', to: `${BASE}/following`, icon: FiHeart }
     ]

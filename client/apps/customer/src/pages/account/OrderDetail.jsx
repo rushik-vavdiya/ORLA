@@ -7,6 +7,7 @@ import { cancelOrderThunk, getOrderByIdThunk } from '@shared/redux/thunks/orders
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { formatDateTime } from '@shared/utils/format.js'
 import { estimatedDeliveryLabel } from '@shared/utils/delivery.js'
+import { payOrderWithRazorpay } from '@shared/utils/payOrder.js'
 import { CANCELLABLE, STATUS_STYLES, TRACK_STEPS, formatPrice } from './orderStatus.js'
 
 const Card = ({ title, children }) => (
@@ -107,10 +108,12 @@ const Tracker = ({ status }) => {
 const OrderDetail = () => {
   const { orderId } = useParams()
   const dispatch = useDispatch()
+  const user = useSelector(state => state.auth.user)
   const { order: stored, loading, error } = useSelector(state => state.orders)
   const [loaded, setLoaded] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [message, setMessage] = useState('')
+  const [paying, setPaying] = useState(false)
 
   useEffect(() => {
     setLoaded(false)
@@ -128,6 +131,26 @@ const OrderDetail = () => {
     const result = await dispatch(cancelOrderThunk(orderId))
     setConfirming(false)
     if (result.error) setMessage(result.payload || 'Could not cancel this order')
+  }
+
+  const handlePay = async () => {
+    setPaying(true)
+    setMessage('')
+
+    try {
+      await payOrderWithRazorpay(orderId, { name: user?.name, email: user?.email })
+      await dispatch(getOrderByIdThunk(orderId))
+    } catch (requestError) {
+      if (requestError.message !== 'Payment cancelled') {
+        setMessage(
+          requestError.response?.data?.message ||
+            requestError.message ||
+            'Payment failed'
+        )
+      }
+    } finally {
+      setPaying(false)
+    }
   }
 
   const back = (
@@ -229,6 +252,26 @@ const OrderDetail = () => {
                 <dt className='text-ink-soft'>Payment</dt>
                 <dd className='capitalize'>{order.paymentStatus}</dd>
               </div>
+              {order.paymentStatus === 'pending' &&
+                order.orderStatus !== 'cancelled' &&
+                order.orderStatus !== 'returned' && (
+                  <button
+                    type='button'
+                    disabled={paying || loading}
+                    onClick={handlePay}
+                    className='mt-2 min-h-11 w-full bg-ink text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
+                  >
+                    {paying ? 'Opening Razorpay…' : 'Pay with Razorpay'}
+                  </button>
+                )}
+              {order.paymentStatus === 'paid' && (
+                <Link
+                  to='/profile/payments'
+                  className='mt-2 inline-flex text-sm font-semibold text-clay hover:underline'
+                >
+                  View payment history
+                </Link>
+              )}
             </dl>
           </Card>
 

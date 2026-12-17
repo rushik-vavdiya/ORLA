@@ -289,16 +289,56 @@ const buildOrderItemsFromCart = async (cart, session) => {
   return { orderItems, subtotalPaise }
 }
 
+// Reads cart + address and returns the money totals used at checkout / Razorpay.
+export const getCheckoutQuote = async ({ userId, addressId, session = null }) => {
+  const cartQuery = Cart.findOne({ user: userId })
+  const cart = session ? await cartQuery.session(session) : await cartQuery
+
+  if (!cart || cart.items.length === 0) {
+    throw new ApiError(400, 'Your cart is empty')
+  }
+
+  const address = await getUserAddress({ addressId, userId, session })
+  const { orderItems, subtotalPaise } = await buildOrderItemsFromCart(cart, session)
+
+  if (orderItems.length === 0) {
+    throw new ApiError(400, 'The items in your cart are no longer available')
+  }
+
+  return {
+    cart,
+    address,
+    orderItems,
+    subtotalPaise,
+    shippingFeePaise: SHIPPING_FEE_PAISE,
+    totalPaise: subtotalPaise + SHIPPING_FEE_PAISE
+  }
+}
+
 // Creates an order from the user's cart and clears the cart.
-export const createOrder = async ({ userId, addressId }) => {
-  const session = await mongoose.startSession()
+// COD: paymentMethod=cod, paymentStatus=pending (pay on delivery).
+// Razorpay (after successful Checkout): paymentMethod=razorpay, paymentStatus=paid.
+export const createOrder = async ({
+  userId,
+  addressId,
+  paymentMethod = 'cod',
+  paymentStatus,
+  session: outerSession = null
+}) => {
+  if (!['cod', 'razorpay'].includes(paymentMethod)) {
+    throw new ApiError(400, 'Invalid payment method')
+  }
 
-  const createdOrder = await runInTransaction(session, async () => {
-    const cart = await Cart.findOne({ user: userId }).session(session)
+  // Online checkout must only create an order after Razorpay verify
+  if (paymentMethod === 'razorpay' && paymentStatus !== 'paid') {
+    throw new ApiError(400, 'Pay online first, then the order is created')
+  }
 
-    if (!cart || cart.items.length === 0) {
-      throw new ApiError(400, 'Your cart is empty')
-    }
+  const resolvedPaymentStatus =
+    paymentStatus || (paymentMethod === 'cod' ? 'pending' : 'paid')
+
+  const run = async session => {
+    const quote = await getCheckoutQuote({ userId, addressId, session })
 
     const user = await User.findOne({ _id: userId, status: 'active' })
       .select('name email')
@@ -308,33 +348,36 @@ export const createOrder = async ({ userId, addressId }) => {
       throw new ApiError(404, 'User not found')
     }
 
-    const address = await getUserAddress({ addressId, userId, session })
-    const { orderItems, subtotalPaise } = await buildOrderItemsFromCart(cart, session)
-
-    if (orderItems.length === 0) {
-      throw new ApiError(400, 'The items in your cart are no longer available')
-    }
-
     const newOrderData = {
       orderNumber: generateOrderNumber(),
       user: userId,
-      items: orderItems,
-      shippingAddress: copyShippingAddress(address),
-      subtotalPaise,
-      shippingFeePaise: SHIPPING_FEE_PAISE,
+      items: quote.orderItems,
+      shippingAddress: copyShippingAddress(quote.address),
+      subtotalPaise: quote.subtotalPaise,
+      shippingFeePaise: quote.shippingFeePaise,
       estimatedDeliveryAt: getEstimatedDeliveryAt(),
-      totalPaise: subtotalPaise + SHIPPING_FEE_PAISE,
+      totalPaise: quote.totalPaise,
       orderStatus: 'pending',
-      paymentStatus: 'pending'
+      paymentStatus: resolvedPaymentStatus,
+      paymentMethod
     }
 
     const [order] = await Order.create([newOrderData], { session })
 
-    cart.items = []
-    await cart.save({ session })
+    quote.cart.items = []
+    await quote.cart.save({ session })
 
     return serializeOrder(order)
-  })
+  }
+
+  let createdOrder
+
+  if (outerSession) {
+    createdOrder = await run(outerSession)
+  } else {
+    const session = await mongoose.startSession()
+    createdOrder = await runInTransaction(session, () => run(session))
+  }
 
   // Tell the sellers about the new order
   await announceOrder(createdOrder)

@@ -1,6 +1,7 @@
 import {
   FiBox,
   FiBriefcase,
+  FiCreditCard,
   FiGrid,
   FiLayout,
   FiMail,
@@ -33,6 +34,7 @@ export const adminNavigation = [
     title: 'Sales',
     items: [
       { label: 'Orders', to: `${ADMIN_BASE_PATH}/orders`, icon: FiShoppingCart },
+      { label: 'Payments', to: `${ADMIN_BASE_PATH}/payments`, icon: FiCreditCard },
       { label: 'Customers', to: `${ADMIN_BASE_PATH}/customers`, icon: FiUsers },
       // badge: the name of the count to show next to the link (see AdminSidebar)
       { label: 'Sellers', to: `${ADMIN_BASE_PATH}/sellers`, icon: FiBriefcase, badge: 'pendingSellers' },

@@ -6,10 +6,12 @@ import {
   FiBriefcase,
   FiCheck,
   FiCheckCircle,
+  FiCreditCard,
   FiHome,
   FiLock,
   FiMapPin,
-  FiShoppingBag
+  FiShoppingBag,
+  FiTruck
 } from 'react-icons/fi'
 import {
   FaCcAmex,
@@ -31,7 +33,9 @@ import {
 import { getAddressesThunk } from '@shared/redux/thunks/address.thunk.js'
 import { getCartThunk } from '@shared/redux/thunks/cart.thunk.js'
 import { createOrderThunk } from '@shared/redux/thunks/orders.thunk.js'
+import { setPlacedOrder } from '@shared/redux/slices/orders.slice.js'
 import { resizedImage } from '@shared/utils/image.js'
+import { payCheckoutWithRazorpay } from '@shared/utils/payOrder.js'
 
 const SHIPPING_FEE_PAISE = 6000 // ₹60
 
@@ -137,6 +141,7 @@ const ProductLine = ({ item }) => {
 
 const PlaceOrder = () => {
   const dispatch = useDispatch()
+  const user = useSelector(state => state.auth.user)
   const { items: cartItems, subtotalPaise, loading: cartLoading, error: cartError } =
     useSelector(state => state.cart)
   const { items: addresses, loading: addressLoading, error: addressError } =
@@ -144,6 +149,9 @@ const PlaceOrder = () => {
   const { order, loading: orderLoading, error: orderError } =
     useSelector(state => state.orders)
   const [selectedAddressId, setSelectedAddressId] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('cod') // cod | razorpay
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   useEffect(() => {
     dispatch(getAddressesThunk())
@@ -157,19 +165,59 @@ const PlaceOrder = () => {
     if (defaultAddress) setSelectedAddressId(defaultAddress._id)
   }, [addresses, selectedAddressId])
 
-  const handlePlaceOrder = async event => {
+  const handleSubmit = async event => {
     event.preventDefault()
-    if (!selectedAddressId || cartItems.length === 0) return
+    if (!selectedAddressId || cartItems.length === 0 || submitting) return
 
-    const result = await dispatch(createOrderThunk({ addressId: selectedAddressId }))
-    if (!result.error) dispatch(getCartThunk())
+    setSubmitting(true)
+    setSubmitError('')
+
+    try {
+      if (paymentMethod === 'cod') {
+        const result = await dispatch(
+          createOrderThunk({ addressId: selectedAddressId, paymentMethod: 'cod' })
+        )
+        if (result.error) {
+          setSubmitError(result.payload || 'Could not place order')
+          return
+        }
+        dispatch(getCartThunk())
+        return
+      }
+
+      // Online: Razorpay first, then the server creates the order
+      const result = await payCheckoutWithRazorpay(selectedAddressId, {
+        name: user?.name,
+        email: user?.email
+      })
+      if (result?.order) dispatch(setPlacedOrder(result.order))
+      await dispatch(getCartThunk())
+    } catch (requestError) {
+      if (requestError.message !== 'Payment cancelled') {
+        setSubmitError(
+          requestError.response?.data?.message ||
+            requestError.message ||
+            'Could not complete checkout'
+        )
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const loading = cartLoading || addressLoading
   const total = formatPrice((subtotalPaise + SHIPPING_FEE_PAISE) / 100)
-  const placeDisabled = orderLoading || !selectedAddressId
+  const placeDisabled = submitting || orderLoading || !selectedAddressId
   const totalUnits = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const selectedAddress = addresses.find(address => address._id === selectedAddressId)
+  const confirmLabel =
+    paymentMethod === 'cod'
+      ? submitting || orderLoading
+        ? 'Placing order…'
+        : 'Place COD order'
+      : submitting
+        ? 'Opening Razorpay…'
+        : 'Pay online'
 
   return (
     <>
@@ -184,7 +232,7 @@ const PlaceOrder = () => {
             </p>
             <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-2'>
               <h1 className='font-display text-[clamp(30px,4.2vw,52px)] font-semibold leading-none tracking-[-0.045em]'>
-                Place your order
+                Review & pay
                 <span className='text-clay'>.</span>
               </h1>
               <p className='inline-flex items-center gap-2 text-xs text-ink-soft'>
@@ -198,22 +246,40 @@ const PlaceOrder = () => {
 
         <Container size='narrow' className='mt-6 grid gap-5 sm:mt-10 sm:gap-6'>
           {order && (
-            <div role='status' className='flex items-start gap-4 rounded-2xl border border-ok/30 bg-ok/5 p-5 sm:p-6'>
+            <div role='status' className='flex flex-col gap-4 rounded-2xl border border-ok/30 bg-ok/5 p-5 sm:flex-row sm:items-start sm:p-6'>
               <span className='grid size-10 shrink-0 place-items-center rounded-full bg-ok/10'>
                 <FiCheckCircle aria-hidden='true' className='size-5 text-ok' />
               </span>
-              <div>
+              <div className='min-w-0 flex-1'>
                 <p className='font-semibold'>Order {order.orderNumber} placed successfully.</p>
                 <p className='mt-1 text-sm text-ink-soft'>
-                  Your order is now pending confirmation.
+                  {order.paymentMethod === 'razorpay' || order.paymentStatus === 'paid'
+                    ? 'Payment received via Razorpay. Thank you.'
+                    : 'Cash on delivery — pay when your order arrives.'}
                 </p>
+                <div className='mt-4 flex flex-wrap gap-4'>
+                  <Link
+                    to='/profile/orders'
+                    className='inline-flex text-sm font-semibold text-clay hover:underline'
+                  >
+                    View your orders
+                  </Link>
+                  {(order.paymentMethod === 'razorpay' || order.paymentStatus === 'paid') && (
+                    <Link
+                      to='/profile/payments'
+                      className='inline-flex text-sm font-semibold text-clay hover:underline'
+                    >
+                      View payment history
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
-          {(cartError || addressError || orderError) && (
+          {(cartError || addressError || orderError || submitError) && (
             <p role='alert' className='rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
-              {cartError || addressError || orderError}
+              {cartError || addressError || orderError || submitError}
             </p>
           )}
 
@@ -245,7 +311,7 @@ const PlaceOrder = () => {
           )}
 
           {!loading && cartItems.length > 0 && (
-            <form onSubmit={handlePlaceOrder} className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8'>
+            <form onSubmit={handleSubmit} className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8'>
               <div className='grid min-w-0 gap-6'>
               <section aria-labelledby='delivery-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm'>
                 <SectionHead id='delivery-heading' number='1' title='Delivery address'>
@@ -350,10 +416,68 @@ const PlaceOrder = () => {
                   {cartItems.map(item => <ProductLine key={item.itemId} item={item} />)}
                 </ul>
               </section>
+
+              <section aria-labelledby='payment-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm'>
+                <SectionHead id='payment-heading' number='3' title='Payment method' />
+                <fieldset className='grid gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-7'>
+                  <legend className='sr-only'>Choose how to pay</legend>
+                  {[
+                    {
+                      value: 'cod',
+                      title: 'Cash on delivery',
+                      hint: 'Pay in cash when the order arrives',
+                      Icon: FiTruck
+                    },
+                    {
+                      value: 'razorpay',
+                      title: 'Pay online',
+                      hint: 'UPI, card, or netbanking via Razorpay',
+                      Icon: FiCreditCard
+                    }
+                  ].map(option => {
+                    const selected = paymentMethod === option.value
+                    const Icon = option.Icon
+                    return (
+                      <label
+                        key={option.value}
+                        className={`relative flex cursor-pointer flex-col gap-2 rounded-xl border p-4 transition-all has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clay sm:p-5 ${
+                          selected
+                            ? 'border-ink bg-ivory ring-1 ring-ink'
+                            : 'border-line hover:border-ink/50'
+                        }`}
+                      >
+                        <input
+                          type='radio'
+                          name='paymentMethod'
+                          value={option.value}
+                          checked={selected}
+                          onChange={() => setPaymentMethod(option.value)}
+                          className='sr-only'
+                        />
+                        <div className='flex items-center justify-between gap-3'>
+                          <span className={`grid size-8 place-items-center rounded-full ${selected ? 'bg-white' : 'bg-ivory'}`}>
+                            <Icon aria-hidden='true' className='size-4' />
+                          </span>
+                          <span
+                            aria-hidden='true'
+                            className={`grid size-5 shrink-0 place-items-center rounded-full border transition-colors ${
+                              selected ? 'border-ink bg-ink text-ivory' : 'border-ink/30 bg-white'
+                            }`}
+                          >
+                            {selected && <FiCheck className='size-3' />}
+                          </span>
+                        </div>
+                        <span className='text-[15px] font-semibold'>{option.title}</span>
+                        <span className='text-xs leading-relaxed text-ink-soft'>{option.hint}</span>
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              </section>
               </div>
 
               <aside aria-labelledby='summary-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm lg:sticky lg:top-28'>
-                <SectionHead id='summary-heading' number='3' title='Order summary' />
+                <SectionHead id='summary-heading' number='4' title='Order summary' />
 
                 <div className='p-4 sm:p-7'>
                   {selectedAddress && (
@@ -395,12 +519,18 @@ const PlaceOrder = () => {
                     </div>
                   </dl>
 
+                  <p className='mt-4 text-xs leading-relaxed text-ink-soft'>
+                    {paymentMethod === 'cod'
+                      ? 'Your order will be created now. Pay cash on delivery.'
+                      : 'Razorpay will open next. Your order is created only after payment succeeds.'}
+                  </p>
+
                   <button
                     type='submit'
                     disabled={placeDisabled}
                     className='mt-5 hidden min-h-14 w-full items-center justify-between rounded-full bg-ink px-7 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors duration-300 hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex'
                   >
-                    <span>{orderLoading ? 'Placing order…' : 'Place order'}</span>
+                    <span>{confirmLabel}</span>
                     <FiArrowRight aria-hidden='true' className='size-4' />
                   </button>
 
@@ -433,7 +563,7 @@ const PlaceOrder = () => {
                     disabled={placeDisabled}
                     className='inline-flex min-h-12 flex-1 items-center justify-between rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
                   >
-                    <span>{orderLoading ? 'Placing order…' : 'Place order'}</span>
+                    <span>{confirmLabel}</span>
                     <FiArrowRight aria-hidden='true' className='size-4' />
                   </button>
                 </div>

@@ -198,6 +198,13 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ['pending', 'paid', 'failed', 'refunded'],
       default: 'pending'
+    },
+
+    // How the customer chose to pay at checkout
+    paymentMethod: {
+      type: String,
+      enum: ['cod', 'razorpay'],
+      default: 'cod'
     }
   },
   {

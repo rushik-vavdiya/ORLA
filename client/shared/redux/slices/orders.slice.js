@@ -37,7 +37,19 @@ const updateOrder = (state, order) => {
 const ordersSlice = createSlice({
   name: 'orders',
   initialState,
-  reducers: {},
+  reducers: {
+    // After online checkout verify creates the order outside createOrderThunk
+    setPlacedOrder: (state, action) => {
+      state.order = action.payload
+      state.error = null
+      if (action.payload) {
+        const orderId = getOrderId(action.payload)
+        const index = state.orders.findIndex(item => getOrderId(item) === orderId)
+        if (index === -1) state.orders.unshift(action.payload)
+        else state.orders[index] = action.payload
+      }
+    }
+  },
   extraReducers: builder => {
     builder
       .addCase(createOrderThunk.pending, state => {
@@ -136,4 +148,5 @@ const ordersSlice = createSlice({
   }
 })
 
+export const { setPlacedOrder } = ordersSlice.actions
 export default ordersSlice.reducer

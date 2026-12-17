@@ -23,6 +23,7 @@ const NotFoundPage = lazyPage(() => import('./pages/store/NotFound.jsx'))
 const ProductPage = lazyPage(() => import('./pages/store/Product.jsx'))
 const Orders = lazyPage(() => import('./pages/account/Orders.jsx'))
 const OrderDetail = lazyPage(() => import('./pages/account/OrderDetail.jsx'))
+const Payments = lazyPage(() => import('./pages/account/Payments.jsx'))
 const Security = lazyPage(() => import('./pages/account/Security.jsx'))
 const Following = lazyPage(() => import('./pages/account/Following.jsx'))
 const ProfilePage = lazyPage(() => import('./pages/account/Profile.jsx'))
@@ -98,6 +99,7 @@ const App = () => {
             <Route path='details' element={<ProfileDetails />} />
             <Route path='orders' element={<Orders />} />
             <Route path='orders/:orderId' element={<OrderDetail />} />
+            <Route path='payments' element={<Payments />} />
             <Route path='security' element={<Security />} />
             <Route path='following' element={<Following />} />
             <Route path='addresses' element={<Addresses />} />

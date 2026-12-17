@@ -17,6 +17,7 @@ const EmailTemplates = lazyPage(() => import('../pages/EmailTemplates.jsx'))
 const EmailTemplateEditor = lazyPage(() => import('../pages/EmailTemplateEditor.jsx'))
 const ComingSoonPage = lazyPage(() => import('../pages/AdminComingSoonPage.jsx'))
 const AdminOrdersPage = lazyPage(() => import('../pages/AdminOrdersPage.jsx'))
+const AdminPaymentsPage = lazyPage(() => import('../pages/AdminPaymentsPage.jsx'))
 
 // Everything under /admin. Add a page: create it in ./pages, add a <Route>
 // below, and add its link to ./config/navigation.js.
@@ -31,6 +32,7 @@ const AdminRoutes = () => (
     >
       <Route index element={<DashboardPage />} />
       <Route path='orders' element={<AdminOrdersPage />} />
+      <Route path='payments' element={<AdminPaymentsPage />} />
       <Route path='categories' element={<GetAllCategories />} />
       <Route path='customers' element={<GetAllUsers />} />
       <Route path='reviews' element={<GetAllReviews />} />

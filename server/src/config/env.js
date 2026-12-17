@@ -25,6 +25,15 @@ const envSchema = z.object({
   MAIL_PASSWORD: z.string().min(1).optional(),
   MAIL_FROM_EMAIL: z.string().email().optional(),
   MAIL_FROM_NAME: z.string().min(1).optional(),
+  // Razorpay (optional — server starts without them; payment APIs need both)
+  RAZORPAY_KEY_ID: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).optional()
+  ),
+  RAZORPAY_KEY_SECRET: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().min(1).optional()
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

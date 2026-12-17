@@ -17,6 +17,7 @@ import addressRoutes from '../modules/address/address.routes.js'
 import adminRoutes from '../modules/admin/admin.routes.js'
 import contactRoutes from '../modules/contact/contact.routes.js'
 import newsletterRoutes from '../modules/newsletter/newsletter.routes.js'
+import paymentRoutes from '../modules/payment/payment.routes.js'
 
 const router = Router()
 
@@ -37,5 +38,6 @@ router.use('/addresses', addressRoutes)
 router.use('/admin', adminRoutes)
 router.use('/contacts', contactRoutes)
 router.use('/newsletter', newsletterRoutes)
+router.use('/payments', paymentRoutes)
 
 export default router
