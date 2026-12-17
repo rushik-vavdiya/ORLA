@@ -1,11 +1,12 @@
 import mongoose from 'mongoose'
 import Seller from '../seller/seller.model.js'
 import DeliveryAssignment from '../delivery/assignment.model.js'
+import DeliveryPartner from '../delivery/delivery.model.js'
 import { areaRoom, sendLive } from '../../config/socket.js'
 import Order from './order.model.js'
 
 // Call this AFTER an order was saved. It tells everyone who looks at the order:
-// the customer, the sellers, the admins and the delivery partners of that area.
+// the customer, the sellers, the admins, the assigned rider, and partners in that area.
 // A live message that fails must never break the real request, so errors are only logged.
 export const announceOrder = async order => {
   try {
@@ -15,7 +16,10 @@ export const announceOrder = async order => {
       status: order.orderStatus
     }
 
-    sendLive(`user:${order.user}`, message)
+    // Customer (order.user may be an ObjectId or a populated user)
+    const customerId = order.user?._id || order.user
+    if (customerId) sendLive(`user:${customerId}`, message)
+
     sendLive('admins', message)
 
     const sellerIds = []
@@ -31,15 +35,24 @@ export const announceOrder = async order => {
       .lean()
 
     for (const seller of sellers) {
-      sendLive(`user:${seller.user}`, message)
+      if (seller.user) sendLive(`user:${seller.user}`, message)
     }
 
     const job = await DeliveryAssignment.findOne({ order: order._id })
-      .select('cityNorm stateNorm countryNorm')
+      .select('cityNorm stateNorm countryNorm acceptedBy')
       .lean()
 
-    if (job) {
+    if (!job) return
+
+    // Every partner covering this seller city/state/country
+    if (job.cityNorm && job.stateNorm && job.countryNorm) {
       sendLive(areaRoom(job.cityNorm, job.stateNorm, job.countryNorm), message)
+    }
+
+    // The rider who already accepted the job (scan → shipped / delivered)
+    if (job.acceptedBy) {
+      const partner = await DeliveryPartner.findById(job.acceptedBy).select('user').lean()
+      if (partner?.user) sendLive(`user:${partner.user}`, message)
     }
   } catch (error) {
     console.error('Live update failed:', error.message)

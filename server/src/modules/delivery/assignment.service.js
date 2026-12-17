@@ -458,16 +458,14 @@ export const getJob = async (partner, assignmentId) => {
         'This job is outside your coverage area (seller location)'
       )
     }
-    return formatAssignment(row)
-  }
-
-  if (String(row.acceptedBy) !== String(partner._id)) {
+  } else if (String(row.acceptedBy) !== String(partner._id)) {
     throw new ApiError(
       403,
       'This assignment belongs to another delivery partner'
     )
   }
 
+  // Always attach the live order status (needed after scan → shipped)
   const [assignment] = await addOrderStatus([row])
   return assignment
 }

@@ -37,6 +37,13 @@ const getUserFromToken = async token => {
   return user
 }
 
+// Same place fields used when matching jobs (city + state + country)
+const partnerArea = partner => ({
+  city: partner.city,
+  state: partner.address?.state || partner.state,
+  country: partner.address?.country || partner.country
+})
+
 // Puts a connected person in the rooms that match their role
 const joinRooms = async (socket, user) => {
   // Everyone gets their own room (customer, seller and delivery partner)
@@ -47,10 +54,18 @@ const joinRooms = async (socket, user) => {
   }
 
   if (user.role === 'delivery') {
-    const partner = await DeliveryPartner.findOne({ user: user._id, approvalStatus: 'approved' })
+    const partner = await DeliveryPartner.findOne({
+      user: user._id,
+      approvalStatus: 'approved'
+    }).lean()
 
-    if (partner && partner.address) {
-      socket.join(areaRoom(partner.city, partner.address.state, partner.address.country))
+    if (!partner) return
+
+    const area = partnerArea(partner)
+
+    // Join whenever city/state/country are set — same rules as job matching
+    if (cleanPlace(area.city) && cleanPlace(area.state) && cleanPlace(area.country)) {
+      socket.join(areaRoom(area.city, area.state, area.country))
     }
   }
 }

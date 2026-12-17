@@ -8,6 +8,7 @@ import {
   FiTruck,
   FiXCircle
 } from 'react-icons/fi'
+import { useLive } from '@shared/hooks/useLive.js'
 import StatusPill from '@shared/components/panel/StatusPill.jsx'
 import { acceptAssignment } from '@shared/api/delivery.api.js'
 import {
@@ -67,6 +68,9 @@ const DeliveryScanResultPage = () => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId])
+
+  // Shipped / out for delivery / delivered from this or another screen
+  useLive(load)
 
   const run = async action => {
     setSaving(true)

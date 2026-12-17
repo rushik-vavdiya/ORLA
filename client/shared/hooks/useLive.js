@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { getAccessToken } from '../api/client.js'
 import { getSocket } from '../utils/socket.js'
 
 // Runs `reload` whenever the server says something changed (an order moved on,
@@ -31,6 +32,11 @@ export const useLive = reload => {
       socket.on('live:update', onUpdate)
       // After a lost connection, load again so nothing that happened meanwhile is missed
       socket.io.on('reconnect', onUpdate)
+
+      // Socket starts with autoConnect: false — connect if signed in and idle
+      if (getAccessToken() && !liveSocket.connected) {
+        liveSocket.connect()
+      }
     })
 
     return () => {
