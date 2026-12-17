@@ -16,7 +16,7 @@ import {
   FaGooglePay,
   FaLock
 } from 'react-icons/fa6'
-import { getSwatchColor } from '../../utils/colorSwatch.js'
+import { getSwatchColor } from '@shared/utils/colorSwatch.js'
 
 const PAYMENT_ICONS = [
   { Icon: FaCcVisa, label: 'Visa', color: '#1A1F71' },

@@ -5,20 +5,9 @@ import cloudinary from '../../config/cloudinary.js'
 // Browsers cannot show these, so Cloudinary saves them as JPG
 const SAVE_AS_JPG = ['image/heic', 'image/heif', 'image/tiff', 'image/bmp']
 
-// Uploads a file to Cloudinary and returns { url, publicId }.
-// resourceType is 'image' or 'video'.
-export const uploadToCloudinary = async (buffer, folder, resourceType = 'image') => {
-  const detected = await fileTypeFromBuffer(buffer)
-
-  // Cloudinary answers with a callback, so we wrap it in a Promise to use await
+// Wraps Cloudinary's callback upload in a Promise
+const uploadBufferToCloudinary = (buffer, options) => {
   return new Promise((resolve, reject) => {
-    const options = { folder: folder, resource_type: resourceType }
-
-    if (SAVE_AS_JPG.includes(detected?.mime)) {
-      options.format = 'jpg'
-    }
-
-    // This function runs when the upload is finished
     const onFinish = (error, result) => {
       if (error) {
         reject(error)
@@ -35,12 +24,23 @@ export const uploadToCloudinary = async (buffer, folder, resourceType = 'image')
 
     const uploadStream = cloudinary.uploader.upload_stream(options, onFinish)
 
-    // Send the file to Cloudinary
     Readable.from(buffer).pipe(uploadStream)
   })
 }
 
-// Deletes a file from Cloudinary
+// Uploads a file to Cloudinary and returns { url, publicId }
+export const uploadToCloudinary = async (buffer, folder, resourceType = 'image') => {
+  const detected = await fileTypeFromBuffer(buffer)
+  const options = { folder: folder, resource_type: resourceType }
+
+  if (SAVE_AS_JPG.includes(detected?.mime)) {
+    options.format = 'jpg'
+  }
+
+  return uploadBufferToCloudinary(buffer, options)
+}
+
+// Deletes a file from Cloudinary when publicId is set
 export const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   if (!publicId) {
     return null

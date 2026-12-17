@@ -5,7 +5,9 @@ import InfoPage, { Accent, Eyebrow } from '../../layouts/InfoPage.jsx'
 import Container from '../../components/common/Container.jsx'
 import Reveal from '../../components/common/Reveal.jsx'
 import { submitContactMessage } from '@shared/api/contact.api.js'
-import tailoringFlatlayImage from '@shared/assets/images/tailoring-flatlay.webp'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const tailoringFlatlayImage = siteImages['tailoring-flatlay']
 
 const fieldClass =
   'mt-2 min-h-12 w-full border border-line bg-ivory px-4 py-3 text-[14px] normal-case tracking-normal text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-soft/55 focus:border-clay focus:ring-2 focus:ring-clay/15'
@@ -17,7 +19,7 @@ const emptyForm = { name: '', email: '', whatsappNumber: '', about: '', message:
 const topics = [
   { icon: FiPackage, title: 'An order', text: 'Questions about delivery, returns or an item you have ordered.', to: '/shipping', cta: 'Shipping info' },
   { icon: FiHelpCircle, title: 'Quick answers', text: 'Common questions about shopping and your account.', to: '/faq', cta: 'Visit the FAQs' },
-  { icon: FiShoppingBag, title: 'Selling on ORLA', text: 'Apply to bring your independent label to ORLA.', to: '/become-a-seller', cta: 'Sell on ORLA' }
+  { icon: FiShoppingBag, title: 'Selling on ORLA', text: 'Apply to bring your independent label to ORLA.', to: '/sell-on-orla', cta: 'Sell on ORLA' }
 ]
 
 const helpLinks = [

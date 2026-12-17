@@ -8,42 +8,54 @@ import {
 
 const MAX_IMAGES = 10
 
-export const addProductImage = async ({ productId, sellerId, file, altText = '' }) => {
+// Loads a seller-owned product that is allowed to receive new images.
+const findProductForImageUpload = async (productId, sellerId) => {
   const product = await Product.findOne({
     _id: productId,
     seller: sellerId,
-    status: mongoose.trusted({ $ne: 'archived' }) // $ne = not equal
+    status: mongoose.trusted({ $ne: 'archived' })
   })
 
   if (!product) {
     throw new ApiError(404, 'Product not found')
   }
 
-  if (product.images.length >= MAX_IMAGES) {
-    throw new ApiError(400, 'Maximum 10 images allowed')
-  }
+  return product
+}
 
-  const image = await uploadToCloudinary(file.buffer, 'markethub/products')
-
+// Appends one image to the product document and rolls back Cloudinary on save failure.
+const appendImageAndSave = async (product, cloudinaryImage, altText) => {
   try {
     product.images.push({
-      url: image.url,
-      publicId: image.publicId,
+      url: cloudinaryImage.url,
+      publicId: cloudinaryImage.publicId,
       altText: altText,
       position: product.images.length
     })
 
     await product.save()
   } catch (error) {
-    // Saving failed, so remove the uploaded file
     try {
-      await deleteFromCloudinary(image.publicId)
+      await deleteFromCloudinary(cloudinaryImage.publicId)
     } catch {
       // Ignore cleanup failure
     }
 
     throw error
   }
+}
+
+// Uploads a new image for a seller product and returns the updated images array.
+export const addProductImage = async ({ productId, sellerId, file, altText = '' }) => {
+  const product = await findProductForImageUpload(productId, sellerId)
+
+  if (product.images.length >= MAX_IMAGES) {
+    throw new ApiError(400, 'Maximum 10 images allowed')
+  }
+
+  const cloudinaryImage = await uploadToCloudinary(file.buffer, 'markethub/products')
+
+  await appendImageAndSave(product, cloudinaryImage, altText)
 
   return product.images
 }

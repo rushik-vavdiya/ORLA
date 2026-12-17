@@ -133,11 +133,23 @@ const CategoryShowcase = () => {
   }, [dispatch])
 
   useEffect(() => {
+    if (loading || categories.length === 0) return undefined
+
+    // Only fetch a fallback photo when the category group has no image of its own
+    const groupsNeedingFallback = groupNames.filter(name => {
+      const matches = categories.filter(
+        category => category.parent && category.name === name
+      )
+      return !matches.some(category => category.mainImage || category.bannerImage)
+    })
+
+    if (groupsNeedingFallback.length === 0) return undefined
+
     let isCurrent = true
 
     Promise.all(
-      groupNames.map(name =>
-        getAllProducts(1, 4, { category: name, sortBy: 'rating' })
+      groupsNeedingFallback.map(name =>
+        getAllProducts(1, 1, { category: name, sortBy: 'rating' })
           .then(response => {
             const products = response.data.data.products || []
             const image = products
@@ -154,7 +166,7 @@ const CategoryShowcase = () => {
     return () => {
       isCurrent = false
     }
-  }, [])
+  }, [categories, loading])
 
   const mainCategories = categories
     .filter(

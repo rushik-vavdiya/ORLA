@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Skeleton } from '../common/Skeleton.jsx'
 import { getReviewsThunk } from '@shared/redux/thunks/websiteReview.thunk.js'
-import reviewFallbackImage from '@shared/assets/images/camel-blazer.webp'
 import { resizedImage } from '@shared/utils/image.js'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const reviewFallbackImage = siteImages['camel-blazer']
 
 const showFallbackImage = event => {
   if (event.currentTarget.dataset.fallbackApplied) return

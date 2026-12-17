@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { A11y, Keyboard } from 'swiper/modules'
-import { Swiper, SwiperSlide } from 'swiper/react'
-import 'swiper/css'
+import { useSwiper } from '../../hooks/useSwiper.js'
 import { SkeletonImage } from '../common/Skeleton.jsx'
 import { resizedImage } from '@shared/utils/image.js'
 
 const ProductGallery = ({ images, title }) => {
+  const swiper = useSwiper()
   const [activeIndex, setActiveIndex] = useState(0)
   // Number of the zoomed photo, or null when none is zoomed
   const [zoomedIndex, setZoomedIndex] = useState(null)
@@ -152,54 +151,67 @@ const ProductGallery = ({ images, title }) => {
           isZoomed ? 'touch-none' : ''
         }`}
       >
-        <Swiper
-          modules={[A11y, Keyboard]}
-          onSwiper={swiper => {
-            swiperRef.current = swiper
-            setPerView(swiper.params.slidesPerView)
-          }}
-          onBreakpoint={swiper => setPerView(swiper.params.slidesPerView)}
-          breakpoints={hasMany ? { 1024: { slidesPerView: 2, spaceBetween: 12 } } : undefined}
-          onSlideChange={swiper => {
-            setActiveIndex(swiper.activeIndex)
-            thumbnailsRef.current?.children[swiper.activeIndex]?.scrollIntoView({
-              block: 'nearest'
-            })
-            closeZoom()
-          }}
-          allowTouchMove={!isZoomed}
-          keyboard={{ enabled: true, onlyInViewport: true }}
-          slidesPerView={1}
-          className='!absolute inset-0 size-full'
-          aria-label={`${title} images`}
-        >
-          {images.map((image, index) => (
-            <SwiperSlide
-              key={image._id || image.url}
-              onClick={event => handleImageClick(event, index)}
-              className={`!flex !h-full items-center justify-center overflow-hidden bg-stone ${
-                zoomedIndex === index ? 'cursor-zoom-out' : 'cursor-zoom-in'
-              }`}
-            >
-              <SkeletonImage
-                src={resizedImage(image.url, 2800)}
-                alt={image.altText || `${title}, image ${index + 1}`}
-                fetchPriority={index === 0 ? 'high' : undefined}
-                loading={index === 0 ? 'eager' : 'lazy'}
-                fade={false}
-                className={`size-full will-change-transform ${
-                  // Fill the box edge to edge; zooming shows the whole photo
-                  zoomedIndex === index ? 'object-contain' : 'object-cover'
+        {!swiper ? (
+          <div className='absolute inset-0'>
+            <SkeletonImage
+              src={resizedImage(images[0].url, 2800)}
+              alt={images[0].altText || `${title}, image 1`}
+              fetchPriority='high'
+              loading='eager'
+              fade={false}
+              className='size-full object-cover'
+            />
+          </div>
+        ) : (
+          <swiper.Swiper
+            modules={[swiper.A11y, swiper.Keyboard]}
+            onSwiper={instance => {
+              swiperRef.current = instance
+              setPerView(instance.params.slidesPerView)
+            }}
+            onBreakpoint={instance => setPerView(instance.params.slidesPerView)}
+            breakpoints={hasMany ? { 1024: { slidesPerView: 2, spaceBetween: 12 } } : undefined}
+            onSlideChange={instance => {
+              setActiveIndex(instance.activeIndex)
+              thumbnailsRef.current?.children[instance.activeIndex]?.scrollIntoView({
+                block: 'nearest'
+              })
+              closeZoom()
+            }}
+            allowTouchMove={!isZoomed}
+            keyboard={{ enabled: true, onlyInViewport: true }}
+            slidesPerView={1}
+            className='!absolute inset-0 size-full'
+            aria-label={`${title} images`}
+          >
+            {images.map((image, index) => (
+              <swiper.SwiperSlide
+                key={image._id || image.url}
+                onClick={event => handleImageClick(event, index)}
+                className={`!flex !h-full items-center justify-center overflow-hidden bg-stone ${
+                  zoomedIndex === index ? 'cursor-zoom-out' : 'cursor-zoom-in'
                 }`}
-                style={{
-                  transform: zoomedIndex === index ? 'scale(2)' : 'scale(1)',
-                  transition: 'transform 280ms ease-out',
-                  transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`
-                }}
-              />
-            </SwiperSlide>
-          ))}
-        </Swiper>
+              >
+                <SkeletonImage
+                  src={resizedImage(image.url, 2800)}
+                  alt={image.altText || `${title}, image ${index + 1}`}
+                  fetchPriority={index === 0 ? 'high' : undefined}
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  fade={false}
+                  className={`size-full will-change-transform ${
+                    // Fill the box edge to edge; zooming shows the whole photo
+                    zoomedIndex === index ? 'object-contain' : 'object-cover'
+                  }`}
+                  style={{
+                    transform: zoomedIndex === index ? 'scale(2)' : 'scale(1)',
+                    transition: 'transform 280ms ease-out',
+                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`
+                  }}
+                />
+              </swiper.SwiperSlide>
+            ))}
+          </swiper.Swiper>
+        )}
         {!isZoomed &&
           hasMany &&
           [

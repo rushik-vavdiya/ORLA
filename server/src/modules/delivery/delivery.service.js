@@ -3,14 +3,19 @@ import { ApiError } from '../../utils/ApiError.js'
 import User from '../user/user.model.js'
 import DeliveryPartner from './delivery.model.js'
 
-const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Escapes special characters so a string is safe inside a RegExp.
+const escapeRegex = (value) => {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
-const checkDeliveryId = deliveryId => {
+// Throws if the delivery partner id is not a valid Mongo ObjectId.
+const assertValidDeliveryId = (deliveryId) => {
   if (!mongoose.isValidObjectId(deliveryId)) {
     throw new ApiError(400, 'Invalid delivery partner ID')
   }
 }
 
+// Submits a new delivery application, or reopens a rejected one.
 export const applyForDelivery = async ({
   userId,
   fullName,
@@ -35,10 +40,10 @@ export const applyForDelivery = async ({
     throw new ApiError(403, 'User is not eligible to apply for delivery')
   }
 
-  const existing = await DeliveryPartner.findOne({ user: userId })
+  const existingApplication = await DeliveryPartner.findOne({ user: userId })
 
-  if (existing?.approvalStatus === 'rejected') {
-    existing.set({
+  if (existingApplication?.approvalStatus === 'rejected') {
+    existingApplication.set({
       fullName,
       phone,
       vehicleType,
@@ -51,10 +56,10 @@ export const applyForDelivery = async ({
       resubmittedAt: new Date()
     })
 
-    return existing.save()
+    return existingApplication.save()
   }
 
-  if (existing) {
+  if (existingApplication) {
     throw new ApiError(409, 'User already has a delivery application')
   }
 
@@ -71,20 +76,22 @@ export const applyForDelivery = async ({
   })
 }
 
-export const getDeliveryByUserId = async userId => {
+// Returns the delivery application for a user, if any.
+export const getDeliveryByUserId = async (userId) => {
   return DeliveryPartner.findOne({ user: userId })
 }
 
-export const approveDelivery = async deliveryId => {
-  checkDeliveryId(deliveryId)
+// Approves a pending application and sets the user role to delivery.
+export const approveDelivery = async (deliveryId) => {
+  assertValidDeliveryId(deliveryId)
 
   const session = await mongoose.startSession()
 
   try {
-    let approved = null
+    let approvedPartner = null
 
     await session.withTransaction(async () => {
-      approved = await DeliveryPartner.findOneAndUpdate(
+      approvedPartner = await DeliveryPartner.findOneAndUpdate(
         { _id: deliveryId, approvalStatus: 'pending' },
         {
           $set: {
@@ -96,12 +103,12 @@ export const approveDelivery = async deliveryId => {
         { new: true, runValidators: true, session }
       )
 
-      if (!approved) {
+      if (!approvedPartner) {
         throw new ApiError(409, 'Delivery application does not exist or is not pending')
       }
 
       const updatedUser = await User.findOneAndUpdate(
-        { _id: approved.user, status: 'active', role: 'customer' },
+        { _id: approvedPartner.user, status: 'active', role: 'customer' },
         { $set: { role: 'delivery' } },
         { new: true, runValidators: true, session }
       )
@@ -111,24 +118,25 @@ export const approveDelivery = async deliveryId => {
       }
     })
 
-    return approved
+    return approvedPartner
   } finally {
     await session.endSession()
   }
 }
 
+// Changes approvalStatus when the partner is currently in fromStatus.
 const changeApprovalStatus = async (
   deliveryId,
   fromStatus,
   toStatus,
   errorMessage,
-  extra = {}
+  extraFields = {}
 ) => {
-  checkDeliveryId(deliveryId)
+  assertValidDeliveryId(deliveryId)
 
   const partner = await DeliveryPartner.findOneAndUpdate(
     { _id: deliveryId, approvalStatus: fromStatus },
-    { $set: { approvalStatus: toStatus, ...extra } },
+    { $set: { approvalStatus: toStatus, ...extraFields } },
     { new: true, runValidators: true }
   )
 
@@ -139,6 +147,7 @@ const changeApprovalStatus = async (
   return partner
 }
 
+// Rejects a pending delivery application with a reason.
 export const rejectDelivery = async (deliveryId, reason) => {
   return changeApprovalStatus(
     deliveryId,
@@ -149,38 +158,56 @@ export const rejectDelivery = async (deliveryId, reason) => {
   )
 }
 
-export const suspendDelivery = async deliveryId => {
-  checkDeliveryId(deliveryId)
+// Suspends an approved partner and sets their user role back to customer.
+export const suspendDelivery = async (deliveryId) => {
+  assertValidDeliveryId(deliveryId)
 
   const session = await mongoose.startSession()
 
   try {
-    let suspended = null
+    let suspendedPartner = null
 
     await session.withTransaction(async () => {
-      suspended = await DeliveryPartner.findOneAndUpdate(
+      suspendedPartner = await DeliveryPartner.findOneAndUpdate(
         { _id: deliveryId, approvalStatus: 'approved' },
         { $set: { approvalStatus: 'suspended', reviewedAt: new Date() } },
         { new: true, runValidators: true, session }
       )
 
-      if (!suspended) {
+      if (!suspendedPartner) {
         throw new ApiError(409, 'Approved delivery partner not found')
       }
 
       await User.findOneAndUpdate(
-        { _id: suspended.user, role: 'delivery' },
+        { _id: suspendedPartner.user, role: 'delivery' },
         { $set: { role: 'customer' } },
         { session }
       )
     })
 
-    return suspended
+    return suspendedPartner
   } finally {
     await session.endSession()
   }
 }
 
+// Builds the Mongo filter for the admin partner list.
+const buildPartnersFilter = ({ search, approvalStatus }) => {
+  const filter = {}
+
+  if (approvalStatus) {
+    filter.approvalStatus = approvalStatus
+  }
+
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search), 'i')
+    filter.$or = [{ fullName: pattern }, { phone: pattern }, { city: pattern }]
+  }
+
+  return filter
+}
+
+// Lists delivery partners for admin with search, filter, and pagination.
 export const getDeliveryPartners = async ({
   page = 1,
   limit = 10,
@@ -189,42 +216,33 @@ export const getDeliveryPartners = async ({
   sortBy = 'createdAt',
   order = 'desc'
 }) => {
-  const filter = {}
-
-  if (approvalStatus) filter.approvalStatus = approvalStatus
-
-  if (search) {
-    const pattern = new RegExp(escapeRegex(search), 'i')
-    filter.$or = [{ fullName: pattern }, { phone: pattern }, { city: pattern }]
-  }
-
+  const filter = buildPartnersFilter({ search, approvalStatus })
   const sort = { [sortBy]: order === 'asc' ? 1 : -1, _id: -1 }
+  const totalPartners = await DeliveryPartner.countDocuments(filter)
 
-  const [partners, total] = await Promise.all([
-    DeliveryPartner.find(filter)
-      .populate('user', 'name email status role')
-      .sort(sort)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
-    DeliveryPartner.countDocuments(filter)
-  ])
+  const partners = await DeliveryPartner.find(filter)
+    .populate('user', 'name email status role')
+    .sort(sort)
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean()
 
   return {
     partners,
     pagination: {
       page,
       limit,
-      totalPartners: total,
-      totalPages: Math.ceil(total / limit),
-      hasNextPage: page * limit < total,
+      totalPartners,
+      totalPages: Math.ceil(totalPartners / limit),
+      hasNextPage: page * limit < totalPartners,
       hasPrevPage: page > 1
     }
   }
 }
 
-export const getDeliveryById = async deliveryId => {
-  checkDeliveryId(deliveryId)
+// Returns one delivery application by id for admin.
+export const getDeliveryById = async (deliveryId) => {
+  assertValidDeliveryId(deliveryId)
 
   const partner = await DeliveryPartner.findById(deliveryId)
     .populate('user', 'name email status role createdAt')
@@ -237,6 +255,7 @@ export const getDeliveryById = async deliveryId => {
   return partner
 }
 
+// Returns counts of partners grouped by approval status.
 export const getDeliveryDashboardStats = async () => {
   const approvalStatistics = await DeliveryPartner.aggregate([
     { $group: { _id: '$approvalStatus', total: { $sum: 1 } } },

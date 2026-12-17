@@ -60,5 +60,7 @@ const productReviewSchema = new mongoose.Schema(
   }
 );
 
+// Speeds up catalogue rating sorts and product review lists
+productReviewSchema.index({ productId: 1, isHidden: 1 });
 
 export default mongoose.model("ProductReview", productReviewSchema);

@@ -13,6 +13,7 @@ import { reloadOnOldFiles } from './utils/reloadOnOldFiles.js'
 import { preloadPages } from './utils/lazyPage.js'
 import ErrorBoundary from './components/common/ErrorBoundary.jsx'
 import { loadRates } from './utils/formatPrice.js'
+import { keepSocketInStepWithLogin } from './utils/socket.js'
 
 // Every app (customer, seller, admin) starts the same way
 export const startApp = async App => {
@@ -46,6 +47,9 @@ export const startApp = async App => {
   // A still-valid access token keeps you logged in; the timer renews it later.
   store.dispatch(refreshThunk())
 
+  // Live updates: connect while someone is signed in
+  keepSocketInStepWithLogin(store)
+
   // Turn off the browser's saved-value suggestion dropdown on every text field.
   // Done once for the whole site so no single input has to remember it.
   document.addEventListener('focusin', (event) => {
@@ -69,6 +73,9 @@ export const startApp = async App => {
       </Provider>
     </StrictMode>,
   )
+
+  // Fixed boot overlay is outside #root; remove it once React has painted
+  document.getElementById('boot')?.remove()
 
   preloadPages()
 }

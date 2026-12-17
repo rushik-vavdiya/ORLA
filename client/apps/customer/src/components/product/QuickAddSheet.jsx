@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatPrice } from '@shared/utils/formatPrice.js'
-import { getSwatchColor } from '../../utils/colorSwatch.js'
+import { getSwatchColor } from '@shared/utils/colorSwatch.js'
 import { resizedImage } from '@shared/utils/image.js'
 
 /*

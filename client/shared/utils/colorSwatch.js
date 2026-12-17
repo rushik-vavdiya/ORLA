@@ -123,3 +123,42 @@ export const getSwatchColor = name => {
 
   return cssColor(key)
 }
+
+const hexToRgb = hex => {
+  let value = String(hex || '').replace('#', '').trim()
+  if (value.length === 3) value = value.split('').map(char => char + char).join('')
+  if (!/^[0-9a-f]{6}$/i.test(value)) return null
+
+  return [0, 2, 4].map(start => parseInt(value.slice(start, start + 2), 16))
+}
+
+// True for pale swatches (white, ivory, mint...) that need a dark tick and a border
+export const isLightColor = color => {
+  const rgb = hexToRgb(color)
+  if (!rgb) return false
+
+  const [r, g, b] = rgb
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.72
+}
+
+const titleCase = text => text.replace(/\b\w/g, char => char.toUpperCase())
+
+// "#2f6a4e" -> "Emerald": the closest color we have a name (and swatch) for
+export const nearestColorName = hex => {
+  const target = hexToRgb(hex)
+  if (!target) return ''
+
+  let best = ''
+  let bestDistance = Infinity
+
+  for (const [name, value] of Object.entries(COLOR_MAP)) {
+    const rgb = hexToRgb(value)
+    const distance = rgb.reduce((sum, channel, i) => sum + (channel - target[i]) ** 2, 0)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = name
+    }
+  }
+
+  return titleCase(best)
+}

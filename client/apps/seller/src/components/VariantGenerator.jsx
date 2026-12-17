@@ -1,15 +1,38 @@
 import { useState } from 'react'
 import { useDispatch } from 'react-redux'
-import { FiPlus, FiTrash2, FiZap } from 'react-icons/fi'
+import { FiDroplet, FiMaximize2, FiPlus, FiTag, FiTrash2, FiZap } from 'react-icons/fi'
 import { createVariantThunk } from '@shared/redux/thunks/variants.thunk.js'
 import Pagination from '@shared/components/panel/Pagination.jsx'
 import usePagedRows from '@shared/components/panel/usePagedRows.js'
 import { CURRENCY_SYMBOLS, convertAmount, fromPaise, toPaise } from '@shared/utils/formatPrice.js'
 import { makeCombinations, makeSku, makeVariantName } from '../utils/variants.js'
+import { optionKind } from '../utils/optionPresets.js'
+import ColorSwatch from './ColorSwatch.jsx'
 import CurrencySelect from './CurrencySelect.jsx'
 import OptionValuePicker from './OptionValuePicker.jsx'
 
 const MAX_OPTIONS = 3
+
+// Quick "add option" buttons, shown when that option is not on the list yet
+const OPTION_SUGGESTIONS = ['Color', 'Size', 'Material']
+
+const KIND_ORDER = { color: 0, size: 1, custom: 2 }
+
+const KIND_ICON = { color: FiDroplet, size: FiMaximize2, custom: FiTag }
+
+// "color", 3 -> "colors" (already plural names stay as they are)
+const plural = (word, count) => (count === 1 || /s$/.test(word) ? word : `${word}s`)
+
+// Small numbered heading for each step of the form
+const StepTitle = ({ step, title, hint }) => (
+  <div className='mb-4 flex items-baseline gap-3'>
+    <span className='grid size-6 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold text-ivory'>{step}</span>
+    <div>
+      <h4 className='text-sm font-semibold text-ink'>{title}</h4>
+      {hint && <p className='mt-0.5 text-xs text-ink-soft'>{hint}</p>}
+    </div>
+  </div>
+)
 
 const inputClass =
   'h-11 w-full border border-line bg-white px-3 text-sm outline-none transition focus:border-clay focus:ring-1 focus:ring-clay'
@@ -70,7 +93,11 @@ const VariantGenerator = ({ product, variants }) => {
     setError('')
     setSuccess('')
 
-    const filled = options.filter(option => option.values.length > 0)
+    // Color goes first, then Size: the shop reads variant names as "Color / Size"
+    const filled = options
+      .filter(option => option.values.length > 0)
+      .sort((a, b) => KIND_ORDER[optionKind(a.name)] - KIND_ORDER[optionKind(b.name)])
+    const colorIndex = filled.findIndex(option => optionKind(option.name) === 'color')
 
     if (filled.length === 0) {
       setError('Pick at least one size or color value, then generate combinations')
@@ -92,6 +119,7 @@ const VariantGenerator = ({ product, variants }) => {
       return {
         name,
         sku,
+        color: colorIndex === -1 ? '' : values[colorIndex],
         price: defaults.price,
         comparePrice: defaults.comparePrice,
         stock: defaults.stock,
@@ -142,6 +170,18 @@ const VariantGenerator = ({ product, variants }) => {
 
   const newCount = rows.filter(row => !row.exists).length
 
+  const filledOptions = options.filter(option => option.values.length > 0)
+  const comboCount = filledOptions.reduce((total, option) => total * option.values.length, filledOptions.length ? 1 : 0)
+  const usedKinds = new Set(options.map(option => option.name.trim().toLowerCase()))
+  const suggestions = OPTION_SUGGESTIONS.filter(name => {
+    const kind = optionKind(name)
+    return kind === 'custom'
+      ? !usedKinds.has(name.toLowerCase())
+      : !options.some(option => optionKind(option.name) === kind)
+  })
+
+  const addOption = name => setOptions(current => [...current, { name, values: [] }])
+
   return (
     <section className='border border-line bg-white p-5 sm:p-6'>
       <div className='flex items-start gap-4'>
@@ -151,84 +191,135 @@ const VariantGenerator = ({ product, variants }) => {
         <div>
           <h3 className='font-display text-lg font-semibold tracking-[-0.02em]'>Add variants</h3>
           <p className='text-sm text-ink-soft'>
-            Pick sizes and colors (or add your own), then we create every combination with a name and SKU.
+            Pick colors and sizes (or add your own), then we create every combination with a name and SKU.
           </p>
         </div>
       </div>
 
-      <div className='mt-6 grid gap-3'>
-        {options.map((option, index) => (
-          <div key={index} className='grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-start'>
-            <div>
-              <label htmlFor={`option-name-${index}`} className={labelClass}>Option</label>
-              <input
-                id={`option-name-${index}`}
-                value={option.name}
-                onChange={event => updateOption(index, 'name', event.target.value)}
-                placeholder='e.g. Size'
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label htmlFor={`option-values-${index}`} className={labelClass}>Values</label>
-              <OptionValuePicker
-                id={`option-values-${index}`}
-                optionName={option.name}
-                values={option.values}
-                onChange={next => updateOption(index, 'values', next)}
-              />
-            </div>
-            <button
-              type='button'
-              onClick={() => setOptions(current => current.filter((_, i) => i !== index))}
-              disabled={options.length === 1}
-              aria-label={`Remove option ${index + 1}`}
-              className='grid size-11 place-items-center border border-line text-ink-soft transition-colors hover:border-bad hover:text-bad disabled:cursor-not-allowed disabled:opacity-40 sm:mt-7'
-            >
-              <FiTrash2 aria-hidden='true' className='size-4' />
-            </button>
-          </div>
-        ))}
+      <div className='mt-7'>
+        <StepTitle step='1' title='Choose options' hint='Tap colors and sizes to pick them. You can rename an option or add your own values.' />
+
+        <div className='grid gap-4'>
+          {options.map((option, index) => {
+            const kind = optionKind(option.name)
+            const Icon = KIND_ICON[kind]
+            return (
+              <div key={index} className='border border-line'>
+                <div className='flex items-center gap-3 border-b border-line bg-ivory/50 px-3 py-2.5 sm:px-4'>
+                  <span className={`grid size-8 shrink-0 place-items-center ${kind === 'custom' ? 'bg-white text-ink-soft' : 'bg-clay/10 text-clay'}`}>
+                    <Icon aria-hidden='true' className='size-4' />
+                  </span>
+                  <label htmlFor={`option-name-${index}`} className='sr-only'>Option {index + 1} name</label>
+                  <input
+                    id={`option-name-${index}`}
+                    value={option.name}
+                    onChange={event => updateOption(index, 'name', event.target.value)}
+                    placeholder='Option name, e.g. Material'
+                    className='h-9 min-w-0 flex-1 border border-transparent bg-transparent px-2 text-sm font-semibold outline-none transition hover:border-line focus:border-clay focus:bg-white focus:ring-1 focus:ring-clay'
+                  />
+                  <span className='hidden shrink-0 text-xs text-ink-soft sm:inline'>
+                    {option.values.length ? `${option.values.length} picked` : 'None picked'}
+                  </span>
+                  <button
+                    type='button'
+                    onClick={() => setOptions(current => current.filter((_, i) => i !== index))}
+                    disabled={options.length === 1}
+                    aria-label={`Remove option ${option.name || index + 1}`}
+                    title='Remove option'
+                    className='grid size-9 shrink-0 place-items-center border border-line bg-white text-ink-soft transition-colors hover:border-bad hover:text-bad disabled:cursor-not-allowed disabled:opacity-40'
+                  >
+                    <FiTrash2 aria-hidden='true' className='size-4' />
+                  </button>
+                </div>
+                <div className='p-3 sm:p-4'>
+                  <OptionValuePicker
+                    id={`option-values-${index}`}
+                    optionName={option.name}
+                    values={option.values}
+                    onChange={next => updateOption(index, 'values', next)}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
 
         {options.length < MAX_OPTIONS && (
-          <button
-            type='button'
-            onClick={() => setOptions(current => [...current, { name: '', values: [] }])}
-            className='inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink'
-          >
-            <FiPlus aria-hidden='true' className='size-4' />
-            Add another option
-          </button>
+          <div className='mt-4 flex flex-wrap items-center gap-2'>
+            <span className='mr-1 text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft'>Add option</span>
+            {suggestions.map(name => (
+              <button
+                key={name}
+                type='button'
+                onClick={() => addOption(name)}
+                className='inline-flex h-9 items-center gap-1.5 border border-line bg-white px-3 text-sm font-medium transition-colors hover:border-ink'
+              >
+                <FiPlus aria-hidden='true' className='size-3.5' />
+                {name}
+              </button>
+            ))}
+            <button
+              type='button'
+              onClick={() => addOption('')}
+              className='inline-flex h-9 items-center gap-1.5 border border-dashed border-line px-3 text-sm font-medium text-ink-soft transition-colors hover:border-ink hover:text-ink'
+            >
+              <FiPlus aria-hidden='true' className='size-3.5' />
+              Custom
+            </button>
+          </div>
         )}
       </div>
 
-      <div className='mt-6 border-t border-line pt-6'>
+      <div className='mt-8 border-t border-line pt-6'>
+        <StepTitle step='2' title='Price and stock' hint='Every new variant starts with these. You can change each one before saving.' />
         <CurrencySelect id='generator-currency' value={currency} onChange={changeCurrency} />
+
+        <div className='mt-4 grid gap-4 sm:grid-cols-3'>
+          <div>
+            <label htmlFor='default-price' className={labelClass}>Price ({CURRENCY_SYMBOLS[currency]})</label>
+            <input id='default-price' type='number' min='0' step='0.01' value={defaults.price} onChange={event => setDefaults(current => ({ ...current, price: event.target.value }))} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor='default-compare' className={labelClass}>Compare-at ({CURRENCY_SYMBOLS[currency]})</label>
+            <input id='default-compare' type='number' min='0' step='0.01' value={defaults.comparePrice} onChange={event => setDefaults(current => ({ ...current, comparePrice: event.target.value }))} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor='default-stock' className={labelClass}>Stock for each</label>
+            <input id='default-stock' type='number' min='0' step='1' value={defaults.stock} onChange={event => setDefaults(current => ({ ...current, stock: event.target.value }))} className={inputClass} />
+          </div>
+        </div>
       </div>
 
-      <div className='mt-4 grid gap-4 sm:grid-cols-3'>
-        <div>
-          <label htmlFor='default-price' className={labelClass}>Price ({CURRENCY_SYMBOLS[currency]})</label>
-          <input id='default-price' type='number' min='0' step='0.01' value={defaults.price} onChange={event => setDefaults(current => ({ ...current, price: event.target.value }))} className={inputClass} />
+      <div className='mt-8 flex flex-col gap-4 border border-line bg-ivory/60 p-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='min-w-0'>
+          <p className='text-xs font-semibold uppercase tracking-[0.12em] text-ink-soft'>Will create</p>
+          <p className='mt-1 text-sm text-ink'>
+            {filledOptions.length === 0 ? (
+              'Pick at least one value above'
+            ) : (
+              <>
+                {filledOptions.map((option, i) => (
+                  <span key={i}>
+                    {i > 0 && <span className='mx-1.5 text-ink-soft'>×</span>}
+                    {option.values.length} {plural((option.name || 'value').toLowerCase(), option.values.length)}
+                  </span>
+                ))}
+                <span className='mx-1.5 text-ink-soft'>=</span>
+                <strong className='font-semibold'>{comboCount} variant{comboCount === 1 ? '' : 's'}</strong>
+              </>
+            )}
+          </p>
         </div>
-        <div>
-          <label htmlFor='default-compare' className={labelClass}>Compare-at ({CURRENCY_SYMBOLS[currency]})</label>
-          <input id='default-compare' type='number' min='0' step='0.01' value={defaults.comparePrice} onChange={event => setDefaults(current => ({ ...current, comparePrice: event.target.value }))} className={inputClass} />
-        </div>
-        <div>
-          <label htmlFor='default-stock' className={labelClass}>Stock for each</label>
-          <input id='default-stock' type='number' min='0' step='1' value={defaults.stock} onChange={event => setDefaults(current => ({ ...current, stock: event.target.value }))} className={inputClass} />
-        </div>
+        <button
+          type='button'
+          onClick={handleGenerate}
+          disabled={comboCount === 0}
+          className='inline-flex min-h-12 shrink-0 items-center justify-center gap-2 bg-ink px-6 text-sm font-medium text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
+        >
+          <FiZap aria-hidden='true' className='size-4' />
+          Generate combinations
+        </button>
       </div>
-
-      <button
-        type='button'
-        onClick={handleGenerate}
-        className='mt-6 inline-flex min-h-12 items-center gap-2 bg-ink px-6 text-sm font-medium text-ivory transition-colors hover:bg-clay'
-      >
-        <FiZap aria-hidden='true' className='size-4' />
-        Generate combinations
-      </button>
 
       {error && (
         <p role='alert' className='mt-5 border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>
@@ -238,7 +329,8 @@ const VariantGenerator = ({ product, variants }) => {
       )}
 
       {rows.length > 0 && (
-        <div className='mt-6'>
+        <div className='mt-8 border-t border-line pt-6'>
+          <StepTitle step='3' title='Review and save' />
           <p className='mb-3 text-sm text-ink-soft'>
             {rows.length} combination{rows.length === 1 ? '' : 's'}. Change a price, stock or SKU if you need to, then save.
           </p>
@@ -259,7 +351,10 @@ const VariantGenerator = ({ product, variants }) => {
                 {pageRows.map(row => (
                   <tr key={row.name} className={row.exists ? 'bg-ivory/60 text-ink-soft' : ''}>
                     <td data-label='Variant' className='px-3 py-2.5 font-medium'>
-                      {row.name}
+                      <span className='inline-flex items-center gap-2'>
+                        {row.color && <ColorSwatch name={row.color} />}
+                        {row.name}
+                      </span>
                       {row.exists && <span className='ml-2 text-xs font-normal'>Already added</span>}
                     </td>
                     <td data-label='SKU' className='px-3 py-2.5'>

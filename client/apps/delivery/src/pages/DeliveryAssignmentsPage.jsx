@@ -76,7 +76,7 @@ const DeliveryAssignmentsPage = ({ filter = 'active' }) => {
               </h2>
               {available.length === 0 ? (
                 <div className='border border-line bg-white px-6 py-10 text-center text-sm text-ink-soft'>
-                  No open jobs matching your city, state or country right now. When a seller in
+                  No open jobs matching your city, state and country right now. When a seller in
                   your area prepares a label, the job appears for the first delivery partner to
                   accept.
                 </div>

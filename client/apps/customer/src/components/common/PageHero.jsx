@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import Container from './Container.jsx'
-import sharedPageBanner from '@shared/assets/images/orla-common-pages-banner.webp'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const sharedPageBanner = siteImages['orla-common-pages-banner']
 
 // Cinematic page header: full-bleed photograph, breadcrumb, large title.
 const PageHero = ({

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { Link, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
@@ -96,6 +97,9 @@ const DeliveryAssignmentDetail = () => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId])
+
+  // Someone took the job or the order changed: load it again
+  useLive(load)
 
   const onAccept = async () => {
     setSaving(true)

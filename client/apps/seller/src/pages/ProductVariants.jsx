@@ -70,7 +70,7 @@ const ProductVariants = () => {
       </div>
 
       <VariantGenerator product={product} variants={variants} />
-      <VariantTable variants={variants} />
+      <VariantTable variants={variants} productId={product._id} />
     </div>
   )
 }

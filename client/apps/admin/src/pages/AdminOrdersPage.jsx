@@ -1,5 +1,6 @@
 import TableSkeleton from '@shared/components/panel/TableSkeleton.jsx'
 import { useCallback, useMemo, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { FiRefreshCw } from 'react-icons/fi'
 import { useAdminOrders } from '../hooks/useAdminOrders.js'
 import { CARD_CLASS } from '../config/dashboard.js'
@@ -45,6 +46,9 @@ const AdminOrdersPage = () => {
   )
 
   const { data, loading, error, refresh } = useAdminOrders(params)
+
+  // An order changed: load the numbers again
+  useLive(refresh)
 
   // Any filter change goes back to the first page
   const changeFilters = useCallback(changes => {

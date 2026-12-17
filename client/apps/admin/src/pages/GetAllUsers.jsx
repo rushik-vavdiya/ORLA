@@ -91,12 +91,22 @@ const GetAllUsers = () => {
                   <td data-label='Customer' className='px-4 py-4 sm:px-6'>
                     <div className='flex items-center gap-3.5'>
                       <span
-                        aria-hidden='true'
-                        className={`grid size-10 shrink-0 place-items-center rounded-full font-display text-xs font-semibold tracking-wide ${
+                        className={`relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-full font-display text-xs font-semibold tracking-wide ${
                           isActive ? 'bg-ink text-ivory' : 'bg-stone text-ink-soft'
                         }`}
                       >
-                        {getInitials(user.name)}
+                        <span aria-hidden='true'>{getInitials(user.name)}</span>
+                        {user.profileImage?.url && (
+                          // The photo covers the initials; if it fails to load it hides itself
+                          <img
+                            src={user.profileImage.url}
+                            alt={user.name}
+                            loading='lazy'
+                            referrerPolicy='no-referrer'
+                            onError={event => { event.currentTarget.style.display = 'none' }}
+                            className={`absolute inset-0 size-full object-cover ${isActive ? '' : 'grayscale'}`}
+                          />
+                        )}
                       </span>
                       <div className='min-w-0'>
                         <p className='truncate font-medium'>{user.name}</p>

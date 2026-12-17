@@ -8,6 +8,7 @@ import {
   updateProductReviewThunk
 } from '@shared/redux/thunks/productReviews.thunk.js'
 import { buildReviewFormData, emptyMedia } from '@shared/utils/reviewForm.js'
+import Avatar from '../common/Avatar.jsx'
 import ReviewMedia from '../reviews/ReviewMedia.jsx'
 import ReviewMediaPicker from '../reviews/ReviewMediaPicker.jsx'
 
@@ -80,14 +81,6 @@ function StarPicker({ value, onChange }) {
       <span className='text-sm tabular-nums text-ink-soft'>{shown} / 5</span>
     </div>
   )
-}
-
-// "Amira Khan" -> "AK"
-function getInitials(name) {
-  const parts = (name || 'Customer').trim().split(' ')
-  const first = parts[0][0] || ''
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : ''
-  return (first + last).toUpperCase()
 }
 
 // "Amira Khan" -> "Amira K."
@@ -348,9 +341,11 @@ function ProductReviews({ productId }) {
                   </div>
 
                   <div className='flex items-center gap-3 border-t border-line pt-5'>
-                    <span className='grid size-10 place-items-center rounded-full bg-stone text-xs font-semibold'>
-                      {getInitials(name)}
-                    </span>
+                    <Avatar
+                      src={review.userId?.profileImage?.url}
+                      name={name}
+                      className='size-10 text-xs !bg-stone !text-ink'
+                    />
                     <p className='text-sm font-semibold'>{getShortName(name)}</p>
                     {userId && String(review.userId?._id) === String(userId) && (
                       <div className='ml-auto flex items-center gap-3 text-xs'>

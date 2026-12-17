@@ -3,13 +3,15 @@ import { FiCompass, FiLayers, FiShoppingBag, FiHeart, FiUsers, FiFeather, FiEye,
 import InfoPage, { Accent, Eyebrow } from '../../layouts/InfoPage.jsx'
 import Container from '../../components/common/Container.jsx'
 import Reveal from '../../components/common/Reveal.jsx'
-import womenImage from '@shared/assets/images/collection-women.webp'
-import menImage from '@shared/assets/images/camel-blazer.webp'
-import boutiqueInteriorImage from '@shared/assets/images/boutique-interior.webp'
-import tailoringImage from '@shared/assets/images/tailoring-flatlay.webp'
-import campaignImage from '@shared/assets/images/auth-editorial-desktop.webp'
-import collectionImage from '@shared/assets/images/collection-category-banner.webp'
-import couplePortraitImage from '@shared/assets/images/orla-campaign-tablet.webp'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const womenImage = siteImages['collection-women']
+const menImage = siteImages['camel-blazer']
+const boutiqueInteriorImage = siteImages['boutique-interior']
+const tailoringImage = siteImages['tailoring-flatlay']
+const campaignImage = siteImages['auth-editorial-desktop']
+const collectionImage = siteImages['collection-category-banner']
+const couplePortraitImage = siteImages['orla-campaign-tablet']
 
 // Mosaic cells: four columns on desktop, two on mobile. Order matters for placement.
 const collage = [
@@ -169,7 +171,7 @@ const About = () => (
           <Link to='/collection' className='inline-flex min-h-14 items-center bg-ivory px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink transition-colors hover:bg-clay hover:text-white'>
             Shop all →
           </Link>
-          <Link to='/become-a-seller' className='inline-flex min-h-14 items-center border border-ivory px-8 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-ivory hover:text-ink'>
+          <Link to='/sell-on-orla' className='inline-flex min-h-14 items-center border border-ivory px-8 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-ivory hover:text-ink'>
             Sell on ORLA
           </Link>
         </div>

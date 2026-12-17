@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiShoppingCart } from 'react-icons/fi'
@@ -53,6 +54,14 @@ const GetAllOrders = () => {
 
     dispatch(getSellerOrdersThunk(params)).then(() => setLoaded(true))
   }, [dispatch, page, search])
+
+  // A new order came in or one changed: load the list again
+  useLive(() => {
+    const params = { page, limit: 10 }
+    if (search) params.search = search
+
+    dispatch(getSellerOrdersThunk(params))
+  })
 
   const handleSearch = useCallback(value => {
     setSearch(value)

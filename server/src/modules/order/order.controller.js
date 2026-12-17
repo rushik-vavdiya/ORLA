@@ -63,7 +63,7 @@ export const cancelOrderController = asyncHandler(async (req, res) => {
 
 export const getOrdersBySellerController = asyncHandler(async (req, res) => {
   const result = await getOrdersBySeller({
-    sellerid: req.seller._id,
+    sellerId: req.seller._id,
     ...req.validated.query
   })
 
@@ -72,8 +72,8 @@ export const getOrdersBySellerController = asyncHandler(async (req, res) => {
 
 export const getOrderByIdForSellerController = asyncHandler(async (req, res) => {
   const order = await getOrderByIdForSeller({
-    sellerid: req.seller._id,
-    orderid: req.validated.params.orderId
+    sellerId: req.seller._id,
+    orderId: req.validated.params.orderId
   })
 
   return sendResponse(req, res, 200, 'Seller order fetched successfully', order)
@@ -81,8 +81,8 @@ export const getOrderByIdForSellerController = asyncHandler(async (req, res) => 
 
 export const confirmOrderBySellerController = asyncHandler(async (req, res) => {
   const order = await confirmOrderBySeller({
-    sellerid: req.seller._id,
-    orderid: req.validated.params.orderId
+    sellerId: req.seller._id,
+    orderId: req.validated.params.orderId
   })
 
   return sendResponse(req, res, 200, 'Order confirmed successfully', order)
@@ -90,8 +90,8 @@ export const confirmOrderBySellerController = asyncHandler(async (req, res) => {
 
 export const processOrderBySellerController = asyncHandler(async (req, res) => {
   const order = await processOrderBySeller({
-    sellerid: req.seller._id,
-    orderid: req.validated.params.orderId
+    sellerId: req.seller._id,
+    orderId: req.validated.params.orderId
   })
 
   return sendResponse(req, res, 200, 'Order processing started successfully', order)
@@ -105,8 +105,8 @@ export const getAdminOrderOverviewController = asyncHandler(async (req, res) => 
 
 export const downloadLabelController = asyncHandler(async (req, res) => {
   const { fileName, pdf } = await downloadLabel({
-    sellerid: req.seller._id,
-    orderid: req.validated.params.orderId
+    sellerId: req.seller._id,
+    orderId: req.validated.params.orderId
   })
 
   return res.attachment(fileName).send(pdf)
@@ -114,8 +114,8 @@ export const downloadLabelController = asyncHandler(async (req, res) => {
 
 export const cancelOrderBySellerController = asyncHandler(async (req, res) => {
   const order = await cancelOrderBySeller({
-    sellerid: req.seller._id,
-    orderid: req.validated.params.orderId,
+    sellerId: req.seller._id,
+    orderId: req.validated.params.orderId,
     reason: req.validated.body.reason
   })
 

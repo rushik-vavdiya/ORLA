@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import Container from '../common/Container.jsx'
 import logo from '@shared/assets/images/logo.svg'
-import desktopImage from '@shared/assets/images/auth-editorial-desktop.webp'
-import mobileImage from '@shared/assets/images/auth-editorial-mobile.webp'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const desktopImage = siteImages['auth-editorial-desktop']
+const mobileImage = siteImages['auth-editorial-mobile']
 
 const AuthLayout = ({ children, page }) => (
   <div className="flex min-h-screen flex-col bg-[var(--ivory)] font-[Inter,system-ui,sans-serif] text-[var(--ink)] antialiased">

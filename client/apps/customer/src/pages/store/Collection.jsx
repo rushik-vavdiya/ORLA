@@ -4,11 +4,13 @@ import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
 import ProductGrid from '../../components/product/ProductGrid.jsx'
-import collectionCategoryBanner from '@shared/assets/images/collection-category-banner.webp'
 import { getAllCategories } from '@shared/api/category.api.js'
 import { getProductSellers } from '@shared/api/products.api.js'
 import { findCategory } from '@shared/utils/categoryLink.js'
 import Container from '../../components/common/Container.jsx'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const collectionCategoryBanner = siteImages['collection-category-banner']
 
 const Collection = () => {
   const [searchParams] = useSearchParams()

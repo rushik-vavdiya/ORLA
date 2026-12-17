@@ -13,6 +13,7 @@ const initialState = {
   products: [],
   product: null,
   pagination: null,
+  stockSummary: null, // { low, out } from the seller product list
   loading: false,
   error: null,
 }
@@ -64,6 +65,7 @@ const productSlice = createSlice({
         state.loading = false
         state.products = action.payload.products
         state.pagination = action.payload.pagination
+        state.stockSummary = action.payload.stockSummary || null
       })
       .addCase(getSellerProductsThunk.rejected, (state, action) => {
         state.loading = false

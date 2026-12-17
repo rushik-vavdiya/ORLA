@@ -9,7 +9,19 @@ import { addToCartThunk } from '@shared/redux/thunks/cart.thunk.js'
 import { formatPrice } from '@shared/utils/formatPrice.js'
 import QuickAddSheet from './QuickAddSheet.jsx'
 import { SkeletonImage } from '../common/Skeleton.jsx'
-import { resizedImage } from '@shared/utils/image.js'
+import { getPublicProductBySlug } from '@shared/api/products.api.js'
+import { imageSrcSet, resizedImage } from '@shared/utils/image.js'
+
+const prefetchedSlugs = new Set()
+
+// Warm the product detail cache when the shopper hovers or focuses a card
+const prefetchProductDetail = slug => {
+  if (!slug || prefetchedSlugs.has(slug)) return
+  prefetchedSlugs.add(slug)
+  getPublicProductBySlug(slug).catch(() => {
+    prefetchedSlugs.delete(slug)
+  })
+}
 
 /*
   ORLA product card — matches the storefront card size for size.
@@ -319,12 +331,20 @@ const ProductCard = ({
           to={link}
           aria-label={`View ${title}`}
           className='block w-full'
+          onMouseEnter={() => prefetchProductDetail(product.slug)}
+          onFocus={() => prefetchProductDetail(product.slug)}
         >
           {image ? (
             <>
               {/* First photo. With a second photo it stays still; without one it zooms a little on hover */}
               <SkeletonImage
                 src={resizedImage(image, 700)}
+                srcSet={imageSrcSet(image, [360, 540, 700])}
+                sizes={
+                  layout === 'slider'
+                    ? '(max-width: 640px) 72vw, min(340px, 24vw)'
+                    : '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw'
+                }
                 onLoadChange={setImageLoaded}
                 fade={false}
                 alt={sellerName ? `${title} by ${sellerName}` : title}
@@ -341,6 +361,12 @@ const ProductCard = ({
               {hoverImage && (
                 <img
                   src={resizedImage(hoverImage, 700)}
+                  srcSet={imageSrcSet(hoverImage, [360, 540, 700])}
+                  sizes={
+                    layout === 'slider'
+                      ? '(max-width: 640px) 72vw, min(340px, 24vw)'
+                      : '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw'
+                  }
                   alt=''
                   aria-hidden='true'
                   loading='lazy'

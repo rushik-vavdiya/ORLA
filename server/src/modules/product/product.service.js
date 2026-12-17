@@ -11,8 +11,6 @@ import SellerReview from '../seller-reviews/seller-review.model.js'
 import { getSellerReviewSummary } from '../seller-reviews/seller-review.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
-// ---------- Settings ----------
-
 const PRODUCT_STATUSES = ['draft', 'active', 'archived']
 const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
 const PRODUCT_PAGE_SELLER_FIELDS =
@@ -21,52 +19,45 @@ const CATEGORY_FIELDS = 'name slug'
 const SELLER_PRODUCT_FIELDS =
   'title slug status categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
 
-// Fields of the public product list
 const LIST_FIELDS =
   'seller title slug description categories images sku pricePaise compareAtPricePaise stockQuantity trackInventory createdAt'
 
-// Counts the followers of a store (0 when there is no list)
 const FOLLOWER_COUNT = { $size: { $ifNull: ['$followers', []] } }
 
-// Average stars and number of reviews of each product
 const RATING_GROUP = {
   $group: { _id: '$productId', average: { $avg: '$rating' }, count: { $sum: 1 } }
 }
 const VISIBLE_REVIEW_FILTER = { isHidden: mongoose.trusted({ $ne: true }) }
 
-// Out of stock = stock is tracked and nothing is left
 const OUT_OF_STOCK = { trackInventory: true, stockQuantity: 0 }
 
-// Used for the rating score
 const PRIOR_REVIEWS = 4
 const PRIOR_RATING = 3.5
 
-// A product needs this many reviews before its stars count for "best sellers"
 const MIN_REVIEWS_TO_RANK = 5
 
-// ---------- Small helpers ----------
-
-// "value is one of these". mongoose.trusted allows our own $ operators.
-const inList = values => {
+// Builds a MongoDB $in filter from an array of ids (trusted for driver safety).
+const buildMongoInFilter = values => {
   return mongoose.trusted({ $in: values })
 }
 
-// Makes characters like . * ? normal text, so a search matches them as typed
+// Escapes special regex characters so user search text is matched literally.
 const escapeRegex = value => {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-// A Map to find an item quickly by its _id
-const mapById = items => {
-  const map = new Map()
+// Indexes documents by string _id for fast lookup.
+const indexDocumentsById = documents => {
+  const byId = new Map()
 
-  for (const item of items) {
-    map.set(String(item._id), item)
+  for (const document of documents) {
+    byId.set(String(document._id), document)
   }
 
-  return map
+  return byId
 }
 
+// Builds standard list pagination metadata from page, limit, and total count.
 const buildPagination = (page, limit, totalProducts) => {
   return {
     page,
@@ -78,6 +69,7 @@ const buildPagination = (page, limit, totalProducts) => {
   }
 }
 
+// Loads one product owned by the seller or throws 404.
 const findSellerProduct = async (productId, sellerId) => {
   const product = await Product.findOne({ _id: productId, seller: sellerId })
 
@@ -88,81 +80,98 @@ const findSellerProduct = async (productId, sellerId) => {
   return product
 }
 
-// ---------- Ratings and images ----------
-
-// Returns a Map: product id -> { rating, reviewCount }
-const getRatingsByProduct = async productIds => {
-  const ratings = new Map()
+// Aggregates average rating and review count per product id.
+const getRatingsByProductId = async productIds => {
+  const ratingsByProductId = new Map()
 
   if (!productIds.length) {
-    return ratings
+    return ratingsByProductId
   }
 
-  const rows = await ProductReview.aggregate([
-    { $match: { productId: inList(productIds) } },
+  const aggregationResults = await ProductReview.aggregate([
+    { $match: { productId: buildMongoInFilter(productIds) } },
     { $match: VISIBLE_REVIEW_FILTER },
     RATING_GROUP
   ])
 
-  for (const row of rows) {
-    ratings.set(String(row._id), {
-      rating: Math.round(row.average * 10) / 10, // one decimal, like 4.3
+  for (const row of aggregationResults) {
+    ratingsByProductId.set(String(row._id), {
+      rating: Math.round(row.average * 10) / 10,
       reviewCount: row.count
     })
   }
 
-  return ratings
+  return ratingsByProductId
 }
 
-// Adds rating and reviewCount to every product
-const withRatings = async products => {
-  const ids = products.map(product => product._id)
-  const ratings = await getRatingsByProduct(ids)
+// Merges rating and reviewCount onto each product object.
+const attachRatingsToProducts = async products => {
+  const productIds = []
 
-  return products.map(product => {
-    const found = ratings.get(String(product._id)) || { rating: 0, reviewCount: 0 }
+  for (const product of products) {
+    productIds.push(product._id)
+  }
 
-    return { ...product, rating: found.rating, reviewCount: found.reviewCount }
-  })
+  const ratingsByProductId = await getRatingsByProductId(productIds)
+  const withRatings = []
+
+  for (const product of products) {
+    const summary = ratingsByProductId.get(String(product._id)) || {
+      rating: 0,
+      reviewCount: 0
+    }
+
+    withRatings.push({
+      ...product,
+      rating: summary.rating,
+      reviewCount: summary.reviewCount
+    })
+  }
+
+  return withRatings
 }
 
-// A product with few reviews is pulled toward the middle, so one 5-star
-// review does not beat many good reviews. No reviews = 0.
-const ratingScore = (average, count) => {
-  if (!count) {
+// Bayesian-style score so few reviews do not dominate the sort order.
+const computeWeightedRatingScore = (average, reviewCount) => {
+  if (!reviewCount) {
     return 0
   }
 
-  return (average * count + PRIOR_RATING * PRIOR_REVIEWS) / (count + PRIOR_REVIEWS)
+  return (average * reviewCount + PRIOR_RATING * PRIOR_REVIEWS) / (reviewCount + PRIOR_REVIEWS)
 }
 
-// A product card shows 2 photos: the first one, and (on hover) the last one of
-// the same colour. File names look like "<product>-<colour>-image-NN".
-const cardImages = (images = []) => {
-  const first = images[0]
+// Picks the first image and optional hover image for product cards (same colour group).
+const pickProductCardImages = (images = []) => {
+  const firstImage = images[0]
 
-  if (!first) {
+  if (!firstImage) {
     return []
   }
 
-  let prefix = ''
+  let urlPrefix = ''
 
-  if (first.url.includes('-image-')) {
-    prefix = `${first.url.split('-image-')[0]}-image-`
+  if (firstImage.url.includes('-image-')) {
+    urlPrefix = `${firstImage.url.split('-image-')[0]}-image-`
   }
 
-  const sameColour = images.filter(image => image.url.startsWith(prefix))
-  const last = sameColour[sameColour.length - 1]
+  const sameColourImages = []
 
-  if (last && last.url !== first.url) {
-    return [first, last]
+  for (const image of images) {
+    if (image.url.startsWith(urlPrefix)) {
+      sameColourImages.push(image)
+    }
   }
 
-  return [first]
+  const lastSameColourImage = sameColourImages[sameColourImages.length - 1]
+
+  if (lastSameColourImage && lastSameColourImage.url !== firstImage.url) {
+    return [firstImage, lastSameColourImage]
+  }
+
+  return [firstImage]
 }
 
-// ---------- Seller: create, read, update ----------
-
+// Creates a draft product for the seller after category validation.
 export const createProduct = async ({ sellerId, productData }) => {
   await checkActiveCategories(productData.categories)
 
@@ -175,30 +184,63 @@ export const createProduct = async ({ sellerId, productData }) => {
   return product
 }
 
-export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search }) => {
-  const filter = { seller: sellerId }
+// Stock at or below this counts as low (the seller panel uses the same number)
+export const LOW_STOCK = 5
+
+const stockRange = level => (level === 'out' ? { $lte: 0 } : { $gte: 1, $lte: LOW_STOCK })
+
+// Matches products where a variant, or the product itself, is low / out of stock
+const stockCondition = async (sellerId, level) => {
+  const productIds = await Variant.distinct('productId', {
+    sellerId: sellerId,
+    stock: mongoose.trusted(stockRange(level))
+  })
+
+  return [
+    { _id: mongoose.trusted({ $in: productIds }) },
+    { stockQuantity: mongoose.trusted(stockRange(level)) }
+  ]
+}
+
+// Paginated seller catalog with optional title search and stock filter (low / out).
+// stockSummary counts the low and out-of-stock products for the filter buttons.
+export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search, stock }) => {
+  const base = { seller: sellerId }
 
   if (search) {
-    filter.title = new RegExp(escapeRegex(search), 'i')
+    base.title = new RegExp(escapeRegex(search), 'i')
   }
 
-  const [products, totalProducts] = await Promise.all([
+  const [lowCondition, outCondition] = await Promise.all([
+    stockCondition(sellerId, 'low'),
+    stockCondition(sellerId, 'out')
+  ])
+
+  const filter = { ...base }
+  if (stock === 'low') filter.$or = lowCondition
+  if (stock === 'out') filter.$or = outCondition
+
+  const [products, totalProducts, low, out] = await Promise.all([
     Product.find(filter)
       .select(SELLER_PRODUCT_FIELDS)
       .populate('categories', CATEGORY_FIELDS)
-      .sort({ createdAt: -1, _id: -1 }) // newest first
+      .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    Product.countDocuments(filter)
+    Product.countDocuments(filter),
+    Product.countDocuments({ ...base, $or: lowCondition }),
+    Product.countDocuments({ ...base, $or: outCondition })
   ])
 
   return {
     products: await attachVariants(products),
-    pagination: buildPagination(page, limit, totalProducts)
+    pagination: buildPagination(page, limit, totalProducts),
+    stockSummary: { low, out }
   }
 }
 
+// Single seller product by id with variants attached.
 export const getSellerProductById = async ({ productId, sellerId }) => {
   const product = await Product.findOne({ _id: productId, seller: sellerId })
     .populate('categories', CATEGORY_FIELDS)
@@ -208,14 +250,14 @@ export const getSellerProductById = async ({ productId, sellerId }) => {
     throw new ApiError(404, 'Product not found')
   }
 
-  const list = await attachVariants([product])
+  const productsWithVariants = await attachVariants([product])
 
-  return list[0]
+  return productsWithVariants[0]
 }
 
-// Adds followers, product count and rating to the seller of a product
-const addSellerStats = async seller => {
-  const [rows, productCount, reviewSummary] = await Promise.all([
+// Adds follower count, active product count, and review summary on the seller object.
+const attachSellerPageStats = async seller => {
+  const [followerRows, productCount, reviewSummary] = await Promise.all([
     Seller.aggregate([
       { $match: { _id: seller._id } },
       { $project: { followerCount: FOLLOWER_COUNT } }
@@ -226,8 +268,8 @@ const addSellerStats = async seller => {
 
   seller.followerCount = 0
 
-  if (rows[0]) {
-    seller.followerCount = rows[0].followerCount
+  if (followerRows[0]) {
+    seller.followerCount = followerRows[0].followerCount
   }
 
   seller.productCount = productCount
@@ -235,7 +277,7 @@ const addSellerStats = async seller => {
   seller.reviewCount = reviewSummary.reviewCount
 }
 
-// The product page
+// Public active product page by slug with seller stats and variants.
 export const getPublicProductBySlug = async slug => {
   const product = await Product.findOne({ slug: slug, status: 'active' })
     .populate('seller', PRODUCT_PAGE_SELLER_FIELDS)
@@ -247,14 +289,15 @@ export const getPublicProductBySlug = async slug => {
   }
 
   if (product.seller) {
-    await addSellerStats(product.seller)
+    await attachSellerPageStats(product.seller)
   }
 
-  const list = await attachVariants([product])
+  const productsWithVariants = await attachVariants([product])
 
-  return list[0]
+  return productsWithVariants[0]
 }
 
+// Updates seller product fields; blocks stock updates when variants exist.
 export const updateProduct = async ({ productId, sellerId, updateData }) => {
   if (updateData.categories) {
     await checkActiveCategories(updateData.categories)
@@ -273,14 +316,13 @@ export const updateProduct = async ({ productId, sellerId, updateData }) => {
     }
   }
 
-  // Copy the new values onto the product
   Object.assign(product, updateData)
   await product.save()
 
   return product
 }
 
-// status is 'draft', 'active' or 'archived'
+// Changes draft, active, or archived status with activation requirements.
 export const changeProductStatus = async ({ productId, sellerId, status }) => {
   if (!PRODUCT_STATUSES.includes(status)) {
     throw new ApiError(400, `Status must be one of: ${PRODUCT_STATUSES.join(', ')}`)
@@ -292,7 +334,6 @@ export const changeProductStatus = async ({ productId, sellerId, status }) => {
     throw new ApiError(400, `Product is already ${status}`)
   }
 
-  // To go live, a product needs an image and active categories
   if (status === 'active') {
     if (product.images.length === 0) {
       throw new ApiError(400, 'At least one product image is required')
@@ -309,15 +350,12 @@ export const changeProductStatus = async ({ productId, sellerId, status }) => {
   return product
 }
 
-// ---------- Stores and offers ----------
-
-// Stores that have at least one active product (for the filter list)
+// Approved sellers that have at least one active product, with review summaries.
 export const getProductSellers = async () => {
   const sellerIds = await Product.distinct('seller', { status: 'active' })
 
   const sellers = await Seller.aggregate([
-    { $match: { _id: inList(sellerIds), approvalStatus: 'approved' } },
-    // Get the review numbers of each store
+    { $match: { _id: buildMongoInFilter(sellerIds), approvalStatus: 'approved' } },
     {
       $lookup: {
         from: SellerReview.collection.name,
@@ -336,7 +374,6 @@ export const getProductSellers = async () => {
         as: 'reviewSummary'
       }
     },
-    // Choose the fields to return
     {
       $project: {
         storeName: 1,
@@ -358,10 +395,9 @@ export const getProductSellers = async () => {
   return sellers
 }
 
-// Every approved store with its 3 newest products
-export const getFeaturedSellerGroups = async () => {
-  // Used inside $lookup: the 3 newest active products of one store
-  const newestProducts = [
+// Aggregation sub-pipeline: three newest active products per seller with one image each.
+const buildNewestProductsPerSellerPipeline = () => {
+  return [
     { $match: { status: 'active' } },
     { $sort: { publishedAt: -1, _id: -1 } },
     { $limit: 3 },
@@ -380,13 +416,15 @@ export const getFeaturedSellerGroups = async () => {
         slug: 1,
         pricePaise: 1,
         categories: '$categoryDetails',
-        images: { $slice: ['$images', 1] } // only the first image
+        images: { $slice: ['$images', 1] }
       }
     }
   ]
+}
 
-  // Used inside $lookup: the store details
-  const storeDetails = [
+// Aggregation sub-pipeline: approved seller card fields for featured groups.
+const buildApprovedSellerCardPipeline = () => {
+  return [
     { $match: { approvalStatus: 'approved' } },
     {
       $project: {
@@ -397,16 +435,19 @@ export const getFeaturedSellerGroups = async () => {
       }
     }
   ]
+}
 
+// Each approved store with up to three newest active products.
+export const getFeaturedSellerGroups = async () => {
   const groups = await Product.aggregate([
     { $match: { status: 'active', seller: { $ne: null } } },
-    { $group: { _id: '$seller' } }, // one row for every store
+    { $group: { _id: '$seller' } },
     {
       $lookup: {
         from: Product.collection.name,
         localField: '_id',
         foreignField: 'seller',
-        pipeline: newestProducts,
+        pipeline: buildNewestProductsPerSellerPipeline(),
         as: 'products'
       }
     },
@@ -415,11 +456,11 @@ export const getFeaturedSellerGroups = async () => {
         from: Seller.collection.name,
         localField: '_id',
         foreignField: '_id',
-        pipeline: storeDetails,
+        pipeline: buildApprovedSellerCardPipeline(),
         as: 'seller'
       }
     },
-    { $unwind: '$seller' }, // removes stores that are not approved
+    { $unwind: '$seller' },
     { $sort: { 'seller.storeName': 1 } },
     { $project: { _id: 0, seller: 1, products: 1 } }
   ])
@@ -427,7 +468,7 @@ export const getFeaturedSellerGroups = async () => {
   return groups
 }
 
-// The 4 products with an old (higher) price, biggest old price first
+// Top four products with a compare-at price higher than the sale price.
 export const getFeaturedOffers = async () => {
   const offers = await Product.aggregate([
     {
@@ -437,7 +478,6 @@ export const getFeaturedOffers = async () => {
         compareAtPricePaise: { $type: 'number' }
       }
     },
-    // $expr compares two fields of the same product
     { $match: { $expr: { $gt: ['$compareAtPricePaise', '$pricePaise'] } } },
     { $sort: { compareAtPricePaise: -1, _id: -1 } },
     { $limit: 4 },
@@ -467,54 +507,64 @@ export const getFeaturedOffers = async () => {
   return offers
 }
 
-// ---------- Home page product rows ----------
+// Loads products in pick order and returns rating-enriched card rows.
+const fetchProductCardsInOrder = async productPicks => {
+  const productIds = []
 
-// Loads the picked products (and their variants) and keeps the order of the picks.
-// Each pick is { id, extra }. "extra" holds more fields to add to the product.
-const loadProductCards = async picks => {
-  const ids = picks.map(pick => pick.id)
+  for (const pick of productPicks) {
+    productIds.push(pick.id)
+  }
 
   const [products, variantLists] = await Promise.all([
-    Product.find({ _id: inList(ids) })
+    Product.find({ _id: buildMongoInFilter(productIds) })
       .select(LIST_FIELDS)
       .populate('seller', SELLER_FIELDS)
       .populate('categories', CATEGORY_FIELDS)
       .lean(),
     attachVariants(
-      ids.map(id => ({ _id: id })),
+      productIds.map(id => ({ _id: id })),
       CARD_VARIANT_FIELDS
     )
   ])
 
-  const productsById = mapById(products)
-  const variantsById = mapById(variantLists)
+  const productsById = indexDocumentsById(products)
+  const variantsByProductId = indexDocumentsById(variantLists)
   const cards = []
 
-  for (const pick of picks) {
+  for (const pick of productPicks) {
     const product = productsById.get(String(pick.id))
 
     if (product) {
       cards.push({
         ...product,
         ...pick.extra,
-        images: cardImages(product.images),
-        variants: variantsById.get(String(pick.id)).variants
+        images: pickProductCardImages(product.images),
+        variants: variantsByProductId.get(String(pick.id)).variants
       })
     }
   }
 
-  return withRatings(cards)
+  return attachRatingsToProducts(cards)
 }
 
-// Ids of a top category and all the categories below it, found by path
-const findCategoryTreeIds = (categories, topPath) => {
-  return categories
-    .filter(category => category.path === topPath || category.path?.startsWith(`${topPath}/`))
-    .map(category => category._id)
+// Collects category ids under a top-level path (e.g. women, men).
+const collectCategoryTreeIds = (categories, topPath) => {
+  const categoryIds = []
+
+  for (const category of categories) {
+    const isUnderPath =
+      category.path === topPath || category.path?.startsWith(`${topPath}/`)
+
+    if (isUnderPath) {
+      categoryIds.push(category._id)
+    }
+  }
+
+  return categoryIds
 }
 
-// The newest active product of every store in these categories
-const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
+// Newest active product per seller within categories, optionally excluding some ids.
+const findNewestProductPerSeller = async (categoryIds, excludeProductIds = []) => {
   if (!categoryIds.length) {
     return []
   }
@@ -524,11 +574,10 @@ const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
       $match: {
         status: 'active',
         categories: { $in: categoryIds },
-        _id: { $nin: excludeIds } // $nin = not in this list
+        _id: { $nin: excludeProductIds }
       }
     },
     { $sort: { createdAt: -1, _id: -1 } },
-    // keep the first (newest) product of each store
     { $group: { _id: '$seller', productId: { $first: '$_id' }, createdAt: { $first: '$createdAt' } } },
     { $sort: { createdAt: -1, productId: -1 } }
   ])
@@ -536,45 +585,42 @@ const findNewestPerSeller = async (categoryIds, excludeIds = []) => {
   return rows
 }
 
-// "The ORLA edit": the newest women's and men's product of every store,
-// shown one after the other: women, men, women, men
+// Alternating women and men newest-per-store products for the home row.
 export const getFeaturedProducts = async () => {
   const categories = await Category.find().select('path').lean()
-  const womenIds = findCategoryTreeIds(categories, 'women')
-  const menIds = findCategoryTreeIds(categories, 'men')
+  const womenCategoryIds = collectCategoryTreeIds(categories, 'women')
+  const menCategoryIds = collectCategoryTreeIds(categories, 'men')
 
-  let [women, men] = await Promise.all([
-    findNewestPerSeller(womenIds),
-    findNewestPerSeller(menIds)
+  let [womenRows, menRows] = await Promise.all([
+    findNewestProductPerSeller(womenCategoryIds),
+    findNewestProductPerSeller(menCategoryIds)
   ])
 
-  // A product in both lists is shown only under women
-  const womenProductIds = new Set(women.map(item => String(item.productId)))
-  const hasSameProduct = men.some(item => womenProductIds.has(String(item.productId)))
+  const womenProductIds = new Set(womenRows.map(row => String(row.productId)))
+  const hasOverlapWithWomen = menRows.some(row => womenProductIds.has(String(row.productId)))
 
-  if (hasSameProduct) {
-    const excludeIds = women.map(item => item.productId)
-    men = await findNewestPerSeller(menIds, excludeIds)
+  if (hasOverlapWithWomen) {
+    const excludeProductIds = womenRows.map(row => row.productId)
+    menRows = await findNewestProductPerSeller(menCategoryIds, excludeProductIds)
   }
 
-  const picks = []
-  const longest = Math.max(women.length, men.length)
+  const productPicks = []
+  const maxRowCount = Math.max(womenRows.length, menRows.length)
 
-  for (let i = 0; i < longest; i++) {
-    if (women[i]) {
-      picks.push({ id: women[i].productId, extra: { audience: 'Women' } })
+  for (let i = 0; i < maxRowCount; i++) {
+    if (womenRows[i]) {
+      productPicks.push({ id: womenRows[i].productId, extra: { audience: 'Women' } })
     }
 
-    if (men[i]) {
-      picks.push({ id: men[i].productId, extra: { audience: 'Men' } })
+    if (menRows[i]) {
+      productPicks.push({ id: menRows[i].productId, extra: { audience: 'Men' } })
     }
   }
 
-  return loadProductCards(picks)
+  return fetchProductCardsInOrder(productPicks)
 }
 
-// "Best sellers": the best product of every store. Order: stars, then units
-// sold, then number of reviews. Products without a real photo are left out.
+// Best product per store by rating, units sold, and review count.
 export const getBestSellers = async ({ limit = 10 } = {}) => {
   const [activeProducts, soldRows, ratingRows] = await Promise.all([
     Product.find({ status: 'active' }).select('_id seller images').lean(),
@@ -587,9 +633,9 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
     ProductReview.aggregate([{ $match: VISIBLE_REVIEW_FILTER }, RATING_GROUP])
   ])
 
-  const soldById = mapById(soldRows)
-  const ratingById = mapById(ratingRows)
-  const ranked = []
+  const soldByProductId = indexDocumentsById(soldRows)
+  const ratingByProductId = indexDocumentsById(ratingRows)
+  const rankedProducts = []
 
   for (const product of activeProducts) {
     const firstImage = product.images && product.images[0]
@@ -599,183 +645,254 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
       continue
     }
 
-    const sold = soldById.get(String(product._id))
-    const rating = ratingById.get(String(product._id))
+    const soldRow = soldByProductId.get(String(product._id))
+    const ratingRow = ratingByProductId.get(String(product._id))
 
-    let units = 0
+    let unitsSold = 0
     let reviewCount = 0
-    let score = 0
+    let ratingScore = 0
 
-    if (sold) units = sold.units
-    if (rating) reviewCount = rating.count
-
-    // With too few reviews the stars do not count
-    if (reviewCount >= MIN_REVIEWS_TO_RANK) {
-      score = Math.round(rating.average * 10) / 10
+    if (soldRow) {
+      unitsSold = soldRow.units
     }
 
-    ranked.push({ id: product._id, seller: String(product.seller), units, reviewCount, score })
+    if (ratingRow) {
+      reviewCount = ratingRow.count
+    }
+
+    if (reviewCount >= MIN_REVIEWS_TO_RANK) {
+      ratingScore = Math.round(ratingRow.average * 10) / 10
+    }
+
+    rankedProducts.push({
+      id: product._id,
+      seller: String(product.seller),
+      units: unitsSold,
+      reviewCount,
+      score: ratingScore
+    })
   }
 
-  // Best first
-  ranked.sort((a, b) => b.score - a.score || b.units - a.units || b.reviewCount - a.reviewCount)
+  rankedProducts.sort(
+    (left, right) =>
+      right.score - left.score || right.units - left.units || right.reviewCount - left.reviewCount
+  )
 
-  // Keep only the first (best) product of each store
-  const usedSellers = new Set()
-  const picks = []
+  const usedSellerIds = new Set()
+  const productPicks = []
 
-  for (const item of ranked) {
-    if (usedSellers.has(item.seller)) {
+  for (const ranked of rankedProducts) {
+    if (usedSellerIds.has(ranked.seller)) {
       continue
     }
 
-    usedSellers.add(item.seller)
-    picks.push({ id: item.id, extra: { unitsSold: item.units } })
+    usedSellerIds.add(ranked.seller)
+    productPicks.push({ id: ranked.id, extra: { unitsSold: ranked.units } })
 
-    if (picks.length === limit) {
+    if (productPicks.length === limit) {
       break
     }
   }
 
-  return loadProductCards(picks)
+  return fetchProductCardsInOrder(productPicks)
 }
 
-// ---------- Product list filters ----------
+// Expands category ids to include all active descendant categories by path.
+const expandCategoryIdsWithDescendants = async categoryIds => {
+  const selectedCategories = await Category.find({ _id: buildMongoInFilter(categoryIds) })
+    .select('path')
+    .lean()
 
-// These categories and every active category below them, so "footwear"
-// also finds heels and sneakers. A child's path starts with its parent's path.
-const withSubcategories = async categoryIds => {
-  const chosen = await Category.find({ _id: inList(categoryIds) }).select('path').lean()
+  const pathMatchers = []
 
-  const inside = chosen
-    .filter(category => category.path)
-    .map(category => ({ path: new RegExp(`^${escapeRegex(category.path)}/`) }))
-
-  const children = inside.length
-    ? await Category.find({ status: 'active', $or: inside }).select('_id').lean()
-    : []
-
-  return inList([...categoryIds, ...children.map(category => category._id)])
-}
-
-// Finds a category by path ("men/jeans"), slug ("jeans") or name ("Jeans")
-const findCategoryFilter = async category => {
-  const path = category.toLowerCase()
-  // The last part of the path. It still works after a parent was deleted.
-  const slug = path.split('/').pop()
-
-  const search = async where =>
-    Category.find({ status: 'active', ...where }).select('_id').lean()
-
-  let matches = await search({ path })
-
-  if (!matches.length) matches = await search({ slug })
-  if (!matches.length) matches = await search({ name: category })
-
-  return withSubcategories(matches.map(record => record._id))
-}
-
-// seller can be many stores separated by commas (names or slugs)
-const findSellerFilter = async seller => {
-  const conditions = []
-
-  for (const part of seller.split(',')) {
-    const value = part.trim()
-
-    if (value) {
-      // ^ and $ = the whole name must match
-      conditions.push({ storeName: new RegExp(`^${escapeRegex(value)}$`, 'i') })
-      conditions.push({ storeSlug: value.toLowerCase() })
+  for (const category of selectedCategories) {
+    if (category.path) {
+      pathMatchers.push({ path: new RegExp(`^${escapeRegex(category.path)}/`) })
     }
   }
 
-  const sellers = await Seller.find({ $or: conditions }).select('_id').lean()
+  let childCategories = []
 
-  return inList(sellers.map(record => record._id))
+  if (pathMatchers.length) {
+    childCategories = await Category.find({ status: 'active', $or: pathMatchers })
+      .select('_id')
+      .lean()
+  }
+
+  const allCategoryIds = [...categoryIds]
+
+  for (const child of childCategories) {
+    allCategoryIds.push(child._id)
+  }
+
+  return buildMongoInFilter(allCategoryIds)
 }
 
-// Builds the database filter from the search options
-const buildProductFilter = async options => {
+// Resolves a category slug, path, or name into a Mongo filter including subcategories.
+const resolveCategoryFilter = async categoryQuery => {
+  const path = categoryQuery.toLowerCase()
+  const slug = path.split('/').pop()
+
+  const searchActiveCategories = async where =>
+    Category.find({ status: 'active', ...where }).select('_id').lean()
+
+  let matches = await searchActiveCategories({ path })
+
+  if (!matches.length) {
+    matches = await searchActiveCategories({ slug })
+  }
+
+  if (!matches.length) {
+    matches = await searchActiveCategories({ name: categoryQuery })
+  }
+
+  const matchIds = []
+
+  for (const match of matches) {
+    matchIds.push(match._id)
+  }
+
+  return expandCategoryIdsWithDescendants(matchIds)
+}
+
+// Resolves comma-separated store names or slugs to a seller $in filter.
+const resolveSellerFilter = async sellerQuery => {
+  const orConditions = []
+
+  for (const part of sellerQuery.split(',')) {
+    const value = part.trim()
+
+    if (value) {
+      orConditions.push({ storeName: new RegExp(`^${escapeRegex(value)}$`, 'i') })
+      orConditions.push({ storeSlug: value.toLowerCase() })
+    }
+  }
+
+  const sellers = await Seller.find({ $or: orConditions }).select('_id').lean()
+  const sellerIds = []
+
+  for (const seller of sellers) {
+    sellerIds.push(seller._id)
+  }
+
+  return buildMongoInFilter(sellerIds)
+}
+
+// Builds the MongoDB filter for the public product list from query options.
+const buildProductListFilter = async options => {
   const { category, categories, search, seller, minPrice, maxPrice, inStock } = options
   const filter = { status: 'active' }
 
   if (categories.length) {
-    const ids = categories.map(id => new mongoose.Types.ObjectId(id))
-    filter.categories = await withSubcategories(ids)
+    const categoryObjectIds = []
+
+    for (const categoryId of categories) {
+      categoryObjectIds.push(new mongoose.Types.ObjectId(categoryId))
+    }
+
+    filter.categories = await expandCategoryIdsWithDescendants(categoryObjectIds)
   }
 
-  // A category name or slug replaces the list of ids
   if (category) {
-    filter.categories = await findCategoryFilter(category)
+    filter.categories = await resolveCategoryFilter(category)
   }
 
   if (seller) {
-    filter.seller = await findSellerFilter(seller)
+    filter.seller = await resolveSellerFilter(seller)
   }
 
   if (minPrice != null || maxPrice != null) {
-    const price = {}
-    // The shop's price filter sends rupees, the database is in paise
+    const priceRange = {}
 
-    if (minPrice != null) price.$gte = Math.round(minPrice * 100)
-    if (maxPrice != null) price.$lte = Math.round(maxPrice * 100)
+    if (minPrice != null) {
+      priceRange.$gte = Math.round(minPrice * 100)
+    }
 
-    filter.pricePaise = mongoose.trusted(price)
+    if (maxPrice != null) {
+      priceRange.$lte = Math.round(maxPrice * 100)
+    }
+
+    filter.pricePaise = mongoose.trusted(priceRange)
   }
 
-  // Every condition in this list must be true
-  const conditions = []
+  const andConditions = []
 
-  if (inStock === 'true') conditions.push({ $nor: [OUT_OF_STOCK] }) // NOT out of stock
-  if (inStock === 'false') conditions.push(OUT_OF_STOCK)
+  if (inStock === 'true') {
+    andConditions.push({ $nor: [OUT_OF_STOCK] })
+  }
 
-  // Every word of the search must be in the title or the description
+  if (inStock === 'false') {
+    andConditions.push(OUT_OF_STOCK)
+  }
+
   if (search) {
     for (const word of search.split(/\s+/)) {
       const pattern = new RegExp(escapeRegex(word), 'i')
-      conditions.push({ $or: [{ title: pattern }, { description: pattern }] })
+      andConditions.push({ $or: [{ title: pattern }, { description: pattern }] })
     }
   }
 
-  if (conditions.length) {
-    filter.$and = conditions
+  if (andConditions.length) {
+    filter.$and = andConditions
   }
 
   return filter
 }
 
-// One page of products, best rated first. Returns { products, total }.
-const findTopRated = async (filter, page, limit) => {
-  const matching = await Product.find(filter).select('_id publishedAt').lean()
-  const ratings = await getRatingsByProduct(matching.map(product => product._id))
+// Returns one page of products sorted by weighted rating score.
+const fetchProductsSortedByRating = async (filter, page, limit) => {
+  const matchingProducts = await Product.find(filter).select('_id publishedAt').lean()
+  const productIds = []
 
-  const scored = matching.map(product => {
-    const found = ratings.get(String(product._id)) || { rating: 0, reviewCount: 0 }
+  for (const product of matchingProducts) {
+    productIds.push(product._id)
+  }
 
-    return {
-      id: product._id,
-      score: ratingScore(found.rating, found.reviewCount),
-      date: new Date(product.publishedAt || 0)
+  const ratingsByProductId = await getRatingsByProductId(productIds)
+  const scoredProducts = []
+
+  for (const product of matchingProducts) {
+    const summary = ratingsByProductId.get(String(product._id)) || {
+      rating: 0,
+      reviewCount: 0
     }
-  })
 
-  // Highest score first. Same score: newest first.
-  scored.sort((a, b) => b.score - a.score || b.date - a.date)
+    scoredProducts.push({
+      id: product._id,
+      score: computeWeightedRatingScore(summary.rating, summary.reviewCount),
+      date: new Date(product.publishedAt || 0)
+    })
+  }
 
-  const start = (page - 1) * limit
-  const pageIds = scored.slice(start, start + limit).map(item => item.id)
+  scoredProducts.sort((left, right) => right.score - left.score || right.date - left.date)
 
-  const found = await Product.find({ _id: inList(pageIds) }).select(LIST_FIELDS).lean()
-  const productsById = mapById(found)
+  const startIndex = (page - 1) * limit
+  const pageSlice = scoredProducts.slice(startIndex, startIndex + limit)
+  const pageProductIds = []
 
-  // Put them back in the score order
-  const products = pageIds.map(id => productsById.get(String(id))).filter(Boolean)
+  for (const item of pageSlice) {
+    pageProductIds.push(item.id)
+  }
 
-  return { products, total: scored.length }
+  const pageProducts = await Product.find({ _id: buildMongoInFilter(pageProductIds) })
+    .select(LIST_FIELDS)
+    .lean()
+  const productsById = indexDocumentsById(pageProducts)
+  const orderedProducts = []
+
+  for (const productId of pageProductIds) {
+    const product = productsById.get(String(productId))
+
+    if (product) {
+      orderedProducts.push(product)
+    }
+  }
+
+  return { products: orderedProducts, total: scoredProducts.length }
 }
 
-// One page of products, sorted by price or date. Returns { products, total }.
-const findSorted = async (filter, page, limit, sortBy, order) => {
+// Returns one page of products sorted by price or published date.
+const fetchProductsSortedByField = async (filter, page, limit, sortBy, order) => {
   const direction = order === 'asc' ? 1 : -1
   let sort = { publishedAt: direction, _id: -1 }
 
@@ -796,7 +913,7 @@ const findSorted = async (filter, page, limit, sortBy, order) => {
   return { products, total }
 }
 
-// The shop page: search, filters, sorting and pages
+// Public shop listing with filters, sorting, variants, ratings, and pagination.
 export const getAllProducts = async ({
   page = 1,
   limit = 10,
@@ -810,7 +927,7 @@ export const getAllProducts = async ({
   sortBy = 'publishedAt',
   order = 'desc'
 }) => {
-  const filter = await buildProductFilter({
+  const filter = await buildProductListFilter({
     category,
     categories,
     search,
@@ -823,14 +940,13 @@ export const getAllProducts = async ({
   let result
 
   if (sortBy === 'rating') {
-    result = await findTopRated(filter, page, limit)
+    result = await fetchProductsSortedByRating(filter, page, limit)
   } else {
-    result = await findSorted(filter, page, limit, sortBy, order)
+    result = await fetchProductsSortedByField(filter, page, limit, sortBy, order)
   }
 
   const products = result.products
 
-  // Add the seller, categories and variants
   const [, variantLists] = await Promise.all([
     Product.populate(products, [
       { path: 'seller', select: SELLER_FIELDS, options: { lean: true } },
@@ -842,16 +958,20 @@ export const getAllProducts = async ({
     )
   ])
 
-  const cards = products.map((product, index) => {
-    return {
+  const cards = []
+
+  for (let index = 0; index < products.length; index++) {
+    const product = products[index]
+
+    cards.push({
       ...product,
-      images: cardImages(product.images),
+      images: pickProductCardImages(product.images),
       variants: variantLists[index].variants
-    }
-  })
+    })
+  }
 
   return {
-    products: await withRatings(cards),
+    products: await attachRatingsToProducts(cards),
     pagination: buildPagination(page, limit, result.total)
   }
 }

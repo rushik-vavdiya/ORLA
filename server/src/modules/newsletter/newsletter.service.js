@@ -4,50 +4,39 @@ import { logger } from '../../config/logger.js'
 import { ApiError } from '../../utils/ApiError.js'
 import Newsletter from './newsletter.model.js'
 
+// Records a new newsletter email signup
 export const createNewsletterSignup = async email => {
   const signup = await Newsletter.create({ email: email })
 
   return signup
 }
 
-// Newest first
+// Lists all signups, newest first
 export const getAllNewsletterSignups = async () => {
   const signups = await Newsletter.find().sort({ createdAt: -1 }).lean()
 
   return signups
 }
 
-// Every subscriber address once, however often it was signed up
+// Every subscriber address once, normalized to lowercase
 export const getSubscriberEmails = async () => {
-  const recipients = await Newsletter.find().select('email').lean()
+  const signups = await Newsletter.find().select('email').lean()
+  const uniqueEmails = new Set()
 
-  return [
-    ...new Set(
-      recipients
-        .map(signup => signup.email?.trim().toLowerCase())
-        .filter(Boolean)
-    )
-  ]
+  for (const signup of signups) {
+    const normalized = signup.email?.trim().toLowerCase()
+
+    if (normalized) {
+      uniqueEmails.add(normalized)
+    }
+  }
+
+  return [...uniqueEmails]
 }
 
-// Sends one email to each address separately, so nobody sees the others
-export const deliverEmail = async (emails, content) => {
-  const requiredMailSettings = [
-    env.MAIL_HOST,
-    env.MAIL_PORT,
-    env.MAIL_PASSWORD,
-    env.MAIL_FROM_EMAIL
-  ]
-
-  if (requiredMailSettings.some(setting => !setting)) {
-    throw new ApiError(503, 'Email delivery is not configured')
-  }
-
-  if (emails.length === 0) {
-    throw new ApiError(400, 'There are no newsletter subscribers to email')
-  }
-
-  const transporter = nodemailer.createTransport({
+// Creates the SMTP transporter when mail env vars are set
+const createMailTransporter = () => {
+  return nodemailer.createTransport({
     host: env.MAIL_HOST,
     port: env.MAIL_PORT,
     secure: env.MAIL_PORT === 465,
@@ -56,6 +45,37 @@ export const deliverEmail = async (emails, content) => {
       pass: env.MAIL_PASSWORD
     }
   })
+}
+
+// Returns true if all required mail settings are present
+const isMailConfigured = () => {
+  const requiredMailSettings = [
+    env.MAIL_HOST,
+    env.MAIL_PORT,
+    env.MAIL_PASSWORD,
+    env.MAIL_FROM_EMAIL
+  ]
+
+  for (const setting of requiredMailSettings) {
+    if (!setting) {
+      return false
+    }
+  }
+
+  return true
+}
+
+// Sends one email to each address separately, so nobody sees the others
+export const deliverEmail = async (emails, content) => {
+  if (!isMailConfigured()) {
+    throw new ApiError(503, 'Email delivery is not configured')
+  }
+
+  if (emails.length === 0) {
+    throw new ApiError(400, 'There are no newsletter subscribers to email')
+  }
+
+  const transporter = createMailTransporter()
 
   try {
     await transporter.verify()

@@ -34,3 +34,15 @@ export const variantImageIdSchema = z.object({
   variantId: objectIdSchema,
   imageId: objectIdSchema
 }).strict()
+
+// Photos for every variant of one color. "" is the color of size-only variants.
+export const colorImageBodySchema = z.object({
+  productId: objectIdSchema,
+  color: z.string().trim().max(100).default('')
+}).strict()
+
+export const colorImageDeleteQuerySchema = z.object({
+  productId: objectIdSchema,
+  color: z.string().trim().max(100).default(''),
+  publicId: z.string().trim().min(1).max(300)
+}).strict()

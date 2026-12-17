@@ -167,6 +167,11 @@ productSchema.index({
   status: 1
 })
 
+// Public catalogue sorts (newest / price) on active products
+productSchema.index({ status: 1, publishedAt: -1, _id: -1 })
+productSchema.index({ status: 1, pricePaise: 1, _id: -1 })
+productSchema.index({ categories: 1, status: 1, publishedAt: -1 })
+
 const Product = mongoose.model('Product', productSchema)
 
 export default Product

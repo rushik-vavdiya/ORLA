@@ -4,7 +4,9 @@ import { FiSearch } from 'react-icons/fi'
 import InfoPage, { Accent } from '../../layouts/InfoPage.jsx'
 import Container from '../../components/common/Container.jsx'
 import Reveal from '../../components/common/Reveal.jsx'
-import boutiqueInteriorImage from '@shared/assets/images/boutique-interior.webp'
+import { siteImages } from '@shared/assets/cloudImages.js'
+
+const boutiqueInteriorImage = siteImages['boutique-interior']
 
 const faqSections = [
   {

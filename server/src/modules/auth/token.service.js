@@ -2,11 +2,11 @@ import jwt from 'jsonwebtoken'
 import { randomBytes, createHash } from 'node:crypto'
 import { env } from '../../config/env.js'
 
-// Short-lived token that the client sends with every request
+// Builds a short-lived JWT the client sends on each API request
 export const generateAccessToken = user => {
   const payload = { role: user.role }
 
-  const options = {
+  const signOptions = {
     subject: user._id.toString(),
     expiresIn: env.JWT_ACCESS_EXPIRES_IN,
     issuer: 'markethub-api',
@@ -14,22 +14,23 @@ export const generateAccessToken = user => {
     algorithm: 'HS256'
   }
 
-  return jwt.sign(payload, env.JWT_ACCESS_SECRET, options)
+  return jwt.sign(payload, env.JWT_ACCESS_SECRET, signOptions)
 }
 
-// Long random text used to get a new access token
+// Creates a long random string used to obtain a new access token
 export const generateRefreshToken = () => {
   return randomBytes(64).toString('hex')
 }
 
-// We save only this hash in the database, never the token itself
-export const hashRefreshToken = token => {
-  return createHash('sha256').update(token).digest('hex')
+// Stores only this hash in the database, never the raw refresh token
+export const hashRefreshToken = rawToken => {
+  return createHash('sha256').update(rawToken).digest('hex')
 }
 
+// When the refresh token should stop working (now plus configured days)
 export const getRefreshTokenExpiry = () => {
-  const expiry = new Date()
-  expiry.setDate(expiry.getDate() + env.REFRESH_TOKEN_EXPIRES_DAYS)
+  const expiresAt = new Date()
+  expiresAt.setDate(expiresAt.getDate() + env.REFRESH_TOKEN_EXPIRES_DAYS)
 
-  return expiry
+  return expiresAt
 }

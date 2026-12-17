@@ -5,7 +5,8 @@ import EmailTemplate from './email-template.model.js'
 import { renderEmail } from './email-template.render.js'
 import { deliverEmail, getSubscriberEmails } from './newsletter.service.js'
 
-const findTemplate = async templateId => {
+// Loads an email template by id or throws
+const findTemplateById = async templateId => {
   const template = await EmailTemplate.findById(templateId)
 
   if (!template) {
@@ -15,32 +16,47 @@ const findTemplate = async templateId => {
   return template
 }
 
-export const getTemplates = async () => EmailTemplate.find().sort({ updatedAt: -1 }).lean()
+// Lists all newsletter templates, most recently updated first
+export const getTemplates = async () => {
+  const templates = await EmailTemplate.find().sort({ updatedAt: -1 }).lean()
 
-export const getTemplate = findTemplate
+  return templates
+}
 
-export const createTemplate = async data => EmailTemplate.create(data)
+// Loads one template document (used by controllers)
+export const getTemplate = findTemplateById
 
+// Creates a new email template
+export const createTemplate = async data => {
+  return EmailTemplate.create(data)
+}
+
+// Updates template fields in place
 export const updateTemplate = async (templateId, data) => {
-  const template = await findTemplate(templateId)
+  const template = await findTemplateById(templateId)
+
   template.set(data)
+
   return template.save()
 }
 
-// The pictures stay on Cloudinary: emails already sent still point to them
+// Deletes a template record (Cloudinary images for sent mail are left as-is)
 export const deleteTemplate = async templateId => {
-  const template = await findTemplate(templateId)
+  const template = await findTemplateById(templateId)
+
   await template.deleteOne()
 }
 
+// Uploads an image for use inside a template body
 export const uploadTemplateImage = async file => {
   const { url } = await uploadToCloudinary(file.buffer, 'markethub/newsletter')
+
   return { url }
 }
 
 // Sends the template to the admin who asked, to check it in a real inbox
 export const sendTestEmail = async ({ templateId, userId }) => {
-  const template = await findTemplate(templateId)
+  const template = await findTemplateById(templateId)
   const admin = await User.findById(userId).select('email').lean()
 
   if (!admin?.email) {
@@ -59,9 +75,9 @@ export const sendTestEmail = async ({ templateId, userId }) => {
   return { email: admin.email }
 }
 
-// emails: the chosen addresses, or nothing to send to every subscriber
+// Sends a template to chosen addresses or to all subscribers
 export const sendTemplate = async (templateId, emails) => {
-  const template = await findTemplate(templateId)
+  const template = await findTemplateById(templateId)
   const recipients = emails ? [...new Set(emails)] : await getSubscriberEmails()
   const result = await deliverEmail(recipients, {
     subject: template.subject,
@@ -70,7 +86,7 @@ export const sendTemplate = async (templateId, emails) => {
 
   if (result.sent) {
     template.lastSentAt = new Date()
-    await template.save({ timestamps: false }) // sending is not an edit
+    await template.save({ timestamps: false })
   }
 
   return result

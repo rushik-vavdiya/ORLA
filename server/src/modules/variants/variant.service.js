@@ -9,6 +9,36 @@ import Variant from './variant.model.js'
 
 const VARIANT_FIELDS = 'productId variantName sku price comparablePrice stock images'
 
+const MAX_IMAGES = 10
+
+// "Chalk / 10" -> "chalk". A name without "/" is a size only, so it has no color ("").
+// Matches how the shop and the seller panel read variant names.
+export const colorOf = name => {
+  const parts = String(name || '').split('/')
+  return parts.length > 1 ? parts[0].trim().toLowerCase() : ''
+}
+
+// Photos can be shared by every variant of a color, so a file is only
+// removed from Cloudinary once no variant shows it any more.
+const deleteImageIfUnused = async publicId => {
+  const stillUsed = await Variant.exists({ 'images.publicId': publicId })
+
+  if (!stillUsed) {
+    await deleteFromCloudinary(publicId)
+  }
+}
+
+// The photos every one of these variants has (the color's shared photos)
+const sharedImages = variants => {
+  if (variants.length === 0) {
+    return []
+  }
+
+  return variants[0].images.filter(image =>
+    variants.every(variant => variant.images.some(item => item.publicId === image.publicId))
+  )
+}
+
 // Product cards only show colour / size, so they skip the photos
 export const CARD_VARIANT_FIELDS = 'productId variantName price stock'
 
@@ -21,12 +51,12 @@ export const syncProductSummary = async (productId, session = null) => {
     return
   }
 
-  let cheapest = variants[0]
+  let cheapestVariant = variants[0]
   let totalStock = 0
 
   for (const variant of variants) {
-    if (variant.price < cheapest.price) {
-      cheapest = variant
+    if (variant.price < cheapestVariant.price) {
+      cheapestVariant = variant
     }
 
     totalStock = totalStock + variant.stock
@@ -36,9 +66,9 @@ export const syncProductSummary = async (productId, session = null) => {
     { _id: productId },
     {
       $set: {
-        sku: cheapest.sku,
-        pricePaise: cheapest.price,
-        compareAtPricePaise: cheapest.comparablePrice || null,
+        sku: cheapestVariant.sku,
+        pricePaise: cheapestVariant.price,
+        compareAtPricePaise: cheapestVariant.comparablePrice || null,
         stockQuantity: totalStock,
         trackInventory: true
       }
@@ -56,24 +86,27 @@ export const attachVariants = async (products, fields = VARIANT_FIELDS) => {
     .sort({ createdAt: 1, _id: 1 })
     .lean()
 
-  // Group the variants by product id
   const variantsByProduct = new Map()
 
   for (const variant of variants) {
-    const key = variant.productId.toString()
+    const productKey = variant.productId.toString()
 
-    if (!variantsByProduct.has(key)) {
-      variantsByProduct.set(key, [])
+    if (!variantsByProduct.has(productKey)) {
+      variantsByProduct.set(productKey, [])
     }
 
-    variantsByProduct.get(key).push(variant)
+    variantsByProduct.get(productKey).push(variant)
   }
 
-  return products.map(product => {
-    const list = variantsByProduct.get(product._id.toString()) || []
+  const productsWithVariants = []
 
-    return { ...product, variants: list }
-  })
+  for (const product of products) {
+    const variantList = variantsByProduct.get(product._id.toString()) || []
+
+    productsWithVariants.push({ ...product, variants: variantList })
+  }
+
+  return productsWithVariants
 }
 
 // A variant in the shape the cart and orders use
@@ -89,7 +122,7 @@ export const toBuyable = variant => {
   }
 }
 
-// A product cannot have two variants with the same SKU
+// Saves a variant and turns duplicate SKU errors into a friendly message
 const saveVariant = async variant => {
   try {
     await variant.save()
@@ -103,7 +136,8 @@ const saveVariant = async variant => {
   }
 }
 
-const getSellerVariant = async ({ variantId, sellerId }) => {
+// Loads a variant that belongs to this seller, or throws if missing
+const findSellerVariant = async ({ variantId, sellerId }) => {
   const variant = await Variant.findOne({ _id: variantId, sellerId: sellerId })
 
   if (!variant) {
@@ -114,7 +148,7 @@ const getSellerVariant = async ({ variantId, sellerId }) => {
 }
 
 // The product must belong to this seller
-const checkSellerProduct = async (productId, sellerId) => {
+const assertSellerOwnsProduct = async (productId, sellerId) => {
   const product = await Product.findOne({ _id: productId, seller: sellerId }).select('_id')
 
   if (!product) {
@@ -122,10 +156,19 @@ const checkSellerProduct = async (productId, sellerId) => {
   }
 }
 
+// Creates a new variant for one of the seller's products
 export const createVariant = async ({ sellerId, variantData }) => {
-  await checkSellerProduct(variantData.productId, sellerId)
+  await assertSellerOwnsProduct(variantData.productId, sellerId)
 
-  const variant = new Variant({ ...variantData, sellerId: sellerId, images: [] })
+  // A new size of an existing color starts with that color's shared photos
+  const siblings = await Variant.find({ productId: variantData.productId }).select('variantName images')
+  const color = colorOf(variantData.variantName)
+  const sameColor = siblings.filter(sibling => colorOf(sibling.variantName) === color)
+  const images = sharedImages(sameColor)
+    .slice(0, MAX_IMAGES)
+    .map(image => ({ url: image.url, publicId: image.publicId }))
+
+  const variant = new Variant({ ...variantData, sellerId: sellerId, images })
 
   await saveVariant(variant)
   await syncProductSummary(variant.productId)
@@ -133,11 +176,12 @@ export const createVariant = async ({ sellerId, variantData }) => {
   return variant
 }
 
+// Lists variants for a seller, optionally filtered to one product
 export const getVariants = async ({ sellerId, productId }) => {
   const filter = { sellerId: sellerId }
 
   if (productId) {
-    await checkSellerProduct(productId, sellerId)
+    await assertSellerOwnsProduct(productId, sellerId)
     filter.productId = productId
   }
 
@@ -149,16 +193,17 @@ export const getVariants = async ({ sellerId, productId }) => {
   return variants
 }
 
+// Returns one variant by id for the seller
 export const getVariantById = async ({ variantId, sellerId }) => {
-  const variant = await getSellerVariant({ variantId, sellerId })
+  const variant = await findSellerVariant({ variantId, sellerId })
 
   return variant.populate('productId', 'title slug')
 }
 
+// Updates fields on a seller's variant
 export const updateVariant = async ({ variantId, sellerId, updateData }) => {
-  const variant = await getSellerVariant({ variantId, sellerId })
+  const variant = await findSellerVariant({ variantId, sellerId })
 
-  // Copy the new values onto the variant
   Object.assign(variant, updateData)
 
   await saveVariant(variant)
@@ -167,23 +212,26 @@ export const updateVariant = async ({ variantId, sellerId, updateData }) => {
   return variant
 }
 
+// Deletes a variant and its Cloudinary images
 export const deleteVariant = async ({ variantId, sellerId }) => {
-  const variant = await getSellerVariant({ variantId, sellerId })
-
-  for (const image of variant.images) {
-    await deleteFromCloudinary(image.publicId)
-  }
+  const variant = await findSellerVariant({ variantId, sellerId })
 
   await variant.deleteOne()
+
+  for (const image of variant.images) {
+    await deleteImageIfUnused(image.publicId)
+  }
+
   await syncProductSummary(variant.productId)
 
   return variant
 }
 
+// Uploads one image and appends it to the variant
 export const addVariantImage = async ({ variantId, sellerId, file }) => {
-  const variant = await getSellerVariant({ variantId, sellerId })
+  const variant = await findSellerVariant({ variantId, sellerId })
 
-  if (variant.images.length >= 10) {
+  if (variant.images.length >= MAX_IMAGES) {
     throw new ApiError(400, 'Maximum 10 variant images allowed')
   }
 
@@ -193,7 +241,6 @@ export const addVariantImage = async ({ variantId, sellerId, file }) => {
     variant.images.push(image)
     await variant.save()
   } catch (error) {
-    // Saving failed, so remove the uploaded file
     await deleteFromCloudinary(image.publicId)
     throw error
   }
@@ -201,17 +248,81 @@ export const addVariantImage = async ({ variantId, sellerId, file }) => {
   return variant.images
 }
 
+// Removes one variant image from Cloudinary and the document
 export const deleteVariantImage = async ({ variantId, imageId, sellerId }) => {
-  const variant = await getSellerVariant({ variantId, sellerId })
+  const variant = await findSellerVariant({ variantId, sellerId })
   const image = variant.images.id(imageId)
 
   if (!image) {
     throw new ApiError(404, 'Variant image not found')
   }
 
-  await deleteFromCloudinary(image.publicId)
+  const { publicId } = image
   image.deleteOne()
   await variant.save()
+  await deleteImageIfUnused(publicId)
 
   return variant.images
+}
+
+// Every variant of one color in one of the seller's products
+const findColorVariants = async ({ sellerId, productId, color }) => {
+  await assertSellerOwnsProduct(productId, sellerId)
+
+  const key = String(color || '').trim().toLowerCase()
+  const variants = await Variant.find({ productId: productId, sellerId: sellerId })
+  const matching = variants.filter(variant => colorOf(variant.variantName) === key)
+
+  if (matching.length === 0) {
+    throw new ApiError(404, 'No variants found for this color')
+  }
+
+  return matching
+}
+
+const imagesOf = variants =>
+  variants.map(variant => ({ id: variant._id, images: variant.images }))
+
+// Uploads one photo once and adds it to every variant of the color
+export const addColorImage = async ({ sellerId, productId, color, file }) => {
+  const variants = await findColorVariants({ sellerId, productId, color })
+
+  if (variants.some(variant => variant.images.length >= MAX_IMAGES)) {
+    throw new ApiError(400, `A variant of this color already has ${MAX_IMAGES} images. Delete one first.`)
+  }
+
+  const image = await uploadToCloudinary(file.buffer, 'markethub/variants')
+
+  try {
+    for (const variant of variants) {
+      variant.images.push({ url: image.url, publicId: image.publicId })
+      await variant.save()
+    }
+  } catch (error) {
+    // Undo the ones already saved so the color stays consistent
+    await Variant.updateMany(
+      { _id: mongoose.trusted({ $in: variants.map(variant => variant._id) }) },
+      { $pull: { images: { publicId: image.publicId } } }
+    )
+    await deleteFromCloudinary(image.publicId)
+    throw error
+  }
+
+  return imagesOf(variants)
+}
+
+// Removes one photo from every variant of the color
+export const deleteColorImage = async ({ sellerId, productId, color, publicId }) => {
+  const variants = await findColorVariants({ sellerId, productId, color })
+  const ids = variants.map(variant => variant._id)
+
+  await Variant.updateMany(
+    { _id: mongoose.trusted({ $in: ids }) },
+    { $pull: { images: { publicId: publicId } } }
+  )
+  await deleteImageIfUnused(publicId)
+
+  const updated = await Variant.find({ _id: mongoose.trusted({ $in: ids }) }).select('images').lean()
+
+  return updated.map(variant => ({ id: variant._id, images: variant.images }))
 }

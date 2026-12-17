@@ -1,7 +1,9 @@
 import { createAsyncThunk } from '@reduxjs/toolkit'
 import {
+  addColorImage,
   addVariantImage,
   createVariant,
+  deleteColorImage,
   deleteVariant,
   deleteVariantImage,
   getVariants,
@@ -78,6 +80,31 @@ export const deleteVariantImageThunk = createAsyncThunk(
     try {
       const response = await deleteVariantImage(id, imageId)
       return { id, images: response.data.data }
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  }
+)
+
+// Both return [{ id, images }] for every variant of the color
+export const addColorImageThunk = createAsyncThunk(
+  'variants/addColorImage',
+  async ({ productId, color, file }, { rejectWithValue }) => {
+    try {
+      const response = await addColorImage(productId, color, file)
+      return response.data.data
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  }
+)
+
+export const deleteColorImageThunk = createAsyncThunk(
+  'variants/deleteColorImage',
+  async ({ productId, color, publicId }, { rejectWithValue }) => {
+    try {
+      const response = await deleteColorImage(productId, color, publicId)
+      return response.data.data
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))
     }

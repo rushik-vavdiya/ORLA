@@ -7,6 +7,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" />
     <link rel="preconnect" href="https://orla-backend.onrender.com" crossorigin="use-credentials" />
+    <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
+    <link rel="dns-prefetch" href="https://res.cloudinary.com" />
     <meta
       name="description"
       content="ORLA delivery panel — pickups, routes and customer deliveries."
@@ -14,12 +16,14 @@
     <title>ORLA — Delivery</title>
     <style>
       html { background: #f6f2eb; }
-      .boot { width: 32px; height: 32px; margin: 45vh auto 0; border: 3px solid #ddd4c7; border-top-color: #9a4e32; border-radius: 50%; animation: boot 0.8s linear infinite; }
+      #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #f6f2eb; pointer-events: none; }
+      #boot .spin { width: 32px; height: 32px; border: 3px solid #ddd4c7; border-top-color: #9a4e32; border-radius: 50%; animation: boot 0.8s linear infinite; }
       @keyframes boot { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status" aria-label="Loading"></div></div>
+    <div id="root"></div>
+    <div id="boot" role="status" aria-label="Loading"><div class="spin" aria-hidden="true"></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -21,8 +21,8 @@ const helpLinks = [
 ]
 
 const companyLinks = [
-  { label: 'Sell on ORLA', to: '/become-a-seller' },
-  { label: 'Deliver with ORLA', to: '/become-a-delivery-partner' },
+  { label: 'Sell on ORLA', to: '/sell-on-orla' },
+  { label: 'Deliver with ORLA', to: '/deliver-with-orla' },
   { label: 'Seller guidelines', to: '/faq' },
   { label: 'About ORLA', to: '/about' },
   { label: 'Contact', to: '/contact' }

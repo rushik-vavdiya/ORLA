@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { FiArrowLeft, FiCheck, FiMapPin, FiX } from 'react-icons/fi'
@@ -115,6 +116,9 @@ const OrderDetail = () => {
     setLoaded(false)
     dispatch(getOrderByIdThunk(orderId)).then(() => setLoaded(true))
   }, [dispatch, orderId])
+
+  // The order moved on (confirmed, shipped, delivered ...): load it again
+  useLive(() => dispatch(getOrderByIdThunk(orderId)))
 
   // The slice keeps one shared order, so make sure it is the one in the address bar
   const order = loaded && stored?._id === orderId ? stored : null

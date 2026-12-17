@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { A11y } from 'swiper/modules'
-import { Swiper, SwiperSlide } from 'swiper/react'
-import 'swiper/css'
 import { getFeaturedProducts } from '@shared/api/products.api.js'
 import { formatPrice } from '@shared/utils/formatPrice.js'
+import { useSwiper } from '../../hooks/useSwiper.js'
 import Container from '../common/Container.jsx'
 import { Skeleton, SkeletonImage, SkeletonOverlay } from '../common/Skeleton.jsx'
 import ProductHeading from './ProductHeading.jsx'
@@ -13,6 +11,7 @@ import { resizedImage } from '@shared/utils/image.js'
 const VISIBLE_ROWS = 4
 
 const TrendingProducts = () => {
+  const swiper = useSwiper()
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -125,7 +124,7 @@ const TrendingProducts = () => {
             />
           </header>
 
-          {loading ? (
+          {loading || !swiper ? (
             <ul
               role='status'
               aria-label='Loading featured products'
@@ -161,14 +160,14 @@ const TrendingProducts = () => {
               No featured products available right now.
             </p>
           ) : (
-            <Swiper
-              modules={[A11y]}
+            <swiper.Swiper
+              modules={[swiper.A11y]}
               direction='vertical'
               wrapperTag='ul'
               slidesPerView={Math.min(VISIBLE_ROWS, featuredProducts.length)}
               speed={600}
-              onSwiper={swiper => {
-                swiperRef.current = swiper
+              onSwiper={instance => {
+                swiperRef.current = instance
               }}
               className='content-in h-[356px] w-full border-b border-ink/20 sm:h-[548px]'
             >
@@ -182,7 +181,7 @@ const TrendingProducts = () => {
                 const pricePaise = product.pricePaise
 
                 return (
-                  <SwiperSlide
+                  <swiper.SwiperSlide
                     key={product._id || product.id || product.slug}
                     tag='li'
                     className={`!grid grid-cols-[18px_52px_minmax(0,1fr)_auto] items-center gap-2 border-t border-ink/20 px-1 py-3 transition-[background-color,padding] duration-500 ease-[cubic-bezier(.22,.61,.36,1)] sm:grid-cols-[32px_80px_minmax(0,1fr)_auto] sm:gap-5 sm:py-5 ${
@@ -236,10 +235,10 @@ const TrendingProducts = () => {
                         View
                       </Link>
                     </div>
-                  </SwiperSlide>
+                  </swiper.SwiperSlide>
                 )
               })}
-            </Swiper>
+            </swiper.Swiper>
           )}
         </div>
       </Container>

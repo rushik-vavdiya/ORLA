@@ -11,10 +11,10 @@ import {
   suspendDelivery
 } from './delivery.service.js'
 import {
-  acceptAssignment,
-  getAssignmentForPartner,
-  listAvailableAssignments,
-  listMyAssignments
+  acceptJob,
+  getJob,
+  listOpenJobs,
+  listMyJobs
 } from './assignment.service.js'
 
 export const apply = asyncHandler(async (req, res) => {
@@ -39,7 +39,13 @@ export const getMyDeliveryProfile = asyncHandler(async (req, res) => {
 export const getDeliveryPartnersController = asyncHandler(async (req, res) => {
   const result = await getDeliveryPartners(req.validated.query)
 
-  sendResponse(req, res, 200, 'Delivery partners retrieved successfully', result)
+  sendResponse(
+    req,
+    res,
+    200,
+    'Delivery partners retrieved successfully',
+    result
+  )
 })
 
 export const getDeliveryByIdController = asyncHandler(async (req, res) => {
@@ -92,20 +98,24 @@ export const getDeliveryWorkspace = asyncHandler(async (req, res) => {
   })
 })
 
-export const listAvailableAssignmentsController = asyncHandler(async (req, res) => {
-  const assignments = await listAvailableAssignments(req.deliveryPartner)
+export const listAvailableAssignmentsController = asyncHandler(
+  async (req, res) => {
+    const assignments = await listOpenJobs(req.deliveryPartner)
 
-  sendResponse(req, res, 200, 'Available assignments fetched', { assignments })
-})
+    sendResponse(req, res, 200, 'Available assignments fetched', {
+      assignments
+    })
+  }
+)
 
 export const listMyAssignmentsController = asyncHandler(async (req, res) => {
-  const assignments = await listMyAssignments(req.deliveryPartner, req.validated.query)
+  const assignments = await listMyJobs(req.deliveryPartner, req.validated.query)
 
   sendResponse(req, res, 200, 'Your assignments fetched', { assignments })
 })
 
 export const getAssignmentController = asyncHandler(async (req, res) => {
-  const assignment = await getAssignmentForPartner(
+  const assignment = await getJob(
     req.deliveryPartner,
     req.validated.params.assignmentId
   )
@@ -114,7 +124,7 @@ export const getAssignmentController = asyncHandler(async (req, res) => {
 })
 
 export const acceptAssignmentController = asyncHandler(async (req, res) => {
-  const assignment = await acceptAssignment(
+  const assignment = await acceptJob(
     req.deliveryPartner,
     req.validated.params.assignmentId
   )

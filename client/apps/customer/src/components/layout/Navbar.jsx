@@ -189,7 +189,7 @@ const Navbar = () => {
             </div>
           </nav>
 
-          <Link to="/" aria-label="ORLA home" className="flex min-w-0 items-center justify-center"><img src={logo} alt="ORLA" className="h-auto w-[180px] max-w-full max-[600px]:w-[152px]" /></Link>
+          <Link to="/" aria-label="ORLA home" className="flex min-w-0 items-center justify-center"><img src={logo} alt="ORLA" width={180} height={46} className="h-auto w-[180px] max-w-full max-[600px]:w-[152px]" /></Link>
 
           <div className="flex items-center justify-end gap-1">
             <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} className="max-[600px]:hidden inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="search" /><span className="max-[1100px]:hidden">Search</span></button>
@@ -243,7 +243,7 @@ const Navbar = () => {
       <aside aria-label="Mobile menu" aria-hidden={!menuOpen} inert={!menuOpen} className={`fixed bottom-0 left-0 top-0 z-[120] flex w-[min(440px,92vw)] flex-col bg-[var(--ivory)] transition-transform duration-500 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="border-b border-[var(--line)] bg-[var(--white)] px-6 pb-5 pt-4 font-[Inter,system-ui,sans-serif]">
           <div className="flex items-center justify-between">
-            <Link to="/" onClick={closeMenu}><img loading='lazy' src={logo} alt="ORLA" className="w-[140px]" /></Link>
+            <Link to="/" onClick={closeMenu}><img loading='lazy' src={logo} alt="ORLA" width={140} height={35} className="w-[140px]" /></Link>
             <button type="button" onClick={closeMenu} aria-label="Close menu" className="grid size-10 place-items-center rounded-full border border-[var(--line)] transition-colors hover:border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--ivory)]"><Icon name="close" className="size-4" /></button>
           </div>
 

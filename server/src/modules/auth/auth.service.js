@@ -11,7 +11,11 @@ import {
   getRefreshTokenExpiry
 } from './token.service.js'
 
-// Saves a new login session and returns its refresh token
+// Two tabs can refresh the same cookie within this window without being
+// treated as theft. Outside it, reuse still signs the user out everywhere.
+const REFRESH_REUSE_GRACE_MS = 30_000
+
+// Persists a login session and returns the plain refresh token plus session id
 const createSession = async userId => {
   const refreshToken = generateRefreshToken()
 
@@ -21,11 +25,11 @@ const createSession = async userId => {
     expiresAt: getRefreshTokenExpiry()
   })
 
-  return { refreshToken: refreshToken, sessionId: session._id }
+  return { refreshToken, sessionId: session._id }
 }
 
-// The user fields that are safe to send to the client
-const toAuthUser = user => {
+// Picks only the user fields that are safe to return to the client
+const formatUserForClient = user => {
   let avatar = null
 
   if (user.profileImage && user.profileImage.url) {
@@ -37,19 +41,73 @@ const toAuthUser = user => {
     name: user.name,
     email: user.email,
     role: user.role,
-    avatar: avatar
+    avatar
   }
 }
 
-// What the client receives after a successful login
-const startLogin = async user => {
+// Loads the user, mints tokens, and includes the new session id (for rotation)
+const issueTokensForUser = async userId => {
+  const user = await User.findById(userId)
+
+  if (!user || user.status !== 'active') {
+    throw new ApiError(401, 'User account is unavailable')
+  }
+
+  const accessToken = generateAccessToken(user)
+  const newSession = await createSession(user._id)
+
+  return {
+    accessToken,
+    refreshToken: newSession.refreshToken,
+    user: formatUserForClient(user),
+    sessionId: newSession.sessionId
+  }
+}
+
+// Strips internal session id — shape returned after login or refresh
+const toLoginOrRefreshPayload = tokenBundle => ({
+  accessToken: tokenBundle.accessToken,
+  refreshToken: tokenBundle.refreshToken,
+  user: tokenBundle.user
+})
+
+// True when a revocation happened recently enough to allow a grace refresh
+const isWithinReuseGrace = revokedAt => {
+  const millisecondsSinceRevoked = Date.now() - new Date(revokedAt).getTime()
+  return millisecondsSinceRevoked <= REFRESH_REUSE_GRACE_MS
+}
+
+// If a revoked session is still inside the grace window, mint fresh tokens
+const tryGracePeriodRefresh = async session => {
+  if (!session || !session.revokedAt || !session.replacedBy) {
+    return null
+  }
+
+  if (!isWithinReuseGrace(session.revokedAt)) {
+    return null
+  }
+
+  const tokenBundle = await issueTokensForUser(session.user)
+  return toLoginOrRefreshPayload(tokenBundle)
+}
+
+// Signs the user out on every device by revoking all active sessions
+const revokeAllActiveSessionsForUser = async userId => {
+  await Session.updateMany(
+    { user: userId, revokedAt: null },
+    { $set: { revokedAt: new Date() } }
+  )
+}
+
+// Issues access and refresh tokens after a successful password or Google login
+const completeLoginForUser = async user => {
   const accessToken = generateAccessToken(user)
   const session = await createSession(user._id)
 
   return {
-    accessToken: accessToken,
+    accessToken,
     refreshToken: session.refreshToken,
-    user: toAuthUser(user)
+    user: formatUserForClient(user)
   }
 }
 
@@ -76,13 +134,13 @@ export const loginUser = async ({ email, password }) => {
     throw new ApiError(401, 'Invalid email or password')
   }
 
-  return startLogin(user)
+  return completeLoginForUser(user)
 }
 
-// Creates an account for someone who signs in with Google the first time
-const createGoogleUser = async google => {
+// Registers a new user from Google sign-in when no matching account exists
+const createGoogleUser = async googleProfile => {
   // We never connect Google to an existing email account automatically
-  const emailUser = await User.findByEmail(google.email)
+  const emailUser = await User.findByEmail(googleProfile.email)
 
   if (emailUser) {
     throw new ApiError(
@@ -91,17 +149,17 @@ const createGoogleUser = async google => {
     )
   }
 
-  let name = google.name.trim().slice(0, 80)
+  let name = googleProfile.name.trim().slice(0, 80)
 
   if (!name) {
-    name = google.email.split('@')[0]
+    name = googleProfile.email.split('@')[0]
   }
 
   try {
     const user = await User.create({
-      name: name,
-      email: google.email,
-      googleId: google.googleId
+      name,
+      email: googleProfile.email,
+      googleId: googleProfile.googleId
     })
 
     return user
@@ -111,7 +169,7 @@ const createGoogleUser = async google => {
       throw error
     }
 
-    const user = await User.findOne({ googleId: google.googleId })
+    const user = await User.findOne({ googleId: googleProfile.googleId })
 
     if (!user) {
       throw new ApiError(409, 'An account with this email already exists')
@@ -121,46 +179,24 @@ const createGoogleUser = async google => {
   }
 }
 
+// Login or register using a Google ID token
 export const googleLoginUser = async ({ credential }) => {
-  const google = await verifyGoogleToken(credential)
+  const googleProfile = await verifyGoogleToken(credential)
 
-  let user = await User.findOne({ googleId: google.googleId })
+  let user = await User.findOne({ googleId: googleProfile.googleId })
 
   if (!user) {
-    user = await createGoogleUser(google)
+    user = await createGoogleUser(googleProfile)
   }
 
   if (user.status !== 'active') {
     throw new ApiError(403, 'Your account is not active')
   }
 
-  return startLogin(user)
+  return completeLoginForUser(user)
 }
 
-// Two tabs can refresh the same cookie within this window without being
-// treated as theft. Outside it, reuse still signs the user out everywhere.
-const REFRESH_REUSE_GRACE_MS = 30_000
-
-const issueTokensForUser = async userId => {
-  const user = await User.findById(userId)
-
-  if (!user || user.status !== 'active') {
-    throw new ApiError(401, 'User account is unavailable')
-  }
-
-  const accessToken = generateAccessToken(user)
-  const newSession = await createSession(user._id)
-
-  return {
-    accessToken,
-    refreshToken: newSession.refreshToken,
-    user: toAuthUser(user),
-    sessionId: newSession.sessionId
-  }
-}
-
-// Gives a new access token and a new refresh token. The old one stops working.
-// Each successful refresh also extends the login window by another 7 days.
+// Rotates refresh token and extends the login window; detects token reuse
 export const refreshUserSession = async refreshToken => {
   const tokenHash = hashRefreshToken(refreshToken)
 
@@ -172,24 +208,15 @@ export const refreshUserSession = async refreshToken => {
     throw new ApiError(401, 'Invalid refresh token')
   }
 
-  // Already rotated (common with two open tabs). Within the grace window,
-  // mint a fresh session instead of wiping every login for this user.
+  // Already rotated (common with two open tabs)
   if (oldSession.revokedAt) {
-    const revokedAge = Date.now() - new Date(oldSession.revokedAt).getTime()
+    const graceResponse = await tryGracePeriodRefresh(oldSession)
 
-    if (oldSession.replacedBy && revokedAge <= REFRESH_REUSE_GRACE_MS) {
-      const issued = await issueTokensForUser(oldSession.user)
-      return {
-        accessToken: issued.accessToken,
-        refreshToken: issued.refreshToken,
-        user: issued.user
-      }
+    if (graceResponse) {
+      return graceResponse
     }
 
-    await Session.updateMany(
-      { user: oldSession.user, revokedAt: null },
-      { $set: { revokedAt: new Date() } }
-    )
+    await revokeAllActiveSessionsForUser(oldSession.user)
 
     throw new ApiError(401, 'Refresh token reuse detected. Please log in again')
   }
@@ -198,7 +225,7 @@ export const refreshUserSession = async refreshToken => {
     throw new ApiError(401, 'Refresh token has expired')
   }
 
-  // Find and revoke in one step, so two requests cannot use the same token
+  // Claim and revoke in one step so two requests cannot use the same token
   const claimedSession = await Session.findOneAndUpdate(
     {
       _id: oldSession._id,
@@ -210,39 +237,29 @@ export const refreshUserSession = async refreshToken => {
   )
 
   if (!claimedSession) {
-    // Lost the race to another refresh — treat as concurrent rotation
-    const raced = await Session.findById(oldSession._id).select('revokedAt replacedBy user')
+    const sessionAfterRace = await Session.findById(oldSession._id).select(
+      'revokedAt replacedBy user'
+    )
 
-    if (
-      raced?.revokedAt &&
-      raced.replacedBy &&
-      Date.now() - new Date(raced.revokedAt).getTime() <= REFRESH_REUSE_GRACE_MS
-    ) {
-      const issued = await issueTokensForUser(raced.user)
-      return {
-        accessToken: issued.accessToken,
-        refreshToken: issued.refreshToken,
-        user: issued.user
-      }
+    const graceResponse = await tryGracePeriodRefresh(sessionAfterRace)
+
+    if (graceResponse) {
+      return graceResponse
     }
 
     throw new ApiError(401, 'Refresh token is no longer valid')
   }
 
-  const issued = await issueTokensForUser(oldSession.user)
+  const tokenBundle = await issueTokensForUser(oldSession.user)
 
-  // Remember which session replaced the old one
   await Session.findByIdAndUpdate(oldSession._id, {
-    $set: { replacedBy: issued.sessionId }
+    $set: { replacedBy: tokenBundle.sessionId }
   })
 
-  return {
-    accessToken: issued.accessToken,
-    refreshToken: issued.refreshToken,
-    user: issued.user
-  }
+  return toLoginOrRefreshPayload(tokenBundle)
 }
 
+// Revokes the session tied to this refresh token (logout)
 export const logoutUser = async refreshToken => {
   const tokenHash = hashRefreshToken(refreshToken)
 

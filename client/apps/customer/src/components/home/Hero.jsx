@@ -1,8 +1,11 @@
 import Button from "../common/Button.jsx";
 import Container from "../common/Container.jsx";
-import desktopHeroImage from "@shared/assets/images/orla-campaign-desktop-wide-faces.webp";
-import tabletHeroImage from "@shared/assets/images/orla-campaign-tablet.webp";
-import mobileHeroImage from "@shared/assets/images/orla-campaign-mobile-4k.webp";
+import { siteImages } from '@shared/assets/cloudImages.js'
+import { resizedImage } from '@shared/utils/image.js'
+
+const desktopHeroImage = resizedImage(siteImages['orla-campaign-desktop-wide-faces'], 1920)
+const tabletHeroImage = resizedImage(siteImages['orla-campaign-tablet'], 1200)
+const mobileHeroImage = resizedImage(siteImages['orla-campaign-mobile-4k'], 900)
 
 const Hero = () => (
   <section
@@ -35,9 +38,9 @@ const Hero = () => (
           <span className="size-1.5 rounded-full bg-clay" />
           Winter 2026 · Women &amp; men
         </p>
-        <p className="hidden text-[12px] text-white/75 min-[900px]:block">
+        {/* <p className="hidden text-[12px] text-white/75 min-[900px]:block">
           Independent labels, one checkout
-        </p>
+        </p> */}
       </div>
 
       <div className="max-w-[min(100%,680px)]">

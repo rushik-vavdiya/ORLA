@@ -139,11 +139,21 @@ const products = (doc, items) => {
 
   if (items.length === 1) {
     const [item] = items
+    const variant = variantText(item.name)
     photo(doc, item.photo, 76, 506, 216, 232)
-    write(doc, item.productName, 318, 541, { size: 31, font: BOLD, width: 460 })
-    write(doc, variantText(item.name), 318, 590, { size: 29, width: 460 })
-    write(doc, `Qty: ${item.quantity}`, 318, 634, { size: 29 })
-    write(doc, money(item.lineTotalPaise), 320, 694, { size: 34, font: BOLD })
+
+    if (variant) {
+      write(doc, item.productName, 318, 541, { size: 31, font: BOLD, width: 460 })
+      write(doc, variant, 318, 590, { size: 29, width: 460 })
+      write(doc, `Qty: ${item.quantity}`, 318, 634, { size: 29 })
+      write(doc, money(item.lineTotalPaise), 320, 694, { size: 34, font: BOLD })
+      return
+    }
+
+    // No color or size: three lines, centred on the photo, with no empty gap
+    write(doc, item.productName, 318, 571, { size: 31, font: BOLD, width: 460 })
+    write(doc, `Qty: ${item.quantity}`, 318, 620, { size: 29 })
+    write(doc, money(item.lineTotalPaise), 320, 678, { size: 34, font: BOLD })
     return
   }
 
@@ -174,11 +184,9 @@ const codes = (doc, order, { bars, qr }) => {
   doc.image(qr, 868, 390, { width: 270, height: 270 })
   line(doc, 1180, 362, 1180, 692)
 
-  // ORLA has no courier booking yet, so nothing is invented here
-  write(doc, 'Delivery Partner', 1217, 419, { size: 31, font: BOLD })
-  write(doc, 'Not assigned', 1219, 483, { size: 30 })
-  write(doc, 'Tracking No.', 1219, 566, { size: 31, font: BOLD })
-  write(doc, '—', 1219, 618, { size: 30 })
+  // ORLA's own delivery team carries every parcel. Centred beside the QR code.
+  write(doc, 'Delivery Partner', 1217, 495, { size: 31, font: BOLD })
+  write(doc, 'ORLA Partners', 1219, 559, { size: 30, width: 270 })
 }
 
 const thankYou = doc => {

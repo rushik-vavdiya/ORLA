@@ -29,6 +29,8 @@ const ProfilePage = lazyPage(() => import('./pages/account/Profile.jsx'))
 const RegisterPage = lazyPage(() => import('./pages/account/Register.jsx'))
 const SellerApplyPage = lazyPage(() => import('./pages/account/SellerApply.jsx'))
 const DeliveryApplyPage = lazyPage(() => import('./pages/account/DeliveryApply.jsx'))
+const DeliverWithOrla = lazyPage(() => import('./pages/info/DeliverWithOrla.jsx'))
+const SellOnOrla = lazyPage(() => import('./pages/info/SellOnOrla.jsx'))
 const PlaceOrder = lazyPage(() => import('./pages/account/PlaceOrder.jsx'))
 const AboutPage = lazyPage(() => import('./pages/info/About.jsx'))
 const FaqPage = lazyPage(() => import('./pages/info/Faq.jsx'))
@@ -53,6 +55,8 @@ const App = () => {
           <Route path='/about' element={<AboutPage />} />
           <Route path='/faq' element={<FaqPage />} />
           <Route path='/contact' element={<ContactPage />} />
+          <Route path='/deliver-with-orla' element={<DeliverWithOrla />} />
+          <Route path='/sell-on-orla' element={<SellOnOrla />} />
           <Route path='/sellers/:storeSlug' element={<SellerStorefront />} />
           <Route path='/shipping' element={<Policy pageKey='shipping' />} />
           <Route path='/returns' element={<Policy pageKey='returns' />} />

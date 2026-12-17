@@ -2,11 +2,8 @@
 import { useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import { A11y, Keyboard, Navigation, Scrollbar } from 'swiper/modules'
-import { Swiper, SwiperSlide } from 'swiper/react'
-import 'swiper/css'
-import 'swiper/css/scrollbar'
 import { getFeaturedSellerGroups } from '@shared/api/products.api.js'
+import { useSwiper } from '../../hooks/useSwiper.js'
 import {
   followSeller,
   getFollowedStores,
@@ -24,6 +21,7 @@ const getProductPrice = product =>
     : formatPrice(product.pricePaise / 100)
 
 const Sellers = () => {
+  const swiper = useSwiper()
   const user = useSelector(state => state.auth.user)
   const userId = user?._id || user?.id || ''
   const [sellerGroups, setSellerGroups] = useState([])
@@ -202,7 +200,7 @@ const Sellers = () => {
           </div>
         </header>
 
-        {loading ? (
+        {loading || !swiper ? (
           <div
             role="status"
             aria-label="Loading featured sellers"
@@ -254,9 +252,9 @@ const Sellers = () => {
                 {followError}
               </p>
             )}
-            <Swiper
+            <swiper.Swiper
               aria-label="Featured sellers"
-              modules={[A11y, Keyboard, Navigation, Scrollbar]}
+              modules={[swiper.A11y, swiper.Keyboard, swiper.Navigation, swiper.Scrollbar]}
               slidesPerView={1.08}
               spaceBetween={16}
               watchOverflow
@@ -287,7 +285,7 @@ const Sellers = () => {
                   .find(image => image?.url)
 
                 return (
-                  <SwiperSlide key={group.seller._id} className="!h-auto">
+                  <swiper.SwiperSlide key={group.seller._id} className="!h-auto">
                     <article className="h-full min-w-0">
                 <div className="group relative aspect-[4/5] overflow-hidden bg-stone text-ivory">
                   <img loading='lazy'
@@ -415,10 +413,10 @@ const Sellers = () => {
                   )}
                 </footer>
                     </article>
-                  </SwiperSlide>
+                  </swiper.SwiperSlide>
                 )
               })}
-            </Swiper>
+            </swiper.Swiper>
             <div
               id="seller-slider-scrollbar"
               className="swiper-scrollbar !relative !mt-8 !h-[2px] !w-full !rounded-none !bg-line [&_.swiper-scrollbar-drag]:!h-full [&_.swiper-scrollbar-drag]:!bg-ink [&.swiper-scrollbar-lock]:!hidden"

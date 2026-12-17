@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
-import { A11y, Keyboard, Navigation, Scrollbar } from 'swiper/modules'
-import { Swiper, SwiperSlide } from 'swiper/react'
-import 'swiper/css'
-import 'swiper/css/scrollbar'
 import { ProductCardSkeleton } from '../common/Skeleton.jsx'
 import { getBestSellers } from '@shared/api/products.api.js'
+import { useSwiper } from '../../hooks/useSwiper.js'
 import Container from '../common/Container.jsx'
 import ProductCard from './ProductCard.jsx'
 import ProductHeading from './ProductHeading.jsx'
 
 const BestSeller = () => {
+  const swiper = useSwiper()
   const [state, setState] = useState({ loading: true, products: [], error: '' })
   const { loading, products: bestSellers, error } = state
+  const showSliderSkeleton = loading || !swiper
 
   useEffect(() => {
     let isCurrent = true
@@ -87,7 +86,7 @@ const BestSeller = () => {
         </header>
       </Container>
 
-      {loading ? (
+      {showSliderSkeleton ? (
         <div
           role='status'
           aria-label='Loading bestsellers'
@@ -113,9 +112,9 @@ const BestSeller = () => {
         </Container>
       ) : (
         <>
-          <Swiper
+          <swiper.Swiper
             aria-label='Bestselling products'
-            modules={[A11y, Keyboard, Navigation, Scrollbar]}
+            modules={[swiper.A11y, swiper.Keyboard, swiper.Navigation, swiper.Scrollbar]}
             slidesPerView='auto'
             slidesPerGroup={1}
             spaceBetween={24}
@@ -141,14 +140,14 @@ const BestSeller = () => {
             className='!overflow-hidden !px-[clamp(20px,4vw,56px)] min-[1700px]:!px-[calc((100vw_-_1700px)/2_+_56px)]'
           >
             {bestSellers.map((product, index) => (
-              <SwiperSlide
+              <swiper.SwiperSlide
                 key={product._id || product.id || product.slug}
                 className='!h-auto !w-[clamp(250px,24vw,340px)] max-[600px]:!w-[72vw]'
               >
                 <ProductCard product={product} rank={index + 1} />
-              </SwiperSlide>
+              </swiper.SwiperSlide>
             ))}
-          </Swiper>
+          </swiper.Swiper>
           <Container>
             <div
               id='best-sellers-scrollbar'

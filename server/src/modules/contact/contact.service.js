@@ -2,13 +2,27 @@ import { ApiError } from '../../utils/ApiError.js'
 import { deliverEmail } from '../newsletter/newsletter.service.js'
 import Contact from './contact.model.js'
 
+// Builds a plain-text reply with the original message quoted
+const formatQuotedReply = (userName, originalMessage, replyMessage) => {
+  const quotedLines = []
+
+  for (const line of originalMessage.split('\n')) {
+    quotedLines.push(`> ${line}`)
+  }
+
+  const quoted = quotedLines.join('\n')
+
+  return `${replyMessage}\n\n---\n${userName} wrote:\n${quoted}`
+}
+
+// Saves a contact form submission
 export const createContact = async contactData => {
   const contact = await Contact.create(contactData)
 
   return contact
 }
 
-// Newest first
+// Lists all contact messages, newest first
 export const getAllContacts = async () => {
   const contacts = await Contact.find().sort({ createdAt: -1 }).lean()
 
@@ -27,11 +41,7 @@ export const replyToContact = async (contactId, { subject, message }) => {
     throw new ApiError(409, 'This message has already been answered')
   }
 
-  const quoted = contact.message
-    .split('\n')
-    .map(line => `> ${line}`)
-    .join('\n')
-  const text = `${message}\n\n---\n${contact.name} wrote:\n${quoted}`
+  const text = formatQuotedReply(contact.name, contact.message, message)
 
   const result = await deliverEmail([contact.email], { subject, text })
 
@@ -45,5 +55,7 @@ export const replyToContact = async (contactId, { subject, message }) => {
   return contact
 }
 
-// Messages that still wait for a reply
-export const countUnanswered = () => Contact.countDocuments({ repliedAt: null })
+// Counts messages that still wait for a reply
+export const countUnanswered = () => {
+  return Contact.countDocuments({ repliedAt: null })
+}

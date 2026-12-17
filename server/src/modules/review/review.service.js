@@ -12,6 +12,23 @@ const MEDIA_FOLDER = 'orla/reviews/website'
 // "Not hidden". Old reviews have no isHidden field, so we cannot use isHidden: false.
 const NOT_HIDDEN = { isHidden: mongoose.trusted({ $ne: true }) }
 
+// Splits existing media into kept items and items marked for removal
+const splitReviewMedia = (mediaItems, removePublicIds) => {
+  const keptMedia = []
+  const removedMedia = []
+
+  for (const item of mediaItems) {
+    if (removePublicIds.includes(item.publicId)) {
+      removedMedia.push(item)
+    } else {
+      keptMedia.push(item)
+    }
+  }
+
+  return { keptMedia, removedMedia }
+}
+
+// User submits a review of the website with optional media
 export const createReview = async ({ userId, rating, message, files = [] }) => {
   assertMediaLimits(files)
 
@@ -22,7 +39,6 @@ export const createReview = async ({ userId, rating, message, files = [] }) => {
 
     return review
   } catch (error) {
-    // Saving failed, so remove the uploaded files
     await deleteReviewMedia(media)
     throw error
   }
@@ -31,7 +47,7 @@ export const createReview = async ({ userId, rating, message, files = [] }) => {
 // Website: only reviews that are not hidden
 export const getReviews = async () => {
   const reviews = await Review.find(NOT_HIDDEN)
-    .populate('userId', 'name')
+    .populate('userId', 'name profileImage')
     .sort({ createdAt: -1 })
     .lean()
 
@@ -48,7 +64,7 @@ export const getReviewsByUser = async userId => {
 // Admin: all reviews
 export const getAllReviewsForAdmin = async () => {
   const reviews = await Review.find()
-    .populate('userId', 'name email')
+    .populate('userId', 'name email profileImage')
     .sort({ createdAt: -1 })
     .lean()
 
@@ -60,8 +76,8 @@ export const setReviewVisibility = async (reviewId, isHidden) => {
   const review = await Review.findByIdAndUpdate(
     reviewId,
     { $set: { isHidden: isHidden } },
-    { new: true } // return the updated review
-  ).populate('userId', 'name email')
+    { new: true }
+  ).populate('userId', 'name email profileImage')
 
   if (!review) {
     throw new ApiError(404, 'Review not found')
@@ -70,9 +86,10 @@ export const setReviewVisibility = async (reviewId, isHidden) => {
   return review
 }
 
+// One visible website review by id
 export const getReviewById = async reviewId => {
   const review = await Review.findOne({ _id: reviewId, ...NOT_HIDDEN })
-    .populate('userId', 'name')
+    .populate('userId', 'name profileImage')
     .lean()
 
   if (!review) {
@@ -82,6 +99,7 @@ export const getReviewById = async reviewId => {
   return review
 }
 
+// User updates their own website review and media
 export const updateReview = async (reviewId, userId, data) => {
   const { rating, message, removeMedia = [], files = [] } = data
 
@@ -91,41 +109,31 @@ export const updateReview = async (reviewId, userId, data) => {
     throw new ApiError(404, 'Review not found')
   }
 
-  // Split the old files into "keep" and "remove"
-  const keptFiles = []
-  const removedFiles = []
+  const { keptMedia, removedMedia } = splitReviewMedia(review.media, removeMedia)
 
-  for (const item of review.media) {
-    if (removeMedia.includes(item.publicId)) {
-      removedFiles.push(item)
-    } else {
-      keptFiles.push(item)
-    }
-  }
+  assertMediaLimits(keptMedia.concat(files))
 
-  assertMediaLimits(keptFiles.concat(files))
-
-  const newFiles = await uploadReviewFiles(files, MEDIA_FOLDER)
+  const newMedia = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
-    // Change only the fields that were sent
     if (rating !== undefined) review.rating = rating
     if (message !== undefined) review.message = message
 
-    const keptObjects = keptFiles.map(item => item.toObject())
-    review.media = keptObjects.concat(newFiles)
+    const keptAsObjects = keptMedia.map(item => item.toObject())
+    review.media = keptAsObjects.concat(newMedia)
 
     await review.save()
   } catch (error) {
-    await deleteReviewMedia(newFiles)
+    await deleteReviewMedia(newMedia)
     throw error
   }
 
-  await deleteReviewMedia(removedFiles)
+  await deleteReviewMedia(removedMedia)
 
-  return review.populate('userId', 'name')
+  return review.populate('userId', 'name profileImage')
 }
 
+// User deletes their own website review
 export const deleteReview = async (reviewId, userId) => {
   const review = await Review.findOneAndDelete({ _id: reviewId, userId: userId })
 

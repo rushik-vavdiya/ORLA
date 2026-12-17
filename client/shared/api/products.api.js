@@ -22,8 +22,9 @@ export const createProduct = productData =>
 export const updateProduct = (id, productData) =>
   Api.patch(`/products/${id}`, productData)
 
-export const getSellerProducts = (page = 1, limit = 10, search) =>
-  Api.get('/products', { params: { page, limit, search: search || undefined } })
+// stock: 'low' | 'out' to list only products that need restocking
+export const getSellerProducts = (page = 1, limit = 10, search, stock) =>
+  Api.get('/products', { params: { page, limit, search: search || undefined, stock: stock || undefined } })
 
 export const getSellerProductById = productId =>
   Api.get(`/products/${productId}`)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSelector } from 'react-redux'
+import { useLive } from '@shared/hooks/useLive.js'
 import {
   acceptAssignment,
   getAvailableAssignments,
@@ -61,6 +62,9 @@ export const useAssignments = () => {
   useEffect(() => {
     refresh()
   }, [refresh])
+
+  // A job opened, was taken, or an order moved on: load the jobs again
+  useLive(refresh)
 
   useEffect(() => {
     if (loaded && !error) saved = { userId, assignments, available }

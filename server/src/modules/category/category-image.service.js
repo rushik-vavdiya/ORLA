@@ -5,7 +5,8 @@ import {
 } from '../upload/upload.service.js'
 import Category from './category.model.js'
 
-const findCategory = async categoryId => {
+// Loads a category or throws if it does not exist
+const findCategoryById = async categoryId => {
   const category = await Category.findById(categoryId)
 
   if (!category) {
@@ -15,44 +16,48 @@ const findCategory = async categoryId => {
   return category
 }
 
-// type is 'banner' or 'main'. Uploading again replaces the old image.
-export const uploadCategoryImage = async ({ categoryId, type, file }) => {
-  const category = await findCategory(categoryId)
-  const image = await uploadToCloudinary(file.buffer, 'markethub/categories')
-  let oldPublicId
-
+// Returns the Mongoose field names for banner or main image
+const getImageFieldNames = type => {
   if (type === 'banner') {
-    oldPublicId = category.bannerImagePublicId
-    category.bannerImage = image.url
-    category.bannerImagePublicId = image.publicId
-  } else {
-    oldPublicId = category.mainImagePublicId
-    category.mainImage = image.url
-    category.mainImagePublicId = image.publicId
+    return {
+      urlField: 'bannerImage',
+      publicIdField: 'bannerImagePublicId'
+    }
   }
 
+  return {
+    urlField: 'mainImage',
+    publicIdField: 'mainImagePublicId'
+  }
+}
+
+// Uploads a new image for banner or main; replaces the previous Cloudinary file
+export const uploadCategoryImage = async ({ categoryId, type, file }) => {
+  const category = await findCategoryById(categoryId)
+  const image = await uploadToCloudinary(file.buffer, 'markethub/categories')
+  const { urlField, publicIdField } = getImageFieldNames(type)
+  const previousPublicId = category[publicIdField]
+
+  category[urlField] = image.url
+  category[publicIdField] = image.publicId
+
   await category.save()
-  await deleteFromCloudinary(oldPublicId)
+  await deleteFromCloudinary(previousPublicId)
 
   return category
 }
 
+// Clears banner or main image fields and deletes the file from Cloudinary
 export const deleteCategoryImage = async ({ categoryId, type }) => {
-  const category = await findCategory(categoryId)
-  let oldPublicId
+  const category = await findCategoryById(categoryId)
+  const { urlField, publicIdField } = getImageFieldNames(type)
+  const previousPublicId = category[publicIdField]
 
-  if (type === 'banner') {
-    oldPublicId = category.bannerImagePublicId
-    category.bannerImage = ''
-    category.bannerImagePublicId = ''
-  } else {
-    oldPublicId = category.mainImagePublicId
-    category.mainImage = ''
-    category.mainImagePublicId = ''
-  }
+  category[urlField] = ''
+  category[publicIdField] = ''
 
   await category.save()
-  await deleteFromCloudinary(oldPublicId)
+  await deleteFromCloudinary(previousPublicId)
 
   return category
 }

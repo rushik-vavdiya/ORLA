@@ -12,7 +12,43 @@ import {
 const MEDIA_FOLDER = 'orla/reviews/products'
 const VISIBLE_REVIEWS = { isHidden: mongoose.trusted({ $ne: true }) }
 
-const checkProductExists = async productId => {
+// Turns search text into a safe case-insensitive RegExp
+const createSearchPattern = searchText => {
+  const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+  return new RegExp(escaped, 'i')
+}
+
+// Builds pagination metadata for a paged review list
+const buildReviewPagination = (page, limit, totalReviews) => {
+  return {
+    page,
+    limit,
+    totalReviews,
+    totalPages: Math.ceil(totalReviews / limit),
+    hasNextPage: page * limit < totalReviews,
+    hasPrevPage: page > 1
+  }
+}
+
+// Splits existing media into kept items and items marked for removal
+const splitReviewMedia = (mediaItems, removePublicIds) => {
+  const keptMedia = []
+  const removedMedia = []
+
+  for (const item of mediaItems) {
+    if (removePublicIds.includes(item.publicId)) {
+      removedMedia.push(item)
+    } else {
+      keptMedia.push(item)
+    }
+  }
+
+  return { keptMedia, removedMedia }
+}
+
+// Throws if the product id does not exist
+const assertProductExists = async productId => {
   const productExists = await Product.exists({ _id: productId })
 
   if (!productExists) {
@@ -20,6 +56,7 @@ const checkProductExists = async productId => {
   }
 }
 
+// Creates a product review with optional photos and video
 export const createProductReview = async ({
   userId,
   productId,
@@ -28,7 +65,7 @@ export const createProductReview = async ({
   comment,
   files = []
 }) => {
-  await checkProductExists(productId)
+  await assertProductExists(productId)
   assertMediaLimits(files)
 
   const media = await uploadReviewFiles(files, MEDIA_FOLDER)
@@ -37,36 +74,37 @@ export const createProductReview = async ({
   try {
     review = await ProductReview.create({ userId, productId, rating, headline, comment, media })
   } catch (error) {
-    // Saving failed, so remove the uploaded files
     await deleteReviewMedia(media)
     throw error
   }
 
-  return review.populate('userId', 'name')
+  return review.populate('userId', 'name profileImage')
 }
 
+// Public list of visible reviews for one product
 export const getProductReviews = async productId => {
-  await checkProductExists(productId)
+  await assertProductExists(productId)
 
   const reviews = await ProductReview.find({ productId: productId, ...VISIBLE_REVIEWS })
-    .populate('userId', 'name')
+    .populate('userId', 'name profileImage')
     .sort({ createdAt: -1 })
     .lean()
 
   return reviews
 }
 
+// Seller dashboard: reviews on this seller's products, with search and paging
 export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit = 10, search }) => {
   const productIds = await Product.distinct('_id', { seller: sellerId })
   const filter = { productId: mongoose.trusted({ $in: productIds }) }
 
-  // Product name, customer name, headline or review text
   if (search) {
-    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+    const pattern = createSearchPattern(search)
     const [matchedProducts, matchedUsers] = await Promise.all([
       Product.distinct('_id', { seller: sellerId, title: pattern }),
       User.find({ name: pattern }).distinct('_id')
     ])
+
     filter.$or = [
       { headline: pattern },
       { comment: pattern },
@@ -74,9 +112,10 @@ export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit
       { userId: mongoose.trusted({ $in: matchedUsers }) }
     ]
   }
+
   const [reviews, totalReviews] = await Promise.all([
     ProductReview.find(filter)
-      .populate('userId', 'name')
+      .populate('userId', 'name profileImage')
       .populate('productId', 'title slug')
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
@@ -87,17 +126,11 @@ export const getSellerManagedProductReviews = async ({ sellerId, page = 1, limit
 
   return {
     reviews,
-    pagination: {
-      page,
-      limit,
-      totalReviews,
-      totalPages: Math.ceil(totalReviews / limit),
-      hasNextPage: page * limit < totalReviews,
-      hasPrevPage: page > 1
-    }
+    pagination: buildReviewPagination(page, limit, totalReviews)
   }
 }
 
+// Seller hides or shows a review on their products
 export const setProductReviewVisibility = async ({ reviewId, sellerId, isHidden }) => {
   const productIds = await Product.distinct('_id', { seller: sellerId })
   const review = await ProductReview.findOneAndUpdate(
@@ -105,7 +138,7 @@ export const setProductReviewVisibility = async ({ reviewId, sellerId, isHidden 
     { $set: { isHidden } },
     { new: true, runValidators: true }
   )
-    .populate('userId', 'name')
+    .populate('userId', 'name profileImage')
     .populate('productId', 'title slug')
 
   if (!review) {
@@ -115,6 +148,7 @@ export const setProductReviewVisibility = async ({ reviewId, sellerId, isHidden 
   return review
 }
 
+// All product reviews written by one user
 export const getUserProductReviews = async userId => {
   const reviews = await ProductReview.find({ userId: userId })
     .populate('productId', 'title slug images')
@@ -124,9 +158,10 @@ export const getUserProductReviews = async userId => {
   return reviews
 }
 
+// One visible product review by id
 export const getProductReviewById = async reviewId => {
   const review = await ProductReview.findOne({ _id: reviewId, ...VISIBLE_REVIEWS })
-    .populate('userId', 'name')
+    .populate('userId', 'name profileImage')
     .populate('productId', 'title slug images')
     .lean()
 
@@ -137,6 +172,7 @@ export const getProductReviewById = async reviewId => {
   return review
 }
 
+// User updates their own product review and media
 export const updateProductReview = async (reviewId, userId, data) => {
   const { rating, headline, comment, removeMedia = [], files = [] } = data
 
@@ -146,42 +182,32 @@ export const updateProductReview = async (reviewId, userId, data) => {
     throw new ApiError(404, 'Product review not found')
   }
 
-  // Split the old files into "keep" and "remove"
-  const keptFiles = []
-  const removedFiles = []
+  const { keptMedia, removedMedia } = splitReviewMedia(review.media, removeMedia)
 
-  for (const item of review.media) {
-    if (removeMedia.includes(item.publicId)) {
-      removedFiles.push(item)
-    } else {
-      keptFiles.push(item)
-    }
-  }
+  assertMediaLimits(keptMedia.concat(files))
 
-  assertMediaLimits(keptFiles.concat(files))
-
-  const newFiles = await uploadReviewFiles(files, MEDIA_FOLDER)
+  const newMedia = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
-    // Change only the fields that were sent
     if (rating !== undefined) review.rating = rating
     if (headline !== undefined) review.headline = headline
     if (comment !== undefined) review.comment = comment
 
-    const keptObjects = keptFiles.map(item => item.toObject())
-    review.media = keptObjects.concat(newFiles)
+    const keptAsObjects = keptMedia.map(item => item.toObject())
+    review.media = keptAsObjects.concat(newMedia)
 
     await review.save()
   } catch (error) {
-    await deleteReviewMedia(newFiles)
+    await deleteReviewMedia(newMedia)
     throw error
   }
 
-  await deleteReviewMedia(removedFiles)
+  await deleteReviewMedia(removedMedia)
 
-  return review.populate('userId', 'name')
+  return review.populate('userId', 'name profileImage')
 }
 
+// User deletes their own product review
 export const deleteProductReview = async (reviewId, userId) => {
   const review = await ProductReview.findOneAndDelete({ _id: reviewId, userId: userId })
 

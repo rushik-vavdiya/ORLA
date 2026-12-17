@@ -1,7 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit'
 import {
+  addColorImageThunk,
   addVariantImageThunk,
   createVariantThunk,
+  deleteColorImageThunk,
   deleteVariantImageThunk,
   deleteVariantThunk,
   getVariantsThunk,
@@ -20,6 +22,14 @@ const setImages = (state, action) => {
   if (variant) variant.images = action.payload.images
 }
 
+// A color photo changed: update the photos of every variant of that color
+const setManyImages = (state, action) => {
+  for (const { id, images } of action.payload) {
+    const variant = state.variants.find(item => item._id === id)
+    if (variant) variant.images = images
+  }
+}
+
 const variantSlice = createSlice({
   name: 'variants',
   initialState,
@@ -28,6 +38,8 @@ const variantSlice = createSlice({
     builder
       .addCase(addVariantImageThunk.fulfilled, setImages)
       .addCase(deleteVariantImageThunk.fulfilled, setImages)
+      .addCase(addColorImageThunk.fulfilled, setManyImages)
+      .addCase(deleteColorImageThunk.fulfilled, setManyImages)
       .addCase(getVariantsThunk.pending, state => {
         state.loading = true
         state.error = null

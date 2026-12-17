@@ -1,8 +1,10 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { sendResponse } from '../../utils/sendResponse.js'
 import {
+  addColorImage,
   addVariantImage,
   createVariant,
+  deleteColorImage,
   deleteVariant,
   deleteVariantImage,
   getVariantById,
@@ -74,4 +76,23 @@ export const deleteVariantImageController = asyncHandler(async (req, res) => {
   })
 
   return sendResponse(req, res, 200, 'Variant image deleted successfully', images)
+})
+
+export const addColorImageController = asyncHandler(async (req, res) => {
+  const variants = await addColorImage({
+    sellerId: req.seller._id,
+    ...req.validated.body,
+    file: req.file
+  })
+
+  return sendResponse(req, res, 201, 'Color image uploaded successfully', variants)
+})
+
+export const deleteColorImageController = asyncHandler(async (req, res) => {
+  const variants = await deleteColorImage({
+    sellerId: req.seller._id,
+    ...req.validated.query
+  })
+
+  return sendResponse(req, res, 200, 'Color image deleted successfully', variants)
 })

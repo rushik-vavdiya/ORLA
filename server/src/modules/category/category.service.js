@@ -8,7 +8,7 @@ const CATEGORY_LIST_FIELDS =
   'userId name slug path description parent bannerImage mainImage status createdAt updatedAt'
 
 // The parent category must exist and be active
-const checkParentCategory = async parentId => {
+const assertActiveParentCategory = async parentId => {
   const parent = await Category.findOne({ _id: parentId, status: 'active' })
 
   if (!parent) {
@@ -18,8 +18,7 @@ const checkParentCategory = async parentId => {
   return parent
 }
 
-// The children of a removed category move up to its parent:
-// "men/jeans/cotton-jeans" becomes "men/cotton-jeans" when "jeans" is deleted
+// The children of a removed category move up to its parent
 const moveChildrenUp = async category => {
   await Category.updateMany({ parent: category._id }, { parent: category.parent })
   await refreshPaths()
@@ -31,7 +30,7 @@ export const checkActiveCategories = async (
   message = 'One or more categories are invalid or inactive'
 ) => {
   const activeCount = await Category.countDocuments({
-    _id: mongoose.trusted({ $in: categoryIds }), // $in means "any of these"
+    _id: mongoose.trusted({ $in: categoryIds }),
     status: 'active'
   })
 
@@ -40,6 +39,7 @@ export const checkActiveCategories = async (
   }
 }
 
+// Admin creates a new category in the tree
 export const createCategory = async ({ userId, name, slug, description, parent }) => {
   const existingCategory = await Category.findOne({ slug: slug })
 
@@ -50,7 +50,7 @@ export const createCategory = async ({ userId, name, slug, description, parent }
   let parentId = null
 
   if (parent) {
-    await checkParentCategory(parent)
+    await assertActiveParentCategory(parent)
     parentId = parent
   }
 
@@ -67,15 +67,17 @@ export const createCategory = async ({ userId, name, slug, description, parent }
   return Category.findById(category._id).lean()
 }
 
+// Lists all active categories for the storefront
 export const getCategories = async () => {
   const categories = await Category.find({ status: 'active' })
     .select(CATEGORY_LIST_FIELDS)
-    .sort({ name: 1 }) // A to Z
+    .sort({ name: 1 })
     .lean()
 
   return categories
 }
 
+// One active category by id
 export const getCategoryById = async categoryId => {
   const category = await Category.findOne({ _id: categoryId, status: 'active' }).lean()
 
@@ -86,6 +88,7 @@ export const getCategoryById = async categoryId => {
   return category
 }
 
+// Admin updates a category's fields or parent
 export const updateCategory = async (categoryId, updateData) => {
   const category = await Category.findById(categoryId)
 
@@ -98,28 +101,26 @@ export const updateCategory = async (categoryId, updateData) => {
       throw new ApiError(400, 'A category cannot be its own parent')
     }
 
-    const parent = await checkParentCategory(updateData.parent)
+    const parent = await assertActiveParentCategory(updateData.parent)
 
-    // Moving a category inside its own child would break the tree
     if (parent.path.startsWith(`${category.path}/`)) {
       throw new ApiError(400, 'A category cannot be moved inside its own child')
     }
   }
 
-  // Copy the new values onto the category
   Object.assign(category, updateData)
   await category.save()
 
   if (updateData.status === 'inactive') {
     await moveChildrenUp(category)
   } else {
-    await refreshPaths() // the slug or the parent may have changed
+    await refreshPaths()
   }
 
   return Category.findById(categoryId).lean()
 }
 
-// We do not remove the category, we only make it inactive
+// Soft-delete: marks inactive and reparents children
 export const deleteCategory = async categoryId => {
   const category = await Category.findById(categoryId)
 

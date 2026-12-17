@@ -8,6 +8,7 @@ import {
   getSellerReviews,
   updateSellerReview
 } from '@shared/api/sellerReviews.api.js'
+import ReviewSlider from './ReviewSlider.jsx'
 
 const summarizeReviews = reviews => {
   const reviewCount = reviews.length
@@ -287,32 +288,7 @@ const SellerReviews = ({ sellerId, storeName }) => {
           Be the first to share your experience with this store.
         </p>
       ) : (
-        <ul className='mt-6 grid gap-4 md:grid-cols-2'>
-          {reviews.map(review => (
-            <li key={review._id} className='border border-line bg-white p-5'>
-              <div className='flex items-center justify-between gap-3'>
-                <p className='text-sm font-semibold'>
-                  {review.headline || `${review.rating} out of 5 stars`}
-                </p>
-                <span
-                  aria-label={`${review.rating} out of 5 stars`}
-                  className='shrink-0 text-sm text-clay'
-                >
-                  {review.rating} / 5 ★
-                </span>
-              </div>
-              <p className='mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-soft'>
-                {review.comment}
-              </p>
-              <div className='mt-5 flex items-center justify-between border-t border-line pt-4 text-xs text-ink-soft'>
-                <span>{review.userId?.name || 'Customer'}</span>
-                <time dateTime={review.createdAt}>
-                  {new Date(review.createdAt).toLocaleDateString()}
-                </time>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <ReviewSlider reviews={reviews} />
       )}
     </section>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { FiChevronRight, FiPackage } from 'react-icons/fi'
@@ -21,6 +22,9 @@ const Orders = () => {
   useEffect(() => {
     dispatch(getMyOrdersThunk({ page, limit: LIMIT })).then(() => setLoaded(true))
   }, [dispatch, page])
+
+  // An order changed on the server: load the list again
+  useLive(() => dispatch(getMyOrdersThunk({ page, limit: LIMIT })))
 
   // The list is shared with other pages, so wait for this page's own load
   const statuses = FILTERS.find(([key]) => key === filter)[2]

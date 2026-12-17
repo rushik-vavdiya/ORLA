@@ -7,8 +7,10 @@ import {
 import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 import {
+  addColorImageController,
   addVariantImageController,
   createVariantController,
+  deleteColorImageController,
   deleteVariantController,
   deleteVariantImageController,
   getVariantByIdController,
@@ -16,6 +18,8 @@ import {
   updateVariantController
 } from './variant.controller.js'
 import {
+  colorImageBodySchema,
+  colorImageDeleteQuerySchema,
   createVariantSchema,
   getVariantsQuerySchema,
   updateVariantSchema,
@@ -37,6 +41,22 @@ router.get(
   '/',
   validate(getVariantsQuerySchema, 'query'),
   getVariantsController
+)
+
+// Photos shared by every variant of one color. Registered before "/:variantId"
+// so "color-images" is not read as a variant id.
+router.post(
+  '/color-images',
+  uploadImage.single('image'),
+  validateImageFile,
+  validate(colorImageBodySchema, 'body'),
+  addColorImageController
+)
+
+router.delete(
+  '/color-images',
+  validate(colorImageDeleteQuerySchema, 'query'),
+  deleteColorImageController
 )
 
 router.get(

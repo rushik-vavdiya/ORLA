@@ -20,3 +20,16 @@ export const addVariantImage = (id, file) => {
 
 export const deleteVariantImage = (id, imageId) =>
   Api.delete(`/variants/${id}/images/${imageId}`)
+
+// Photos shared by every variant of one color ("" = size-only variants)
+export const addColorImage = (productId, color, file) => {
+  const formData = new FormData()
+  formData.append('productId', productId)
+  formData.append('color', color)
+  formData.append('image', file)
+
+  return Api.post('/variants/color-images', formData, multipartConfig)
+}
+
+export const deleteColorImage = (productId, color, publicId) =>
+  Api.delete('/variants/color-images', { params: { productId, color, publicId } })

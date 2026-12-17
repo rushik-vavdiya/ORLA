@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLive } from '@shared/hooks/useLive.js'
 import { Link, useParams } from 'react-router-dom'
 import {
   FiArrowLeft,
@@ -198,6 +199,9 @@ const SellerOrderDetail = () => {
       active = false
     }
   }, [orderId, version])
+
+  // The order changed (for example the delivery partner shipped it): load it again
+  useLive(() => setVersion(value => value + 1))
 
   // Saves the label file. The first download also sends the job to delivery partners.
   const saveLabel = async () => {

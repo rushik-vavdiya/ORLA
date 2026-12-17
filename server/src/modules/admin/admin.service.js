@@ -7,21 +7,27 @@ import Category from '../category/category.model.js'
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
 
-// '2026-01-31' -> a date at midnight (UTC)
+const EMPTY_ORDER_SUMMARY = {
+  totalOrders: 0,
+  totalOrderValuePaise: 0,
+  averageOrderValuePaise: 0
+}
+
+// Parses an ISO date string into midnight UTC
 const parseDate = date => {
   return new Date(`${date}T00:00:00.000Z`)
 }
 
-// Date -> '2026-01-31'
+// Formats a Date as YYYY-MM-DD in UTC
 const formatDate = date => {
   return date.toISOString().slice(0, 10)
 }
 
-// The three reports made from the orders
+// Aggregation pipeline: one row of order totals in the date range
 const summaryReport = [
   {
     $group: {
-      _id: null, // null = all orders together
+      _id: null,
       totalOrders: { $sum: 1 },
       totalOrderValuePaise: { $sum: '$totalPaise' },
       averageOrderValuePaise: { $avg: '$totalPaise' }
@@ -30,6 +36,7 @@ const summaryReport = [
   { $project: { _id: 0 } }
 ]
 
+// Aggregation pipeline: orders grouped by calendar day (UTC)
 const dailyReport = [
   {
     $group: {
@@ -42,6 +49,7 @@ const dailyReport = [
   { $project: { _id: 0, date: '$_id', orderCount: 1, orderValuePaise: 1 } }
 ]
 
+// Aggregation pipeline: orders grouped by status
 const statusReport = [
   {
     $group: {
@@ -73,11 +81,11 @@ const getDateRange = (startDate, endDate) => {
   return { start, end }
 }
 
+// Admin dashboard counts and order analytics for a date range
 export const getAdminDashboardStats = async ({ startDate, endDate }) => {
   const { start, end } = getDateRange(startDate, endDate)
   const dayAfterEnd = new Date(end.getTime() + DAY_IN_MILLISECONDS)
 
-  // Promise.all runs all these queries at the same time, which is faster
   const [totalUsers, totalSellers, totalProducts, totalReviews, totalCategories, orderStats] =
     await Promise.all([
       User.countDocuments(),
@@ -87,22 +95,16 @@ export const getAdminDashboardStats = async ({ startDate, endDate }) => {
       Category.countDocuments(),
       Order.aggregate([
         { $match: { createdAt: { $gte: start, $lt: dayAfterEnd } } },
-        // $facet makes several reports from the same orders
         { $facet: { summary: summaryReport, daily: dailyReport, statuses: statusReport } }
       ])
     ])
 
-  const stats = orderStats[0] || {}
+  const orderAggregate = orderStats[0] || {}
 
-  // Zeros when there are no orders
-  let summary = {
-    totalOrders: 0,
-    totalOrderValuePaise: 0,
-    averageOrderValuePaise: 0
-  }
+  let orderSummary = { ...EMPTY_ORDER_SUMMARY }
 
-  if (stats.summary && stats.summary[0]) {
-    summary = stats.summary[0]
+  if (orderAggregate.summary && orderAggregate.summary[0]) {
+    orderSummary = orderAggregate.summary[0]
   }
 
   return {
@@ -116,9 +118,9 @@ export const getAdminDashboardStats = async ({ startDate, endDate }) => {
       totalProducts,
       totalReviews,
       totalCategories,
-      ...summary
+      ...orderSummary
     },
-    daily: stats.daily || [],
-    orderStatuses: stats.statuses || []
+    daily: orderAggregate.daily || [],
+    orderStatuses: orderAggregate.statuses || []
   }
 }

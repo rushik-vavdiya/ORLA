@@ -29,9 +29,15 @@ export const cacheResponse = (req, res, next) => {
   const key = req.originalUrl;
   const entry = entries.get(key);
 
+  // Browsers/CDNs may reuse the body briefly; the in-memory cache is the source of truth
+  const setPublicCacheHeaders = () => {
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+  };
+
   if (entry && Date.now() - entry.savedAt < MAX_AGE_MS) {
     res.vary("Accept-Encoding");
     res.type("application/json");
+    setPublicCacheHeaders();
 
     if (!req.acceptsEncodings("gzip")) return res.send(entry.json);
 
@@ -49,6 +55,7 @@ export const cacheResponse = (req, res, next) => {
 
       if (entries.size >= MAX_ENTRIES) entries.delete(entries.keys().next().value);
       entries.set(key, { json, gzip: gzipSync(json), savedAt: Date.now() });
+      setPublicCacheHeaders();
     }
 
     return sendJson(body);

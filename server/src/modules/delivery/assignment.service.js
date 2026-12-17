@@ -3,126 +3,190 @@ import { ApiError } from '../../utils/ApiError.js'
 import Order from '../order/order.model.js'
 import Seller from '../seller/seller.model.js'
 import DeliveryAssignment from './assignment.model.js'
+import { announceOrderById } from '../order/order.live.js'
 
-export const normalizePlace = value =>
-  String(value || '')
+// Lowercases and trims a place name so city/state/country can be compared.
+export const cleanPlace = value => {
+  return String(value || '')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ')
+}
 
-const activeItems = order =>
-  (order.items || []).filter(item => item.sellerStatus !== 'cancelled')
+const READY_FOR_DELIVERY = ['processing', 'shipped']
 
-const buildItemsSnapshot = order =>
-  activeItems(order).map(item => ({
-    name: item.productName || item.name || 'Item',
-    productName: item.productName || item.name || 'Item',
-    variant: item.name || '',
-    quantity: item.quantity || 1
-  }))
+// Returns order items that are not cancelled by the seller.
+const getActiveItems = order => {
+  const items = order.items || []
+  const activeItems = []
 
-const locationFromSellerStore = storeAddress => {
+  for (const item of items) {
+    if (item.sellerStatus !== 'cancelled') {
+      activeItems.push(item)
+    }
+  }
+
+  return activeItems
+}
+
+// Builds the item list saved on a delivery assignment.
+const getOrderItems = order => {
+  const items = []
+
+  for (const item of getActiveItems(order)) {
+    const name = item.productName || item.name || 'Item'
+    items.push({
+      name,
+      productName: name,
+      variant: item.name || '',
+      quantity: item.quantity || 1
+    })
+  }
+
+  return items
+}
+
+// Reads city/state/country from the seller store for matching riders.
+const getStoreLocation = storeAddress => {
   const city = String(storeAddress?.city || '').trim()
   const state = String(storeAddress?.state || '').trim()
   const country = String(storeAddress?.country || '').trim()
 
   if (!city) {
-    throw new ApiError(400, 'Seller store city is required for delivery assignment')
+    throw new ApiError(
+      400,
+      'Seller store city is required for delivery assignment'
+    )
   }
 
   return {
     city,
     state,
     country,
-    cityNorm: normalizePlace(city),
-    stateNorm: normalizePlace(state),
-    countryNorm: normalizePlace(country)
+    cityNorm: cleanPlace(city),
+    stateNorm: cleanPlace(state),
+    countryNorm: cleanPlace(country)
   }
 }
 
-const partnerLocation = partner => ({
-  cityNorm: normalizePlace(partner.city),
-  stateNorm: normalizePlace(partner.address?.state || partner.state),
-  countryNorm: normalizePlace(partner.address?.country || partner.country)
-})
-
-// Match delivery boy to seller store: same city, or same state, or same country
-export const partnerMatchesLocation = (partner, location) => {
-  const mine = partnerLocation(partner)
-  if (!mine.cityNorm && !mine.stateNorm && !mine.countryNorm) return false
-
-  if (mine.cityNorm && mine.cityNorm === location.cityNorm) return true
-  if (mine.stateNorm && location.stateNorm && mine.stateNorm === location.stateNorm) return true
-  if (mine.countryNorm && location.countryNorm && mine.countryNorm === location.countryNorm) {
-    return true
+// Reads the delivery partner's coverage area (normalized).
+const getPartnerArea = partner => {
+  return {
+    cityNorm: cleanPlace(partner.city),
+    stateNorm: cleanPlace(partner.address?.state || partner.state),
+    countryNorm: cleanPlace(partner.address?.country || partner.country)
   }
-
-  return false
 }
 
-const locationMatchFilter = partner => {
-  const mine = partnerLocation(partner)
-  const clauses = []
+// True only when the partner's city, state AND country all match the job's store.
+export const partnerInArea = (partner, location) => {
+  const area = getPartnerArea(partner)
 
-  if (mine.cityNorm) clauses.push({ cityNorm: mine.cityNorm })
-  if (mine.stateNorm) clauses.push({ stateNorm: mine.stateNorm })
-  if (mine.countryNorm) clauses.push({ countryNorm: mine.countryNorm })
-
-  if (clauses.length === 0) {
-    throw new ApiError(400, 'Set your delivery city (and state/country if possible) to see jobs')
+  if (!area.cityNorm || !area.stateNorm || !area.countryNorm) {
+    return false
   }
 
-  return { $or: clauses }
+  return (
+    area.cityNorm === location.cityNorm &&
+    area.stateNorm === location.stateNorm &&
+    area.countryNorm === location.countryNorm
+  )
 }
 
-const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Builds a Mongo filter that needs the job's city, state AND country to match.
+const getAreaFilter = partner => {
+  const area = getPartnerArea(partner)
 
-// Prefer the seller who just acted; else first active line item's seller with a store city
-const resolveSellerForAssignment = async (order, preferredSellerId = null) => {
-  const ids = []
+  if (!area.cityNorm || !area.stateNorm || !area.countryNorm) {
+    throw new ApiError(
+      400,
+      'Set your delivery city, state and country to see jobs'
+    )
+  }
 
-  if (preferredSellerId) ids.push(String(preferredSellerId))
+  return {
+    cityNorm: area.cityNorm,
+    stateNorm: area.stateNorm,
+    countryNorm: area.countryNorm
+  }
+}
 
-  for (const item of activeItems(order)) {
+// Escapes special characters so a string is safe inside a RegExp.
+const safeRegex = value => {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Finds a seller on the order who has a store city set.
+const findSeller = async (order, preferredSellerId = null) => {
+  const sellerIds = []
+
+  if (preferredSellerId) {
+    sellerIds.push(String(preferredSellerId))
+  }
+
+  for (const item of getActiveItems(order)) {
     const id = String(item.seller)
-    if (!ids.includes(id)) ids.push(id)
+    if (!sellerIds.includes(id)) {
+      sellerIds.push(id)
+    }
   }
 
-  for (const id of ids) {
+  for (const id of sellerIds) {
     if (!mongoose.isValidObjectId(id)) continue
 
-    const seller = await Seller.findById(id).select('storeName storeAddress').lean()
-    if (seller?.storeAddress?.city) return seller
+    const seller = await Seller.findById(id)
+      .select('storeName storeAddress')
+      .lean()
+    if (seller?.storeAddress?.city) {
+      return seller
+    }
   }
 
   return null
 }
 
-export const serializeAssignment = doc => {
-  const data = typeof doc.toObject === 'function' ? doc.toObject({ flattenMaps: true }) : { ...doc }
-  const address = data.shippingAddress || {}
+// Maps assignment DB status to the status string the client UI expects.
+const getUiStatus = status => {
+  if (status === 'open') return 'open'
+  if (status === 'accepted') return 'assigned'
+  return status
+}
 
-  const uiStatus =
-    data.status === 'open'
-      ? 'open'
-      : data.status === 'accepted'
-        ? 'assigned'
-        : data.status
+// Turns an assignment document into the shape the delivery app expects.
+export const formatAssignment = doc => {
+  let assignmentData = doc
+
+  if (typeof doc.toObject === 'function') {
+    assignmentData = doc.toObject({ flattenMaps: true })
+  } else {
+    assignmentData = { ...doc }
+  }
+
+  const address = assignmentData.shippingAddress || {}
+  const formattedItems = []
+
+  for (const item of assignmentData.items || []) {
+    formattedItems.push({
+      name: item.productName || item.name,
+      variant: item.variant || '',
+      quantity: item.quantity || 1
+    })
+  }
 
   return {
-    id: String(data._id),
-    orderId: String(data.order),
-    orderNumber: data.orderNumber,
-    status: uiStatus,
-    orderStatus: data.orderStatus || null,
-    assignmentStatus: data.status,
-    offeredAt: data.createdAt,
-    assignedAt: data.acceptedAt || data.createdAt,
-    deliveredAt: data.deliveredAt || null,
-    estimatedDeliveryAt: data.estimatedDeliveryAt,
-    packageCount: data.packageCount || 1,
-    totalPaise: data.totalPaise || 0,
-    codPaise: data.codPaise || 0,
+    id: String(assignmentData._id),
+    orderId: String(assignmentData.order),
+    orderNumber: assignmentData.orderNumber,
+    status: getUiStatus(assignmentData.status),
+    orderStatus: assignmentData.orderStatus || null,
+    assignmentStatus: assignmentData.status,
+    offeredAt: assignmentData.createdAt,
+    assignedAt: assignmentData.acceptedAt || assignmentData.createdAt,
+    deliveredAt: assignmentData.deliveredAt || null,
+    estimatedDeliveryAt: assignmentData.estimatedDeliveryAt,
+    packageCount: assignmentData.packageCount || 1,
+    totalPaise: assignmentData.totalPaise || 0,
+    codPaise: assignmentData.codPaise || 0,
     customer: {
       name: address.fullName || '',
       phone: address.phone || '',
@@ -134,35 +198,46 @@ export const serializeAssignment = doc => {
       country: address.country || ''
     },
     seller: {
-      id: data.seller ? String(data.seller) : null,
-      storeName: data.sellerStoreName || '',
-      city: data.city || '',
-      state: data.state || '',
-      country: data.country || ''
+      id: assignmentData.seller ? String(assignmentData.seller) : null,
+      storeName: assignmentData.sellerStoreName || '',
+      city: assignmentData.city || '',
+      state: assignmentData.state || '',
+      country: assignmentData.country || ''
     },
-    items: (data.items || []).map(item => ({
-      name: item.productName || item.name,
-      variant: item.variant || '',
-      quantity: item.quantity || 1
-    })),
+    items: formattedItems,
     notes: '',
-    acceptedBy: data.acceptedBy ? String(data.acceptedBy) : null,
-    // Pickup match location (seller store)
+    acceptedBy: assignmentData.acceptedBy
+      ? String(assignmentData.acceptedBy)
+      : null,
     location: {
-      city: data.city,
-      state: data.state,
-      country: data.country
+      city: assignmentData.city,
+      state: assignmentData.state,
+      country: assignmentData.country
     }
   }
 }
 
-// Riders can take a job once every store has downloaded its label
-const DELIVERABLE_STATUSES = ['processing', 'shipped']
+// Saves a Mongoose document, with or without a session.
+const saveDoc = async (doc, session) => {
+  if (session) {
+    await doc.save({ session })
+  } else {
+    await doc.save()
+  }
+  return doc
+}
 
-export const ensureOpenDeliveryAssignment = async (order, session = null, { sellerId = null } = {}) => {
-  if (!order || !DELIVERABLE_STATUSES.includes(order.orderStatus)) return null
+// Creates or refreshes an open delivery job for a ready order.
+export const openDeliveryJob = async (
+  order,
+  session = null,
+  { sellerId = null } = {}
+) => {
+  if (!order || !READY_FOR_DELIVERY.includes(order.orderStatus)) {
+    return null
+  }
 
-  const seller = await resolveSellerForAssignment(order, sellerId)
+  const seller = await findSeller(order, sellerId)
 
   if (!seller) {
     throw new ApiError(
@@ -171,11 +246,19 @@ export const ensureOpenDeliveryAssignment = async (order, session = null, { sell
     )
   }
 
-  const location = locationFromSellerStore(seller.storeAddress)
-  const items = buildItemsSnapshot(order)
-  const packageCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0)
+  const location = getStoreLocation(seller.storeAddress)
+  const items = getOrderItems(order)
+  let packageCount = 0
 
-  const payload = {
+  for (const item of items) {
+    packageCount = packageCount + (item.quantity || 0)
+  }
+
+  if (packageCount === 0) {
+    packageCount = 1
+  }
+
+  const jobData = {
     order: order._id,
     orderNumber: order.orderNumber,
     seller: seller._id,
@@ -186,28 +269,23 @@ export const ensureOpenDeliveryAssignment = async (order, session = null, { sell
     acceptedAt: null,
     deliveredAt: null,
     estimatedDeliveryAt: order.estimatedDeliveryAt || null,
-    packageCount: packageCount || 1,
+    packageCount,
     totalPaise: order.totalPaise || 0,
     codPaise: 0,
     shippingAddress: order.shippingAddress,
     items
   }
 
-  const existing = await DeliveryAssignment.findOne({ order: order._id }).session(session)
+  const existing = await DeliveryAssignment.findOne({
+    order: order._id
+  }).session(session)
 
   if (existing) {
-    // Re-open only if it was cancelled and the order is ready again
     if (existing.status === 'cancelled') {
-      existing.set({
-        ...payload,
-        status: 'open'
-      })
-      if (session) await existing.save({ session })
-      else await existing.save()
-      return existing
+      existing.set({ ...jobData, status: 'open' })
+      return saveDoc(existing, session)
     }
 
-    // Keep seller match location fresh on existing open jobs
     if (existing.status === 'open') {
       existing.set({
         seller: seller._id,
@@ -215,100 +293,135 @@ export const ensureOpenDeliveryAssignment = async (order, session = null, { sell
         ...location,
         shippingAddress: order.shippingAddress,
         items,
-        packageCount: packageCount || 1,
+        packageCount,
         totalPaise: order.totalPaise || 0,
-        estimatedDeliveryAt: order.estimatedDeliveryAt || existing.estimatedDeliveryAt
+        estimatedDeliveryAt:
+          order.estimatedDeliveryAt || existing.estimatedDeliveryAt
       })
-      if (session) await existing.save({ session })
-      else await existing.save()
+      await saveDoc(existing, session)
     }
 
     return existing
   }
 
   if (session) {
-    const [created] = await DeliveryAssignment.create([payload], { session })
+    const [created] = await DeliveryAssignment.create([jobData], { session })
     return created
   }
 
-  return DeliveryAssignment.create(payload)
+  return DeliveryAssignment.create(jobData)
 }
 
-export const listAvailableAssignments = async partner => {
-  const match = locationMatchFilter(partner)
+// Lists open jobs near this partner (creates missing jobs for ready orders first).
+export const listOpenJobs = async partner => {
+  const areaFilter = getAreaFilter(partner)
 
-  // Backfill: open jobs for ready orders whose seller store matches this rider
-  const sellerArea = []
-  if (partner.city) {
-    sellerArea.push({ 'storeAddress.city': new RegExp(`^${escapeRegex(partner.city)}$`, 'i') })
-  }
-  if (partner.address?.state) {
-    sellerArea.push({
-      'storeAddress.state': new RegExp(`^${escapeRegex(partner.address.state)}$`, 'i')
+  // Find sellers whose store city, state AND country all match this partner
+  const sellers = await Seller.find({
+    'storeAddress.city': new RegExp(`^${safeRegex(partner.city)}$`, 'i'),
+    'storeAddress.state': new RegExp(`^${safeRegex(partner.address.state)}$`, 'i'),
+    'storeAddress.country': new RegExp(`^${safeRegex(partner.address.country)}$`, 'i')
+  })
+    .select('_id')
+    .limit(100)
+    .lean()
+
+  const sellerIds = sellers.map(row => row._id)
+
+  let readyOrders = []
+
+  if (sellerIds.length) {
+    readyOrders = await Order.find({
+      orderStatus: mongoose.trusted({ $in: READY_FOR_DELIVERY }),
+      'items.seller': mongoose.trusted({ $in: sellerIds })
     })
+      .select(
+        '_id orderNumber orderStatus shippingAddress items totalPaise estimatedDeliveryAt'
+      )
+      .limit(50)
+      .lean()
   }
-  if (partner.address?.country) {
-    sellerArea.push({
-      'storeAddress.country': new RegExp(`^${escapeRegex(partner.address.country)}$`, 'i')
-    })
-  }
 
-  if (sellerArea.length) {
-    const sellers = await Seller.find({ $or: sellerArea }).select('_id').limit(100).lean()
-    const sellerIds = sellers.map(row => row._id)
+  for (const order of readyOrders) {
+    try {
+      let preferredSeller = null
 
-    const readyOrders = sellerIds.length
-      ? await Order.find({
-          orderStatus: mongoose.trusted({ $in: DELIVERABLE_STATUSES }),
-          'items.seller': mongoose.trusted({ $in: sellerIds })
-        })
-          .select(
-            '_id orderNumber orderStatus shippingAddress items totalPaise estimatedDeliveryAt'
-          )
-          .limit(50)
-          .lean()
-      : []
+      for (const item of order.items || []) {
+        if (item.sellerStatus === 'cancelled') continue
 
-    for (const order of readyOrders) {
-      try {
-        const preferred = order.items?.find(
-          item =>
-            item.sellerStatus !== 'cancelled' &&
-            sellerIds.some(id => String(id) === String(item.seller))
-        )?.seller
-        // Creates missing jobs and refreshes seller city/state/country on open ones
-        await ensureOpenDeliveryAssignment(order, null, { sellerId: preferred })
-      } catch {
-        // skip sellers without a usable store city
+        for (const sellerId of sellerIds) {
+          if (String(sellerId) === String(item.seller)) {
+            preferredSeller = item.seller
+            break
+          }
+        }
+
+        if (preferredSeller) break
       }
+
+      await openDeliveryJob(order, null, { sellerId: preferredSeller })
+    } catch {
+      // skip sellers without a usable store city
     }
   }
 
   const rows = await DeliveryAssignment.find({
     status: 'open',
-    ...match
+    ...areaFilter
   })
     .sort({ createdAt: -1 })
     .limit(100)
     .lean()
 
-  return rows.filter(row => partnerMatchesLocation(partner, row)).map(serializeAssignment)
+  const matchingJobs = []
+
+  for (const row of rows) {
+    if (partnerInArea(partner, row)) {
+      matchingJobs.push(formatAssignment(row))
+    }
+  }
+
+  return matchingJobs
 }
 
-// Adds each order's status, so the rider knows if the label still has to be scanned
-const withOrderStatus = async rows => {
-  const orders = await Order.find({ _id: mongoose.trusted({ $in: rows.map(row => row.order) }) })
+// Adds each order's current status onto assignment rows for the rider UI.
+const addOrderStatus = async rows => {
+  const orderIds = []
+  for (const row of rows) {
+    orderIds.push(row.order)
+  }
+
+  const orders = await Order.find({
+    _id: mongoose.trusted({ $in: orderIds })
+  })
     .select('orderStatus')
     .lean()
-  const statuses = new Map(orders.map(order => [String(order._id), order.orderStatus]))
 
-  return rows.map(row => serializeAssignment({ ...row, orderStatus: statuses.get(String(row.order)) }))
+  const statusById = new Map()
+  for (const order of orders) {
+    statusById.set(String(order._id), order.orderStatus)
+  }
+
+  const formatted = []
+  for (const row of rows) {
+    formatted.push(
+      formatAssignment({
+        ...row,
+        orderStatus: statusById.get(String(row.order))
+      })
+    )
+  }
+
+  return formatted
 }
 
-export const listMyAssignments = async (partner, { status } = {}) => {
+// Lists jobs this partner has accepted (optionally filtered by status).
+export const listMyJobs = async (partner, { status } = {}) => {
   const filter = {
     acceptedBy: partner._id,
-    status: mongoose.trusted({ $in: ['accepted', 'out_for_delivery', 'delivered'] })
+    status: mongoose.trusted({
+      $in: ['accepted', 'out_for_delivery', 'delivered']
+    })
   }
 
   if (status === 'active') {
@@ -319,11 +432,15 @@ export const listMyAssignments = async (partner, { status } = {}) => {
     filter.status = 'delivered'
   }
 
-  const rows = await DeliveryAssignment.find(filter).sort({ updatedAt: -1 }).limit(100).lean()
-  return withOrderStatus(rows)
+  const rows = await DeliveryAssignment.find(filter)
+    .sort({ updatedAt: -1 })
+    .limit(100)
+    .lean()
+  return addOrderStatus(rows)
 }
 
-export const getAssignmentForPartner = async (partner, assignmentId) => {
+// Returns one assignment if this partner may view it.
+export const getJob = async (partner, assignmentId) => {
   if (!mongoose.isValidObjectId(assignmentId)) {
     throw new ApiError(400, 'Invalid assignment ID')
   }
@@ -335,21 +452,28 @@ export const getAssignmentForPartner = async (partner, assignmentId) => {
   }
 
   if (row.status === 'open') {
-    if (!partnerMatchesLocation(partner, row)) {
-      throw new ApiError(403, 'This job is outside your coverage area (seller location)')
+    if (!partnerInArea(partner, row)) {
+      throw new ApiError(
+        403,
+        'This job is outside your coverage area (seller location)'
+      )
     }
-    return serializeAssignment(row)
+    return formatAssignment(row)
   }
 
   if (String(row.acceptedBy) !== String(partner._id)) {
-    throw new ApiError(403, 'This assignment belongs to another delivery partner')
+    throw new ApiError(
+      403,
+      'This assignment belongs to another delivery partner'
+    )
   }
 
-  const [assignment] = await withOrderStatus([row])
+  const [assignment] = await addOrderStatus([row])
   return assignment
 }
 
-export const acceptAssignment = async (partner, assignmentId) => {
+// Lets a partner accept an open job (first come, first served).
+export const acceptJob = async (partner, assignmentId) => {
   if (!mongoose.isValidObjectId(assignmentId)) {
     throw new ApiError(400, 'Invalid assignment ID')
   }
@@ -364,8 +488,11 @@ export const acceptAssignment = async (partner, assignmentId) => {
     throw new ApiError(409, 'Someone already accepted this delivery')
   }
 
-  if (!partnerMatchesLocation(partner, current)) {
-    throw new ApiError(403, 'This job is outside your coverage area (seller location)')
+  if (!partnerInArea(partner, current)) {
+    throw new ApiError(
+      403,
+      'This job is outside your coverage area (seller location)'
+    )
   }
 
   const accepted = await DeliveryAssignment.findOneAndUpdate(
@@ -384,11 +511,18 @@ export const acceptAssignment = async (partner, assignmentId) => {
     throw new ApiError(409, 'Someone already accepted this delivery')
   }
 
-  const [assignment] = await withOrderStatus([accepted.toObject({ flattenMaps: true })])
+  const [assignment] = await addOrderStatus([
+    accepted.toObject({ flattenMaps: true })
+  ])
+
+  // Other partners in the area lose this job, the customer and seller see who has it
+  await announceOrderById(accepted.order)
+
   return assignment
 }
 
-export const acceptAssignmentByOrderId = async (partner, orderId) => {
+// Accepts the delivery job for an order (creates it first if missing).
+export const acceptJobByOrder = async (partner, orderId) => {
   if (!mongoose.isValidObjectId(orderId)) {
     throw new ApiError(400, 'Invalid order ID')
   }
@@ -398,14 +532,17 @@ export const acceptAssignmentByOrderId = async (partner, orderId) => {
   if (!row) {
     const order = await Order.findById(orderId)
     if (!order) throw new ApiError(404, 'Order not found')
-    row = await ensureOpenDeliveryAssignment(order)
-    if (!row) throw new ApiError(409, 'Order is not ready for delivery assignment')
+
+    row = await openDeliveryJob(order)
+    if (!row)
+      throw new ApiError(409, 'Order is not ready for delivery assignment')
   }
 
-  return acceptAssignment(partner, row._id)
+  return acceptJob(partner, row._id)
 }
 
-export const requireAcceptedAssignment = async (partner, orderId) => {
+// Ensures this partner already accepted the job for the order.
+export const needAcceptedJob = async (partner, orderId) => {
   if (!mongoose.isValidObjectId(orderId)) {
     throw new ApiError(400, 'Invalid order ID')
   }
@@ -417,29 +554,38 @@ export const requireAcceptedAssignment = async (partner, orderId) => {
   }
 
   if (row.status === 'open') {
-    throw new ApiError(409, 'Accept this delivery assignment before updating status')
+    throw new ApiError(
+      409,
+      'Accept this delivery assignment before updating status'
+    )
   }
 
   if (String(row.acceptedBy) !== String(partner._id)) {
-    throw new ApiError(403, 'Another delivery partner already accepted this order')
+    throw new ApiError(
+      403,
+      'Another delivery partner already accepted this order'
+    )
   }
 
   return row
 }
 
-export const syncAssignmentWithOrderStatus = async (order, nextStatus, session = null) => {
-  const map = {
+// Updates the assignment status when the order status changes.
+export const syncJobStatus = async (order, nextStatus, session = null) => {
+  const statusMap = {
     out_for_delivery: 'out_for_delivery',
     delivered: 'delivered',
     cancelled: 'cancelled',
     returned: 'cancelled'
   }
 
-  const assignmentStatus = map[nextStatus]
-  if (!assignmentStatus) return null
+  const newStatus = statusMap[nextStatus]
+  if (!newStatus) return null
 
-  const patch = { status: assignmentStatus }
-  if (assignmentStatus === 'delivered') patch.deliveredAt = new Date()
+  const patch = { status: newStatus }
+  if (newStatus === 'delivered') {
+    patch.deliveredAt = new Date()
+  }
 
   return DeliveryAssignment.findOneAndUpdate(
     {
@@ -451,16 +597,26 @@ export const syncAssignmentWithOrderStatus = async (order, nextStatus, session =
   )
 }
 
-export const cancelAssignment = (order, session) =>
-  DeliveryAssignment.updateOne(
-    { order: order._id, status: mongoose.trusted({ $in: ['open', 'accepted'] }) },
+// Cancels an open or accepted assignment for this order.
+export const cancelJob = (order, session) => {
+  return DeliveryAssignment.updateOne(
+    {
+      order: order._id,
+      status: mongoose.trusted({ $in: ['open', 'accepted'] })
+    },
     { $set: { status: 'cancelled' } },
     { session }
   )
+}
 
-export const updateAssignmentItems = (order, session) => {
-  const items = buildItemsSnapshot(order)
-  const packageCount = items.reduce((sum, item) => sum + (item.quantity || 0), 0)
+// Refreshes the items and package count on the assignment from the order.
+export const updateJobItems = (order, session) => {
+  const items = getOrderItems(order)
+  let packageCount = 0
+
+  for (const item of items) {
+    packageCount = packageCount + (item.quantity || 0)
+  }
 
   return DeliveryAssignment.updateOne(
     { order: order._id },
