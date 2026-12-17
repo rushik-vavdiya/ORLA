@@ -20,6 +20,7 @@ export const applyForDelivery = async ({
   userId,
   fullName,
   phone,
+  email,
   vehicleType,
   vehicleNumber,
   city,
@@ -46,6 +47,7 @@ export const applyForDelivery = async ({
     existingApplication.set({
       fullName,
       phone,
+      email,
       vehicleType,
       vehicleNumber,
       city,
@@ -67,6 +69,7 @@ export const applyForDelivery = async ({
     user: userId,
     fullName,
     phone,
+    email,
     vehicleType,
     vehicleNumber,
     city,

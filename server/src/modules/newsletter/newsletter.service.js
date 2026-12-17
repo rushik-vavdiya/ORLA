@@ -4,21 +4,15 @@ import { logger } from '../../config/logger.js'
 import { ApiError } from '../../utils/ApiError.js'
 import Newsletter from './newsletter.model.js'
 
-// Records a new newsletter email signup
 export const createNewsletterSignup = async email => {
-  const signup = await Newsletter.create({ email: email })
-
-  return signup
+  return Newsletter.create({ email })
 }
 
-// Lists all signups, newest first
 export const getAllNewsletterSignups = async () => {
-  const signups = await Newsletter.find().sort({ createdAt: -1 }).lean()
-
-  return signups
+  return Newsletter.find().sort({ createdAt: -1 }).lean()
 }
 
-// Every subscriber address once, normalized to lowercase
+/** Unique subscriber emails, lowercase, for bulk send when no list is passed */
 export const getSubscriberEmails = async () => {
   const signups = await Newsletter.find().select('email').lean()
   const uniqueEmails = new Set()
@@ -34,7 +28,6 @@ export const getSubscriberEmails = async () => {
   return [...uniqueEmails]
 }
 
-// Creates the SMTP transporter when mail env vars are set
 const createMailTransporter = () => {
   return nodemailer.createTransport({
     host: env.MAIL_HOST,
@@ -47,25 +40,20 @@ const createMailTransporter = () => {
   })
 }
 
-// Returns true if all required mail settings are present
 const isMailConfigured = () => {
-  const requiredMailSettings = [
-    env.MAIL_HOST,
-    env.MAIL_PORT,
-    env.MAIL_PASSWORD,
-    env.MAIL_FROM_EMAIL
-  ]
+  const required = [env.MAIL_HOST, env.MAIL_PORT, env.MAIL_PASSWORD, env.MAIL_FROM_EMAIL]
 
-  for (const setting of requiredMailSettings) {
-    if (!setting) {
-      return false
-    }
+  for (const value of required) {
+    if (!value) return false
   }
 
   return true
 }
 
-// Sends one email to each address separately, so nobody sees the others
+/**
+ * Sends the same email to each address in its own message (BCC-style privacy).
+ * content: { subject, text?, html? } — same shape nodemailer sendMail expects.
+ */
 export const deliverEmail = async (emails, content) => {
   if (!isMailConfigured()) {
     throw new ApiError(503, 'Email delivery is not configured')

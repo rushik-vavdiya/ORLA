@@ -262,11 +262,6 @@ const ProductCard = ({
   const addVariantToCart = async variant => {
     if (!initialized) return
 
-    if (!user) {
-      navigate('/login')
-      return
-    }
-
     if (!productId || !variant?._id) {
       setCartError('This product cannot be added to your cart.')
       return
@@ -280,7 +275,14 @@ const ProductCard = ({
         addToCartThunk({
           productId,
           variantId: variant._id,
-          quantity: 1
+          quantity: 1,
+          title,
+          slug: product.slug,
+          image: image || null,
+          name: variant.variantName || '',
+          pricePaise: Number(variant.price),
+          trackInventory: true,
+          stockQuantity: Number(variant.stock)
         })
       ).unwrap()
       setCartOptionsOpen(false)
@@ -298,10 +300,6 @@ const ProductCard = ({
     event.stopPropagation()
 
     if (!initialized) return
-    if (!user) {
-      navigate('/login')
-      return
-    }
     if (availableVariants.length === 0) {
       setCartError('This product is currently out of stock.')
       return

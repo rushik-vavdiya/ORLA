@@ -1,3 +1,13 @@
+/**
+ * Razorpay payment flows.
+ *
+ * RISK — keep signature verify, checkout-before-order, and capture status
+ * transitions identical. Wrong changes can create unpaid orders or double charge.
+ *
+ * Two paths:
+ * 1) Checkout: create Razorpay order from cart quote → verify → create ORLA order
+ * 2) Pay existing order: create Razorpay order for orderId → verify → mark paid
+ */
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import { createOrder, getCheckoutQuote } from '../order/order.service.js'
@@ -359,31 +369,45 @@ export const listMyPayments = async ({ userId, page = 1, limit = 20 }) => {
   }
 }
 
-const escapeRegex = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// ----- Admin list helpers (date filters shared by paid list + overview) -----
 
-const getDayStart = date => new Date(`${date}T00:00:00.000Z`)
-const getDayAfter = date => new Date(getDayStart(date).getTime() + 24 * 60 * 60 * 1000)
+const escapeRegex = (value) => {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
-const buildPaidDateFilter = ({ startDate, endDate }) => {
-  if (!(startDate && endDate)) return {}
+/** '2026-01-31' → UTC midnight at the start of that day */
+const getDayStart = (date) => {
+  return new Date(`${date}T00:00:00.000Z`)
+}
+
+/** Day after endDate (exclusive upper bound for ranges) */
+const getDayAfter = (date) => {
+  return new Date(getDayStart(date).getTime() + 24 * 60 * 60 * 1000)
+}
+
+/**
+ * Builds { field: { $gte, $lt } } when both dates are set; otherwise {}.
+ * Same logic for paidAt and createdAt filters.
+ */
+const buildInclusiveUtcDateRangeFilter = (fieldName, { startDate, endDate }) => {
+  if (!(startDate && endDate)) {
+    return {}
+  }
 
   return {
-    paidAt: mongoose.trusted({
+    [fieldName]: mongoose.trusted({
       $gte: getDayStart(startDate),
       $lt: getDayAfter(endDate)
     })
   }
 }
 
-const buildCreatedDateFilter = ({ startDate, endDate }) => {
-  if (!(startDate && endDate)) return {}
+const buildPaidDateFilter = ({ startDate, endDate }) => {
+  return buildInclusiveUtcDateRangeFilter('paidAt', { startDate, endDate })
+}
 
-  return {
-    createdAt: mongoose.trusted({
-      $gte: getDayStart(startDate),
-      $lt: getDayAfter(endDate)
-    })
-  }
+const buildCreatedDateFilter = ({ startDate, endDate }) => {
+  return buildInclusiveUtcDateRangeFilter('createdAt', { startDate, endDate })
 }
 
 const attachCustomers = async rows => {

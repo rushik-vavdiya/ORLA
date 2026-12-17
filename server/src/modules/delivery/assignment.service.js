@@ -6,6 +6,12 @@ import DeliveryAssignment from './assignment.model.js'
 import { announceOrderById } from '../order/order.live.js'
 
 // Lowercases and trims a place name so city/state/country can be compared.
+/**
+ * Delivery job assignment (same-city matching).
+ *
+ * RISK — area matching (city/state/country normalize), accept races,
+ * and status sync with orders must stay identical.
+ */
 export const cleanPlace = value => {
   return String(value || '')
     .trim()
@@ -146,32 +152,72 @@ const findSeller = async (order, preferredSellerId = null) => {
 }
 
 // Maps assignment DB status to the status string the client UI expects.
-const getUiStatus = status => {
-  if (status === 'open') return 'open'
-  if (status === 'accepted') return 'assigned'
+const getUiStatus = (status) => {
+  if (status === 'open') {
+    return 'open'
+  }
+
+  if (status === 'accepted') {
+    return 'assigned'
+  }
+
   return status
 }
 
-// Turns an assignment document into the shape the delivery app expects.
-export const formatAssignment = doc => {
-  let assignmentData = doc
-
+/** Plain object from a Mongoose doc or a lean object (same as before). */
+const toAssignmentPlainObject = (doc) => {
   if (typeof doc.toObject === 'function') {
-    assignmentData = doc.toObject({ flattenMaps: true })
-  } else {
-    assignmentData = { ...doc }
+    return doc.toObject({ flattenMaps: true })
   }
 
-  const address = assignmentData.shippingAddress || {}
+  return { ...doc }
+}
+
+/** Formats assignment line items for the delivery app. */
+const formatAssignmentItems = (items) => {
   const formattedItems = []
 
-  for (const item of assignmentData.items || []) {
+  for (const item of items || []) {
     formattedItems.push({
       name: item.productName || item.name,
       variant: item.variant || '',
       quantity: item.quantity || 1
     })
   }
+
+  return formattedItems
+}
+
+/** Customer block on the assignment card (from shippingAddress). */
+const formatAssignmentCustomer = (address) => {
+  return {
+    name: address.fullName || '',
+    phone: address.phone || '',
+    addressLine1: address.addressLine1 || '',
+    addressLine2: address.addressLine2 || '',
+    city: address.city || '',
+    state: address.state || '',
+    postalCode: address.postalCode || '',
+    country: address.country || ''
+  }
+}
+
+/** Seller block on the assignment card. */
+const formatAssignmentSeller = (assignmentData) => {
+  return {
+    id: assignmentData.seller ? String(assignmentData.seller) : null,
+    storeName: assignmentData.sellerStoreName || '',
+    city: assignmentData.city || '',
+    state: assignmentData.state || '',
+    country: assignmentData.country || ''
+  }
+}
+
+// Turns an assignment document into the shape the delivery app expects.
+export const formatAssignment = (doc) => {
+  const assignmentData = toAssignmentPlainObject(doc)
+  const address = assignmentData.shippingAddress || {}
+  const formattedItems = formatAssignmentItems(assignmentData.items)
 
   return {
     id: String(assignmentData._id),
@@ -187,23 +233,8 @@ export const formatAssignment = doc => {
     packageCount: assignmentData.packageCount || 1,
     totalPaise: assignmentData.totalPaise || 0,
     codPaise: assignmentData.codPaise || 0,
-    customer: {
-      name: address.fullName || '',
-      phone: address.phone || '',
-      addressLine1: address.addressLine1 || '',
-      addressLine2: address.addressLine2 || '',
-      city: address.city || '',
-      state: address.state || '',
-      postalCode: address.postalCode || '',
-      country: address.country || ''
-    },
-    seller: {
-      id: assignmentData.seller ? String(assignmentData.seller) : null,
-      storeName: assignmentData.sellerStoreName || '',
-      city: assignmentData.city || '',
-      state: assignmentData.state || '',
-      country: assignmentData.country || ''
-    },
+    customer: formatAssignmentCustomer(address),
+    seller: formatAssignmentSeller(assignmentData),
     items: formattedItems,
     notes: '',
     acceptedBy: assignmentData.acceptedBy

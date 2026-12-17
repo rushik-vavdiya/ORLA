@@ -47,8 +47,9 @@ function QuickAddSheet({ product, image, variants, loading, error, onAdd, onClos
   // Sizes for the chosen color (or all sizes when there are no colors)
   const sizes = options.filter(option => (hasColors ? option.color === color : true))
 
-  // If there is only one size, choose it for the shopper
-  const onlyOneSize = sizes.length === 1 ? sizes[0] : null
+  // If there is only one in-stock size, choose it for the shopper
+  const onlyOneSize =
+    sizes.length === 1 && isInStock(sizes[0]) ? sizes[0] : null
   const selected = onlyOneSize || sizes.find(option => option.size === size)
 
   const priceToShow = selected ? selected.price / 100 : Number(product.pricePaise) / 100
@@ -176,17 +177,35 @@ function QuickAddSheet({ product, image, variants, loading, error, onAdd, onClos
             <p className='mb-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Size</p>
             <div className='grid grid-cols-4 gap-2 sm:grid-cols-5'>
               {sizes.map(option => {
-                const isChosen = selected && selected._id === option._id
+                const available = isInStock(option)
+                const isChosen =
+                  available && selected && selected._id === option._id
                 return (
                   <button
                     key={option._id}
                     type='button'
-                    disabled={!isInStock(option)}
+                    disabled={!available}
+                    aria-disabled={!available}
                     aria-pressed={isChosen}
-                    onClick={() => setSize(option.size)}
+                    title={
+                      available ? option.size : `${option.size} — sold out`
+                    }
+                    aria-label={
+                      available
+                        ? `Size ${option.size}`
+                        : `Size ${option.size}, sold out`
+                    }
+                    onClick={() => {
+                      if (!available) return
+                      setSize(option.size)
+                    }}
                     className={`min-h-11 border px-2 text-sm transition-colors ${
-                      isChosen ? 'border-ink bg-ink text-ivory' : 'border-line bg-white hover:border-ink'
-                    } disabled:cursor-not-allowed disabled:bg-stone disabled:text-ink-soft disabled:line-through`}
+                      !available
+                        ? 'cursor-not-allowed border-line/70 bg-stone text-ink-soft/70 line-through opacity-70'
+                        : isChosen
+                          ? 'border-ink bg-ink text-ivory'
+                          : 'border-line bg-white hover:border-ink'
+                    }`}
                   >
                     {option.size}
                   </button>

@@ -12,6 +12,22 @@ import NewArrivals from '../../components/product/NewArrivals.jsx'
 import OffersProducts from '../../components/product/OffersProducts.jsx'
 import ProductGrid from '../../components/product/ProductGrid.jsx'
 import TrendingProducts from '../../components/product/TrendingProducts.jsx'
+import DeferredMount from '../../components/common/DeferredMount.jsx'
+import { ProductGridSkeleton } from '../../components/common/Skeleton.jsx'
+import Container from '../../components/common/Container.jsx'
+
+const SectionFallback = ({ label, height = 420 }) => (
+  <div
+    role='status'
+    aria-label={label}
+    className='home-section'
+    style={{ minHeight: height }}
+  >
+    <Container>
+      <ProductGridSkeleton count={4} className='grid grid-cols-2 gap-4 sm:grid-cols-4' />
+    </Container>
+  </div>
+)
 
 // Sections follow a typical fashion-store journey:
 // brand intro -> shop by department -> what's new -> categories ->
@@ -26,18 +42,44 @@ const Home = () => (
       <Marquee />
       <CategoryShowcase />
       <NewArrivals />
-      <BestSeller />
-      <TrendingProducts />
-      <OffersProducts />
-      <ProductGrid
-        title='Shop all pieces'
-        eyebrow='The full edit'
-        showPagination={false}
-        defaultSort='rating'
-      />
-      <Sellers />
-      <WhyShopSection />
-      <WebsitesReviews />
+      <DeferredMount
+        minHeight={520}
+        fallback={<SectionFallback label='Loading bestsellers' height={520} />}
+      >
+        <BestSeller />
+      </DeferredMount>
+      <DeferredMount
+        minHeight={560}
+        fallback={<SectionFallback label='Loading featured products' height={560} />}
+      >
+        <TrendingProducts />
+      </DeferredMount>
+      <DeferredMount
+        minHeight={480}
+        fallback={<SectionFallback label='Loading offers' height={480} />}
+      >
+        <OffersProducts />
+      </DeferredMount>
+      <DeferredMount
+        minHeight={640}
+        fallback={<SectionFallback label='Loading products' height={640} />}
+      >
+        <ProductGrid
+          title='Shop all pieces'
+          eyebrow='The full edit'
+          showPagination={false}
+          defaultSort='rating'
+        />
+      </DeferredMount>
+      <DeferredMount minHeight={420}>
+        <Sellers />
+      </DeferredMount>
+      <DeferredMount minHeight={360}>
+        <WhyShopSection />
+      </DeferredMount>
+      <DeferredMount minHeight={360}>
+        <WebsitesReviews />
+      </DeferredMount>
     </main>
     <Footer />
   </>

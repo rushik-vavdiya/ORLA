@@ -36,6 +36,14 @@ const deliveryPartnerSchema = new mongoose.Schema(
       maxlength: [20, 'Phone number is too long']
     },
 
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: [254, 'Email is too long'],
+      default: ''
+    },
+
     vehicleType: {
       type: String,
       enum: ['bike', 'scooter', 'car', 'van'],

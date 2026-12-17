@@ -10,12 +10,15 @@ import {
 } from '@shared/redux/thunks/cart.thunk.js'
 import { resizedImage } from '@shared/utils/image.js'
 
+const checkoutPath = user => (user ? '/order' : '/login')
+
 const CartDrawer = ({ open, onClose }) => {
   const dispatch = useDispatch()
   const closeButtonRef = useRef(null)
   const { items, subtotalPaise, totalItems, loading, error } = useSelector(
     state => state.cart
   )
+  const user = useSelector(state => state.auth.user)
 
   useEffect(() => {
     if (!open) return undefined
@@ -245,11 +248,13 @@ const CartDrawer = ({ open, onClose }) => {
               The delivery charge is shown at checkout.
             </p>
             <Link
-              to='/order'
+              to={checkoutPath(user)}
+              state={user ? undefined : { from: '/order' }}
               type='button'
+              onClick={onClose}
               className='group mt-5 inline-flex min-h-14 w-full items-center justify-between bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors duration-300 hover:bg-clay'
             >
-              <span>Checkout</span>
+              <span>{user ? 'Checkout' : 'Sign in to checkout'}</span>
               <span aria-hidden='true' className='transition-transform duration-300 group-hover:translate-x-1.5'>→</span>
             </Link>
             <button

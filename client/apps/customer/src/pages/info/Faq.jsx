@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiSearch } from 'react-icons/fi'
 import InfoPage, { Accent } from '../../layouts/InfoPage.jsx'
@@ -30,7 +30,7 @@ const faqSections = [
   {
     title: 'Your account',
     questions: [
-      { question: 'Do I need an account to shop?', answer: 'You can browse without one. To use your bag and wishlist, save addresses and place orders, please sign in or create an account.' },
+      { question: 'Do I need an account to shop?', answer: 'You can browse and add items to your bag without an account. Sign in to save a wishlist, keep addresses, and place orders.' },
       { question: 'How do I save a product?', answer: 'Select the Wishlist icon on a product. You will be asked to sign in if needed.' },
       { question: 'How do I add or change an address?', answer: 'Open your Profile, then Addresses, to add, edit or choose a default address.' }
     ]
@@ -44,15 +44,64 @@ const faqSections = [
   }
 ]
 
+const FaqItem = ({ item, open, onToggle }) => {
+  const baseId = useId()
+  const panelId = `${baseId}-answer`
+  const buttonId = `${baseId}-question`
+
+  return (
+    <div className='border-b border-line transition-colors'>
+      <h3 className='m-0'>
+        <button
+          type='button'
+          id={buttonId}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+          className={`flex w-full cursor-pointer list-none items-center justify-between gap-5 px-1 py-5 text-left text-[16px] font-medium hover:text-clay sm:px-4 ${
+            open ? 'bg-white' : ''
+          }`}
+        >
+          <span>{item.question}</span>
+          <span
+            aria-hidden='true'
+            className={`grid size-9 shrink-0 place-items-center rounded-full border border-line text-lg transition-all duration-300 ${
+              open ? 'rotate-45 border-clay bg-clay text-white' : ''
+            }`}
+          >
+            +
+          </span>
+        </button>
+      </h3>
+      <div
+        id={panelId}
+        role='region'
+        aria-labelledby={buttonId}
+        hidden={!open}
+        className={open ? 'bg-white' : undefined}
+      >
+        <p className='max-w-[72ch] px-1 pb-6 pr-14 text-sm leading-7 text-ink-soft sm:px-4'>
+          {item.answer}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 const Faq = () => {
   const [query, setQuery] = useState('')
+  const [openKey, setOpenKey] = useState('')
 
   const sections = useMemo(() => {
     const term = query.trim().toLowerCase()
     return faqSections
       .map(section => ({
         ...section,
-        questions: section.questions.filter(item => !term || `${item.question} ${item.answer}`.toLowerCase().includes(term))
+        questions: section.questions.filter(
+          item =>
+            !term ||
+            `${item.question} ${item.answer}`.toLowerCase().includes(term)
+        )
       }))
       .filter(section => section.questions.length > 0)
   }, [query])
@@ -79,27 +128,35 @@ const Faq = () => {
           </label>
 
           {sections.length === 0 && (
-            <p className='mt-8 border border-dashed border-ink/25 bg-white px-6 py-12 text-center text-sm text-ink-soft'>
+            <p
+              role='status'
+              aria-live='polite'
+              className='mt-8 border border-dashed border-ink/25 bg-white px-6 py-12 text-center text-sm text-ink-soft'
+            >
               No questions match your search. Try different words or contact us.
             </p>
           )}
 
           {sections.map((section, index) => (
-            <Reveal as='section' key={section.title} className='mt-12'>
+            <Reveal as='section' key={section.title} className='mt-12' aria-labelledby={`faq-section-${index}`}>
               <div className='mb-5 flex items-baseline gap-5'>
                 <span className='font-editorial text-5xl italic leading-none text-clay/70'>{String(index + 1).padStart(2, '0')}</span>
-                <h2 className='font-display text-[clamp(24px,3vw,34px)] font-semibold tracking-[-0.04em]'>{section.title}</h2>
+                <h2 id={`faq-section-${index}`} className='font-display text-[clamp(24px,3vw,34px)] font-semibold tracking-[-0.04em]'>{section.title}</h2>
               </div>
               <div className='border-t border-ink/80'>
-                {section.questions.map(item => (
-                  <details key={item.question} className='group border-b border-line transition-colors open:bg-white'>
-                    <summary className='flex cursor-pointer list-none items-center justify-between gap-5 px-1 py-5 text-left text-[16px] font-medium marker:hidden hover:text-clay sm:px-4'>
-                      {item.question}
-                      <span aria-hidden='true' className='grid size-9 shrink-0 place-items-center rounded-full border border-line text-lg transition-all duration-300 group-open:rotate-45 group-open:border-clay group-open:bg-clay group-open:text-white'>+</span>
-                    </summary>
-                    <p className='max-w-[72ch] px-1 pb-6 pr-14 text-sm leading-7 text-ink-soft sm:px-4'>{item.answer}</p>
-                  </details>
-                ))}
+                {section.questions.map(item => {
+                  const key = `${section.title}:${item.question}`
+                  return (
+                    <FaqItem
+                      key={key}
+                      item={item}
+                      open={openKey === key}
+                      onToggle={() =>
+                        setOpenKey(current => (current === key ? '' : key))
+                      }
+                    />
+                  )
+                })}
               </div>
             </Reveal>
           ))}

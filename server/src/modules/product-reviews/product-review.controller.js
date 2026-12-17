@@ -1,3 +1,4 @@
+/** HTTP handlers for product reviews */
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { sendResponse } from '../../utils/sendResponse.js'
 import { getReviewFiles } from '../upload/review-media.service.js'
@@ -24,7 +25,6 @@ export const createProductReviewController = asyncHandler(async (req, res) => {
 
 export const getProductReviewsController = asyncHandler(async (req, res) => {
   const reviews = await getProductReviews(req.validated.params.productId)
-
   return sendResponse(req, res, 200, 'Product reviews fetched successfully', reviews)
 })
 
@@ -49,13 +49,11 @@ export const setProductReviewVisibilityController = asyncHandler(async (req, res
 
 export const getUserProductReviewsController = asyncHandler(async (req, res) => {
   const reviews = await getUserProductReviews(req.auth.userId)
-
   return sendResponse(req, res, 200, 'Your product reviews fetched successfully', reviews)
 })
 
 export const getProductReviewByIdController = asyncHandler(async (req, res) => {
   const review = await getProductReviewById(req.validated.params.reviewId)
-
   return sendResponse(req, res, 200, 'Product review fetched successfully', review)
 })
 
@@ -71,6 +69,5 @@ export const updateProductReviewController = asyncHandler(async (req, res) => {
 
 export const deleteProductReviewController = asyncHandler(async (req, res) => {
   await deleteProductReview(req.validated.params.reviewId, req.auth.userId)
-
   return sendResponse(req, res, 200, 'Product review deleted successfully')
 })

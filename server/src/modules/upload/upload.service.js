@@ -2,10 +2,14 @@ import { Readable } from 'node:stream'
 import { fileTypeFromBuffer } from 'file-type'
 import cloudinary from '../../config/cloudinary.js'
 
-// Browsers cannot show these, so Cloudinary saves them as JPG
+/**
+ * Shared Cloudinary helpers.
+ * Other modules pass a file buffer + folder name; this file talks to Cloudinary.
+ */
+
+// Some phone photo formats are converted to JPG so browsers can show them
 const SAVE_AS_JPG = ['image/heic', 'image/heif', 'image/tiff', 'image/bmp']
 
-// Wraps Cloudinary's callback upload in a Promise
 const uploadBufferToCloudinary = (buffer, options) => {
   return new Promise((resolve, reject) => {
     const onFinish = (error, result) => {
@@ -23,15 +27,14 @@ const uploadBufferToCloudinary = (buffer, options) => {
     }
 
     const uploadStream = cloudinary.uploader.upload_stream(options, onFinish)
-
     Readable.from(buffer).pipe(uploadStream)
   })
 }
 
-// Uploads a file to Cloudinary and returns { url, publicId }
+/** Upload buffer → Cloudinary folder. resourceType is usually "image" or "video". */
 export const uploadToCloudinary = async (buffer, folder, resourceType = 'image') => {
   const detected = await fileTypeFromBuffer(buffer)
-  const options = { folder: folder, resource_type: resourceType }
+  const options = { folder, resource_type: resourceType }
 
   if (SAVE_AS_JPG.includes(detected?.mime)) {
     options.format = 'jpg'
@@ -40,7 +43,7 @@ export const uploadToCloudinary = async (buffer, folder, resourceType = 'image')
   return uploadBufferToCloudinary(buffer, options)
 }
 
-// Deletes a file from Cloudinary when publicId is set
+/** Remove a file from Cloudinary when you still have its publicId */
 export const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   if (!publicId) {
     return null

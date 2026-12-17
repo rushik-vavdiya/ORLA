@@ -6,6 +6,7 @@ import { dashboardStatsQuerySchema } from './admin.validation.js'
 
 const router = Router()
 
+// All routes here need a signed-in admin (see authorizeRoles below)
 router.get(
   '/dashboard',
   authenticate,

@@ -1,3 +1,4 @@
+/** HTTP handlers for seller (store) reviews */
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { sendResponse } from '../../utils/sendResponse.js'
 import {
@@ -12,7 +13,6 @@ import {
 
 export const getSellerReviewsController = asyncHandler(async (req, res) => {
   const result = await getSellerReviews(req.validated.params.sellerId)
-
   return sendResponse(req, res, 200, 'Store reviews fetched successfully', result)
 })
 
@@ -41,9 +41,7 @@ export const getMySellerReviewController = asyncHandler(async (req, res) => {
     userId: req.auth.userId
   })
 
-  return sendResponse(req, res, 200, 'Your store review fetched successfully', {
-    review
-  })
+  return sendResponse(req, res, 200, 'Your store review fetched successfully', { review })
 })
 
 export const createSellerReviewController = asyncHandler(async (req, res) => {
@@ -52,9 +50,7 @@ export const createSellerReviewController = asyncHandler(async (req, res) => {
     userId: req.auth.userId
   })
 
-  return sendResponse(req, res, 201, 'Store review created successfully', {
-    review
-  })
+  return sendResponse(req, res, 201, 'Store review created successfully', { review })
 })
 
 export const updateSellerReviewController = asyncHandler(async (req, res) => {
@@ -64,13 +60,10 @@ export const updateSellerReviewController = asyncHandler(async (req, res) => {
     req.validated.body
   )
 
-  return sendResponse(req, res, 200, 'Store review updated successfully', {
-    review
-  })
+  return sendResponse(req, res, 200, 'Store review updated successfully', { review })
 })
 
 export const deleteSellerReviewController = asyncHandler(async (req, res) => {
   await deleteSellerReview(req.validated.params.reviewId, req.auth.userId)
-
   return sendResponse(req, res, 200, 'Store review deleted successfully')
 })

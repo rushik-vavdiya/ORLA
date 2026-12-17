@@ -1,11 +1,9 @@
-
 import { Router } from "express";
 import { requireApprovedSeller } from "../../middlewares/seller.middleware.js";
 import {
   upload as uploadImage,
   validateImageFile,
 } from "../../middlewares/upload.middleware.js";
-
 import {
   apply,
   getMySellerProfile,
@@ -25,7 +23,6 @@ import {
   unfollowSellerController,
   getFollowedStoresController,
 } from "./seller.controller.js";
-
 import {
   applyForSellerSchema,
   getSellerFollowersQuerySchema,
@@ -33,7 +30,6 @@ import {
   rejectSellerSchema,
   sellerIdSchema,
 } from "./seller.validation.js";
-
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
   authenticate,
@@ -42,11 +38,8 @@ import {
 
 const router = Router();
 
-router.get(
-  "/following",
-  authenticate,
-  getFollowedStoresController
-);
+// ----- Follow stores (customer) -----
+router.get("/following", authenticate, getFollowedStoresController);
 
 router.post(
   "/:sellerId/follow",
@@ -62,7 +55,7 @@ router.delete(
   unfollowSellerController
 );
 
-// Authenticated user: apply for seller account
+// ----- Apply / own profile -----
 router.post(
   "/apply",
   authenticate,
@@ -70,14 +63,9 @@ router.post(
   apply
 );
 
-// Authenticated user: get own seller profile
-router.get(
-  "/me",
-  authenticate,
-  getMySellerProfile
-);
+router.get("/me", authenticate, getMySellerProfile);
 
-// Admin: view pending applications
+// ----- Admin list / pending / stats -----
 router.get(
   "/admin",
   authenticate,
@@ -93,7 +81,13 @@ router.get(
   getPending
 );
 
-// Admin: approve seller
+router.get(
+  "/admin/dashboard",
+  authenticate,
+  authorizeRoles("admin"),
+  getSellerDashboardStatsController
+);
+
 router.patch(
   "/admin/:sellerId/approve",
   authenticate,
@@ -111,6 +105,15 @@ router.patch(
   reject
 );
 
+router.patch(
+  "/admin/:sellerId/suspend",
+  authenticate,
+  authorizeRoles("admin"),
+  validate(sellerIdSchema, "params"),
+  suspend
+);
+
+// ----- Approved seller workspace -----
 router.get(
   "/workspace",
   authenticate,
@@ -134,23 +137,6 @@ router.get(
 );
 
 router.patch(
-  "/admin/:sellerId/suspend",
-  authenticate,
-  authorizeRoles("admin"),
-  validate(sellerIdSchema, "params"),
-  suspend
-);
-
-router.get(
-  "/admin/dashboard",
-  authenticate,
-  authorizeRoles("admin"),
-  getSellerDashboardStatsController
-);
-
-
-
-router.patch(
   "/logo",
   authenticate,
   requireApprovedSeller,
@@ -168,8 +154,8 @@ router.patch(
   updateSellerProfileImageController
 );
 
-// Admin: one application in full. Kept after the other /admin/... GET routes,
-// so "pending" and "dashboard" are not read as a seller ID.
+// One application in full — keep AFTER /admin/pending and /admin/dashboard
+// so those path segments are not parsed as a sellerId
 router.get(
   "/admin/:sellerId",
   authenticate,

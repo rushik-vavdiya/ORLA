@@ -1,5 +1,9 @@
 import mongoose from 'mongoose'
 
+/**
+ * Customer review for an approved seller store (text only, no media).
+ * One review per user per store (unique index).
+ */
 const sellerReviewSchema = new mongoose.Schema(
   {
     sellerId: {
@@ -51,6 +55,4 @@ sellerReviewSchema.index(
   { name: 'idx_seller_reviews_recent' }
 )
 
-const SellerReview = mongoose.model('SellerReview', sellerReviewSchema)
-
-export default SellerReview
+export default mongoose.model('SellerReview', sellerReviewSchema)

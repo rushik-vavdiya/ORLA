@@ -1,30 +1,31 @@
-import mongoose from 'mongoose'
-import Cart from './cart.model.js'
-import Product from '../product/product.model.js'
-import Variant from '../variants/variant.model.js'
-import { toBuyable } from '../variants/variant.service.js'
-import { ApiError } from '../../utils/ApiError.js'
+import mongoose from "mongoose";
+
+import Cart from "./cart.model.js";
+import Product from "../product/product.model.js";
+import Variant from "../variants/variant.model.js";
+import { toBuyable } from "../variants/variant.service.js";
+import { ApiError } from "../../utils/ApiError.js";
 
 const PRODUCT_FIELDS =
-  'title slug images status sku pricePaise compareAtPricePaise stockQuantity trackInventory'
+  "title slug images status sku pricePaise compareAtPricePaise stockQuantity trackInventory";
 
-const MONGOOSE_DUPLICATE_KEY_CODE = 11000
+const MONGOOSE_DUPLICATE_KEY_CODE = 11000;
 
-// Returns true when a price is a positive whole number of paise.
+/** Returns true when price is a positive whole number of paise. */
 const isValidPrice = (pricePaise) => {
-  return Number.isInteger(pricePaise) && pricePaise > 0
-}
+  return Number.isInteger(pricePaise) && pricePaise > 0;
+};
 
-// Returns true when two variant ids represent the same cart line (including both empty).
+/** True when two variant ids mean the same cart line (including both null/undefined). */
 const isSameVariant = (firstVariantId, secondVariantId) => {
   if (firstVariantId == null || secondVariantId == null) {
-    return firstVariantId == secondVariantId
+    return firstVariantId == secondVariantId;
   }
 
-  return firstVariantId.toString() === secondVariantId.toString()
-}
+  return firstVariantId.toString() === secondVariantId.toString();
+};
 
-// Builds buyable variant fields from a product that has no separate variants.
+/** Product-only row shaped like a variant for cart pricing and stock checks. */
 const makeVariantFromProductOnly = (product) => {
   return {
     _id: null,
@@ -32,183 +33,191 @@ const makeVariantFromProductOnly = (product) => {
     pricePaise: product.pricePaise,
     compareAtPricePaise: product.compareAtPricePaise,
     stockQuantity: product.stockQuantity,
-    trackInventory: product.trackInventory
-  }
-}
+    trackInventory: product.trackInventory,
+  };
+};
 
-// Throws when quantity is missing or outside the allowed cart range.
+/** Throws 400 when quantity is missing or outside 1–99. */
 const assertValidQuantity = (quantity) => {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-    throw new ApiError(400, 'Quantity must be between 1 and 99')
+    throw new ApiError(400, "Quantity must be between 1 and 99");
   }
-}
+};
 
-// Throws when quantity is invalid or exceeds tracked stock for the variant.
+/** Throws when quantity is invalid or exceeds tracked stock for the buyable row. */
 const validateStock = (variant, quantity) => {
-  assertValidQuantity(quantity)
+  assertValidQuantity(quantity);
 
   if (variant.trackInventory && variant.stockQuantity < quantity) {
-    throw new ApiError(409, 'Insufficient stock')
+    throw new ApiError(409, "Insufficient stock");
   }
-}
+};
 
-// Loads the product and chosen variant and checks they can be purchased.
+/**
+ * Loads active product + correct variant (or product-level buyable).
+ * Throws when ids are bad, product inactive, or variant rules are broken.
+ */
 const loadPurchasableProductAndVariant = async (productId, variantId) => {
   if (!mongoose.isValidObjectId(productId)) {
-    throw new ApiError(400, 'Invalid product or variant ID')
+    throw new ApiError(400, "Invalid product or variant ID");
   }
 
   if (variantId != null && !mongoose.isValidObjectId(variantId)) {
-    throw new ApiError(400, 'Invalid product or variant ID')
+    throw new ApiError(400, "Invalid product or variant ID");
   }
 
   const product = await Product.findOne({
     _id: productId,
-    status: 'active'
-  }).select(PRODUCT_FIELDS)
+    status: "active",
+  }).select(PRODUCT_FIELDS);
 
   if (!product) {
-    throw new ApiError(404, 'Product not found or unavailable')
+    throw new ApiError(404, "Product not found or unavailable");
   }
 
-  const hasVariants = await Variant.exists({ productId: productId })
+  const hasVariants = await Variant.exists({ productId: productId });
 
+  // Product without variant collection: price/stock live on the product document.
   if (!hasVariants) {
     if (variantId) {
-      throw new ApiError(400, 'This product has no variants')
+      throw new ApiError(400, "This product has no variants");
     }
 
     if (!isValidPrice(product.pricePaise)) {
-      throw new ApiError(400, 'This product has no purchasable options')
+      throw new ApiError(400, "This product has no purchasable options");
     }
 
-    return { product, variant: makeVariantFromProductOnly(product) }
+    return { product, variant: makeVariantFromProductOnly(product) };
   }
 
+  // Product with variants: client must send variantId.
   if (!variantId) {
-    throw new ApiError(400, 'Variant ID is required for products with variants')
+    throw new ApiError(400, "Variant ID is required for products with variants");
   }
 
   const variantFromDatabase = await Variant.findOne({
     _id: variantId,
-    productId: productId
-  })
+    productId: productId,
+  });
 
   if (!variantFromDatabase) {
-    throw new ApiError(404, 'Product variant not found')
+    throw new ApiError(404, "Product variant not found");
   }
 
-  const variant = toBuyable(variantFromDatabase)
+  const variant = toBuyable(variantFromDatabase);
 
   if (!isValidPrice(variant.pricePaise)) {
-    throw new ApiError(400, 'Product has an invalid price')
+    throw new ApiError(400, "Product has an invalid price");
   }
 
-  return { product, variant }
-}
+  return { product, variant };
+};
 
-// Finds or creates the single cart document for a user.
+/** Finds the user's cart document or creates an empty one (handles duplicate-key race). */
 const getOrCreateCart = async (userId) => {
   try {
     const cart = await Cart.findOneAndUpdate(
       { user: userId },
       { $setOnInsert: { user: userId, items: [] } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
-    )
+    );
 
-    return cart
+    return cart;
   } catch (error) {
     if (error.code === MONGOOSE_DUPLICATE_KEY_CODE) {
-      const cart = await Cart.findOne({ user: userId })
+      const cart = await Cart.findOne({ user: userId });
 
       if (cart) {
-        return cart
+        return cart;
       }
     }
 
-    throw error
+    throw error;
   }
-}
+};
 
-// Loads a user's cart or throws when it does not exist.
+/** Loads cart or throws 404. Used for mutations that require an existing cart. */
 const findCart = async (userId) => {
-  const cart = await Cart.findOne({ user: userId })
+  const cart = await Cart.findOne({ user: userId });
 
   if (!cart) {
-    throw new ApiError(404, 'Cart not found')
+    throw new ApiError(404, "Cart not found");
   }
 
-  return cart
-}
+  return cart;
+};
 
-// Finds one line item inside a cart document.
+/** Finds one subdocument line inside cart.items by Mongo subdocument _id. */
 const findCartItem = (cart, itemId) => {
-  const item = cart.items.id(itemId)
+  const item = cart.items.id(itemId);
 
   if (!item) {
-    throw new ApiError(404, 'Cart item not found')
+    throw new ApiError(404, "Cart item not found");
   }
 
-  return item
-}
+  return item;
+};
 
-// Collects variant ids from cart items that reference a variant.
+/** Collects variant ObjectIds from cart lines that reference a variant. */
 const collectVariantIdsFromItems = (cartItems) => {
-  const variantIds = []
+  const variantIds = [];
 
   for (const item of cartItems) {
     if (item.variant) {
-      variantIds.push(item.variant)
+      variantIds.push(item.variant);
     }
   }
 
-  return variantIds
-}
+  return variantIds;
+};
 
-// Builds a map from variant id string to variant document.
+/** Map variant _id string → lean variant document for fast lookup in getCart. */
 const buildVariantLookupMap = (variants) => {
-  const variantLookupById = new Map()
+  const variantLookupById = new Map();
 
   for (const variant of variants) {
-    variantLookupById.set(variant._id.toString(), variant)
+    variantLookupById.set(variant._id.toString(), variant);
   }
 
-  return variantLookupById
-}
+  return variantLookupById;
+};
 
-// Builds one cart line for the client, or null when the product cannot be shown.
+/**
+ * Builds one API cart line from a stored item + fresh product/variant data.
+ * Returns null when the product is inactive or price is missing (line skipped in response).
+ */
 const buildCartLine = (item, variantLookupById) => {
-  const product = item.product
+  const product = item.product;
 
-  if (!product || product.status !== 'active') {
-    return null
+  if (!product || product.status !== "active") {
+    return null;
   }
 
-  let variant = null
+  let variant = null;
 
   if (item.variant == null) {
-    variant = makeVariantFromProductOnly(product)
-    variant.name = ''
+    variant = makeVariantFromProductOnly(product);
+    variant.name = "";
   } else {
-    const variantFromDatabase = variantLookupById.get(item.variant.toString())
+    const variantFromDatabase = variantLookupById.get(item.variant.toString());
 
     if (variantFromDatabase) {
-      variant = toBuyable(variantFromDatabase)
+      variant = toBuyable(variantFromDatabase);
     }
   }
 
   if (!variant || variant.pricePaise == null) {
-    return null
+    return null;
   }
 
-  let image = null
+  let image = null;
 
   if (product.images && product.images[0]) {
-    image = product.images[0].url
+    image = product.images[0].url;
   }
 
   const hasEnoughStock =
-    !variant.trackInventory || variant.stockQuantity >= item.quantity
+    !variant.trackInventory || variant.stockQuantity >= item.quantity;
 
   return {
     itemId: item._id,
@@ -224,128 +233,131 @@ const buildCartLine = (item, variantLookupById) => {
     lineTotalPaise: variant.pricePaise * item.quantity,
     trackInventory: variant.trackInventory,
     stockQuantity: variant.stockQuantity,
-    available: hasEnoughStock
-  }
-}
+    available: hasEnoughStock,
+  };
+};
 
-// Returns the user's cart with fresh product details, prices, and totals.
+/**
+ * GET cart: populate products, batch-load variants, recompute prices and totals.
+ * No cart document → empty summary (not an error).
+ */
 export const getCart = async (userId) => {
   const cart = await Cart.findOne({ user: userId })
-    .populate({ path: 'items.product', select: PRODUCT_FIELDS })
-    .lean()
+    .populate({ path: "items.product", select: PRODUCT_FIELDS })
+    .lean();
 
   if (!cart) {
-    return { items: [], subtotalPaise: 0, totalItems: 0 }
+    return { items: [], subtotalPaise: 0, totalItems: 0 };
   }
 
-  const variantIds = collectVariantIdsFromItems(cart.items)
+  const variantIds = collectVariantIdsFromItems(cart.items);
 
   const variants = await Variant.find({
-    _id: mongoose.trusted({ $in: variantIds })
-  }).lean()
+    _id: mongoose.trusted({ $in: variantIds }),
+  }).lean();
 
-  const variantLookupById = buildVariantLookupMap(variants)
+  const variantLookupById = buildVariantLookupMap(variants);
 
-  const items = []
-  let subtotalPaise = 0
-  let totalItems = 0
+  const items = [];
+  let subtotalPaise = 0;
+  let totalItems = 0;
 
   for (const item of cart.items) {
-    const line = buildCartLine(item, variantLookupById)
+    const line = buildCartLine(item, variantLookupById);
 
     if (line) {
-      items.push(line)
-      subtotalPaise = subtotalPaise + line.lineTotalPaise
-      totalItems = totalItems + line.quantity
+      items.push(line);
+      subtotalPaise = subtotalPaise + line.lineTotalPaise;
+      totalItems = totalItems + line.quantity;
     }
   }
 
-  return { items, subtotalPaise, totalItems }
-}
+  return { items, subtotalPaise, totalItems };
+};
 
-// Adds a product (and optional variant) to the user's cart.
+/** Add product (optional variant) to cart; merge quantity when same product+variant exists. */
 export const addToCart = async ({ userId, productId, variantId, quantity }) => {
-  assertValidQuantity(quantity)
+  assertValidQuantity(quantity);
 
   const { product, variant } = await loadPurchasableProductAndVariant(
     productId,
     variantId
-  )
-  const cart = await getOrCreateCart(userId)
+  );
+  const cart = await getOrCreateCart(userId);
 
-  let existingItem = null
+  let existingItem = null;
 
   for (const item of cart.items) {
-    const isSameProduct = item.product.toString() === product._id.toString()
-    const isMatchingVariant = isSameVariant(item.variant, variant._id)
+    const isSameProduct = item.product.toString() === product._id.toString();
+    const isMatchingVariant = isSameVariant(item.variant, variant._id);
 
     if (isSameProduct && isMatchingVariant) {
-      existingItem = item
-      break
+      existingItem = item;
+      break;
     }
   }
 
   if (existingItem) {
-    const newQuantity = existingItem.quantity + quantity
+    const newQuantity = existingItem.quantity + quantity;
 
-    validateStock(variant, newQuantity)
-    existingItem.quantity = newQuantity
+    validateStock(variant, newQuantity);
+    existingItem.quantity = newQuantity;
   } else {
-    validateStock(variant, quantity)
+    validateStock(variant, quantity);
     cart.items.push({
       product: product._id,
       variant: variant._id,
-      quantity: quantity
-    })
+      quantity: quantity,
+    });
   }
 
-  await cart.save()
+  await cart.save();
 
-  return getCart(userId)
-}
+  return getCart(userId);
+};
 
-// Updates the quantity of one cart line.
+/** Update one line's quantity after re-validating stock against live catalog data. */
 export const updateCartItem = async ({ userId, itemId, quantity }) => {
-  const cart = await findCart(userId)
-  const item = findCartItem(cart, itemId)
+  const cart = await findCart(userId);
+  const item = findCartItem(cart, itemId);
 
   const { variant } = await loadPurchasableProductAndVariant(
     item.product,
     item.variant
-  )
-  validateStock(variant, quantity)
+  );
+  validateStock(variant, quantity);
 
-  item.quantity = quantity
-  await cart.save()
+  item.quantity = quantity;
+  await cart.save();
 
-  return getCart(userId)
-}
+  return getCart(userId);
+};
 
-// Removes one line from the user's cart.
+/** Remove one cart subdocument by itemId. */
 export const removeCartItem = async ({ userId, itemId }) => {
   if (!mongoose.isValidObjectId(itemId)) {
-    throw new ApiError(400, 'Invalid cart item ID')
+    throw new ApiError(400, "Invalid cart item ID");
   }
 
-  const cart = await findCart(userId)
-  const item = findCartItem(cart, itemId)
+  const cart = await findCart(userId);
+  const item = findCartItem(cart, itemId);
 
-  item.deleteOne()
-  await cart.save()
+  item.deleteOne();
+  await cart.save();
 
-  return getCart(userId)
-}
+  return getCart(userId);
+};
 
-// Removes every line from the user's cart.
+/** Empty items array; if no cart yet, return same shape as getCart without creating. */
 export const clearCart = async (userId) => {
-  const cart = await Cart.findOne({ user: userId })
+  const cart = await Cart.findOne({ user: userId });
 
   if (!cart) {
-    return { items: [], subtotalPaise: 0, totalItems: 0 }
+    return { items: [], subtotalPaise: 0, totalItems: 0 };
   }
 
-  cart.items = []
-  await cart.save()
+  cart.items = [];
+  await cart.save();
 
-  return getCart(userId)
-}
+  return getCart(userId);
+};

@@ -85,7 +85,9 @@ const ProductGrid = ({
   seller = '',
   showFilters = false,
   showPagination = true,
-  defaultSort = ''
+  defaultSort = '',
+  showHeading = true,
+  labelledBy = ''
 } = {}) => {
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -809,42 +811,53 @@ const ProductGrid = ({
       as='section'
       id='products'
       className='home-section'
+      aria-labelledby={
+        labelledBy || (showHeading ? (title ? 'all-products' : 'new') : undefined)
+      }
     >
-      <div className='mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-10'>
-        <div>
-          <ProductHeading
-            eyebrow={eyebrow || 'Just landed'}
-            id={title ? 'all-products' : 'new'}
-            title={gridTitle === 'New arrivals' ? 'New' : gridTitle === 'Shop all pieces' ? 'Shop all' : gridTitle}
-            accent={gridTitle === 'New arrivals' ? 'arrivals' : gridTitle === 'Shop all pieces' ? 'pieces' : null}
-          />
-        </div>
-        {!showFilters && (
-          <div
-            role='group'
-            aria-label='Filter products by department'
-            className='flex flex-wrap gap-2'
-          >
-            {filterOptions.map(option => (
-              <button
-                key={option.value}
-                type='button'
-                aria-pressed={
-                  selectedCategory.toLowerCase() === option.value.toLowerCase()
-                }
-                onClick={() => selectCategory(option.value)}
-                className={`whitespace-nowrap border px-[22px] py-[10px] text-[13px] font-medium uppercase tracking-[0.12em] transition-all duration-200 ${
-                  selectedCategory.toLowerCase() === option.value.toLowerCase()
-                    ? 'border-ink bg-ink text-ivory'
-                    : 'border-transparent text-ink hover:border-line'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
+      {showHeading ? (
+        <div className='mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-10'>
+          <div>
+            <ProductHeading
+              eyebrow={eyebrow || 'Just landed'}
+              id={title ? 'all-products' : 'new'}
+              title={gridTitle === 'New arrivals' ? 'New' : gridTitle === 'Shop all pieces' ? 'Shop all' : gridTitle}
+              accent={gridTitle === 'New arrivals' ? 'arrivals' : gridTitle === 'Shop all pieces' ? 'pieces' : null}
+            />
           </div>
-        )}
-      </div>
+          {!showFilters && (
+            <div
+              role='group'
+              aria-label='Filter products by department'
+              className='flex flex-wrap gap-2'
+            >
+              {filterOptions.map(option => (
+                <button
+                  key={option.value}
+                  type='button'
+                  aria-pressed={
+                    selectedCategory.toLowerCase() === option.value.toLowerCase()
+                  }
+                  onClick={() => selectCategory(option.value)}
+                  className={`whitespace-nowrap border px-[22px] py-[10px] text-[13px] font-medium uppercase tracking-[0.12em] transition-all duration-200 ${
+                    selectedCategory.toLowerCase() === option.value.toLowerCase()
+                      ? 'border-ink bg-ink text-ivory'
+                      : 'border-transparent text-ink hover:border-line'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        eyebrow && (
+          <p className='mb-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
+            {eyebrow}
+          </p>
+        )
+      )}
 
       {showFilters ? (
         <div className='grid items-start gap-8 lg:grid-cols-[280px_minmax(0,1fr)]'>

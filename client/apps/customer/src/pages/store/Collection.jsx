@@ -97,12 +97,13 @@ const Collection = () => {
           </Container>
         </section>
         <ProductGrid
-          title={bannerTitle}
-          eyebrow='Collection'
+          eyebrow='Browse the edit'
           categories={categories}
           sellers={sellers}
           categoryError={categoryError}
           showFilters
+          showHeading={false}
+          labelledBy='collection-banner-title'
         />
       </main>
       <Footer />

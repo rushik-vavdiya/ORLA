@@ -1,3 +1,7 @@
+/**
+ * Business logic for website (platform) reviews.
+ * Media upload/delete uses ../upload/review-media.service.js
+ */
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import Review from './review.model.js'
@@ -9,10 +13,10 @@ import {
 
 const MEDIA_FOLDER = 'orla/reviews/website'
 
-// "Not hidden". Old reviews have no isHidden field, so we cannot use isHidden: false.
-const NOT_HIDDEN = { isHidden: mongoose.trusted({ $ne: true }) }
+// Public site: show reviews where isHidden is not true (older docs may omit isHidden)
+const VISIBLE_REVIEWS = { isHidden: mongoose.trusted({ $ne: true }) }
 
-// Splits existing media into kept items and items marked for removal
+/** Split saved media into keep vs remove by Cloudinary publicId list */
 const splitReviewMedia = (mediaItems, removePublicIds) => {
   const keptMedia = []
   const removedMedia = []
@@ -28,54 +32,43 @@ const splitReviewMedia = (mediaItems, removePublicIds) => {
   return { keptMedia, removedMedia }
 }
 
-// User submits a review of the website with optional media
 export const createReview = async ({ userId, rating, message, files = [] }) => {
   assertMediaLimits(files)
 
   const media = await uploadReviewFiles(files, MEDIA_FOLDER)
 
   try {
-    const review = await Review.create({ userId, rating, message, media })
-
-    return review
+    return await Review.create({ userId, rating, message, media })
   } catch (error) {
     await deleteReviewMedia(media)
     throw error
   }
 }
 
-// Website: only reviews that are not hidden
 export const getReviews = async () => {
-  const reviews = await Review.find(NOT_HIDDEN)
+  return Review.find(VISIBLE_REVIEWS)
     .populate('userId', 'name profileImage')
     .sort({ createdAt: -1 })
     .lean()
-
-  return reviews
 }
 
-// The user's own reviews, hidden ones too
 export const getReviewsByUser = async userId => {
-  const reviews = await Review.find({ userId: userId }).sort({ createdAt: -1 }).lean()
-
-  return reviews
+  return Review.find({ userId })
+    .sort({ createdAt: -1 })
+    .lean()
 }
 
-// Admin: all reviews
 export const getAllReviewsForAdmin = async () => {
-  const reviews = await Review.find()
+  return Review.find()
     .populate('userId', 'name email profileImage')
     .sort({ createdAt: -1 })
     .lean()
-
-  return reviews
 }
 
-// Admin: hide a review (isHidden true) or show it (isHidden false)
 export const setReviewVisibility = async (reviewId, isHidden) => {
   const review = await Review.findByIdAndUpdate(
     reviewId,
-    { $set: { isHidden: isHidden } },
+    { $set: { isHidden } },
     { new: true }
   ).populate('userId', 'name email profileImage')
 
@@ -86,9 +79,8 @@ export const setReviewVisibility = async (reviewId, isHidden) => {
   return review
 }
 
-// One visible website review by id
 export const getReviewById = async reviewId => {
-  const review = await Review.findOne({ _id: reviewId, ...NOT_HIDDEN })
+  const review = await Review.findOne({ _id: reviewId, ...VISIBLE_REVIEWS })
     .populate('userId', 'name profileImage')
     .lean()
 
@@ -99,11 +91,10 @@ export const getReviewById = async reviewId => {
   return review
 }
 
-// User updates their own website review and media
 export const updateReview = async (reviewId, userId, data) => {
   const { rating, message, removeMedia = [], files = [] } = data
 
-  const review = await Review.findOne({ _id: reviewId, userId: userId })
+  const review = await Review.findOne({ _id: reviewId, userId })
 
   if (!review) {
     throw new ApiError(404, 'Review not found')
@@ -133,9 +124,8 @@ export const updateReview = async (reviewId, userId, data) => {
   return review.populate('userId', 'name profileImage')
 }
 
-// User deletes their own website review
 export const deleteReview = async (reviewId, userId) => {
-  const review = await Review.findOneAndDelete({ _id: reviewId, userId: userId })
+  const review = await Review.findOneAndDelete({ _id: reviewId, userId })
 
   if (!review) {
     throw new ApiError(404, 'Review not found')

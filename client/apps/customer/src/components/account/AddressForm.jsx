@@ -97,7 +97,8 @@ const AddressForm = ({ address, onDone, onCancel }) => {
       return
     }
 
-    onDone()
+    // The fresh address list, so the caller can pick the new address
+    onDone(result.payload)
   }
 
   return (

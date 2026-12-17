@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiCheck, FiChevronDown } from 'react-icons/fi'
 import AnnouncementBar from '../layout/AnnouncementBar.jsx'
@@ -17,6 +18,61 @@ const SectionTitle = ({ eyebrow, children, intro, center = false }) => (
     {intro && <p className='mt-4 text-base leading-7 text-ink-soft'>{intro}</p>}
   </header>
 )
+
+const PartnerFaqItem = ({ item, open, onToggle }) => {
+  const baseId = useId()
+  const panelId = `${baseId}-answer`
+  const buttonId = `${baseId}-question`
+
+  return (
+    <div className='border-b border-line'>
+      <h3 className='m-0'>
+        <button
+          type='button'
+          id={buttonId}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+          className='flex w-full cursor-pointer items-center justify-between gap-6 py-5 text-left font-display text-lg font-semibold tracking-[-0.02em]'
+        >
+          <span>{item.question}</span>
+          <FiChevronDown
+            aria-hidden='true'
+            className={`size-5 shrink-0 text-clay transition-transform duration-300 ${
+              open ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      </h3>
+      <div id={panelId} role='region' aria-labelledby={buttonId} hidden={!open}>
+        <p className='max-w-[64ch] pb-5 text-sm leading-7 text-ink-soft sm:text-base'>
+          {item.answer}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+const PartnerFaqList = ({ faqs }) => {
+  const [openKey, setOpenKey] = useState('')
+
+  return (
+    <div className='mt-10 border-t border-line'>
+      {faqs.map(item => (
+        <PartnerFaqItem
+          key={item.question}
+          item={item}
+          open={openKey === item.question}
+          onToggle={() =>
+            setOpenKey(current =>
+              current === item.question ? '' : item.question
+            )
+          }
+        />
+      ))}
+    </div>
+  )
+}
 
 const PartnerLanding = ({ crumb, eyebrow, title, intro, image, imageAlt, quickPoints, benefits, steps, needs, needsTitle, faqs, apply, ctaTitle, ctaText }) => (
   <>
@@ -137,17 +193,7 @@ const PartnerLanding = ({ crumb, eyebrow, title, intro, image, imageAlt, quickPo
           <SectionTitle eyebrow='Questions' center>
             Good to <Accent>know.</Accent>
           </SectionTitle>
-          <div className='mt-10 border-t border-line'>
-            {faqs.map(item => (
-              <details key={item.question} className='group border-b border-line'>
-                <summary className='flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left font-display text-lg font-semibold tracking-[-0.02em] [&::-webkit-details-marker]:hidden'>
-                  {item.question}
-                  <FiChevronDown aria-hidden='true' className='size-5 shrink-0 text-clay transition-transform duration-300 group-open:rotate-180' />
-                </summary>
-                <p className='max-w-[64ch] pb-5 text-sm leading-7 text-ink-soft sm:text-base'>{item.answer}</p>
-              </details>
-            ))}
-          </div>
+          <PartnerFaqList faqs={faqs} />
           <p className='mt-8 text-center text-sm text-ink-soft'>
             Still have a question? <Link to='/contact' className='font-semibold text-ink underline underline-offset-4'>Contact us</Link>
           </p>

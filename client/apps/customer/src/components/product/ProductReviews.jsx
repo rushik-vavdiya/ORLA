@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import {
@@ -11,6 +11,8 @@ import { buildReviewFormData, emptyMedia } from '@shared/utils/reviewForm.js'
 import Avatar from '../common/Avatar.jsx'
 import ReviewMedia from '../reviews/ReviewMedia.jsx'
 import ReviewMediaPicker from '../reviews/ReviewMediaPicker.jsx'
+import { Skeleton } from '../common/Skeleton.jsx'
+import { onEnterViewport } from '../../utils/viewport.js'
 
 // How many reviews show before "Show all"
 const FIRST_COUNT = 4
@@ -110,9 +112,13 @@ function timeAgo(date) {
 
 function ProductReviews({ productId }) {
   const dispatch = useDispatch()
-  const { productReviews, selectedProductId, loading, error } = useSelector(
-    state => state.productReviews
-  )
+  const {
+    productReviews,
+    selectedProductId,
+    fetchedProductId,
+    loading,
+    error
+  } = useSelector(state => state.productReviews)
   const { user } = useSelector(state => state.auth)
 
   const [showAll, setShowAll] = useState(false)
@@ -124,6 +130,10 @@ function ProductReviews({ productId }) {
   const [media, setMedia] = useState(emptyMedia)
   const [editing, setEditing] = useState(null) // the review being edited, or null for a new one
   const [confirmId, setConfirmId] = useState(null)
+  const sectionRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(
+    () => String(fetchedProductId) === String(productId)
+  )
   const userId = user?._id ?? user?.id
 
   // While the popup is open: Escape closes it and the page behind can't scroll
@@ -143,14 +153,27 @@ function ProductReviews({ productId }) {
     }
   }, [showForm])
 
-  // Load this product's reviews
+  // Fetch once the reviews section is near the viewport
   useEffect(() => {
+    if (shouldLoad) return undefined
+    const element = sectionRef.current
+    if (!element) return undefined
+
+    return onEnterViewport(element, () => setShouldLoad(true), {
+      rootMargin: '240px 0px'
+    })
+  }, [shouldLoad])
+
+  useEffect(() => {
+    if (!shouldLoad || !productId) return
     dispatch(getProductReviewsThunk(productId))
-  }, [dispatch, productId])
+  }, [dispatch, productId, shouldLoad])
 
   // Only use reviews that belong to this product
   const reviews = selectedProductId === productId ? productReviews : []
   const totalReviews = reviews.length
+  const showReviewSkeleton =
+    shouldLoad && loading && totalReviews === 0 && !error
 
   // Average rating, e.g. 4.8
   let ratingSum = 0
@@ -246,7 +269,11 @@ function ProductReviews({ productId }) {
     'w-full border border-line bg-ivory px-3.5 py-3 text-sm outline-none transition-colors focus:border-ink focus:bg-white'
 
   return (
-    <section aria-labelledby='reviews-title' className='mt-20 border-t border-line pt-16'>
+    <section
+      ref={sectionRef}
+      aria-labelledby='reviews-title'
+      className='mt-20 border-t border-line pt-16'
+    >
       <div className='grid gap-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-24'>
         {/* ---------- Left: summary ---------- */}
         <div>
@@ -304,15 +331,38 @@ function ProductReviews({ productId }) {
 
         {/* ---------- Right: review cards ---------- */}
         <div>
-          {loading && totalReviews === 0 && <p className='py-12 text-center text-ink-soft'>Loading reviews…</p>}
+          {showReviewSkeleton && (
+            <div
+              role='status'
+              aria-label='Loading reviews'
+              className='grid min-h-[280px] gap-4 md:grid-cols-2'
+            >
+              {Array.from({ length: 4 }, (_, index) => (
+                <div
+                  key={index}
+                  aria-hidden='true'
+                  className='border border-line bg-white p-6'
+                >
+                  <div className='flex items-center justify-between'>
+                    <Skeleton className='h-4 w-24' />
+                    <Skeleton className='h-3 w-16' />
+                  </div>
+                  <Skeleton className='mt-4 h-4 w-3/4' />
+                  <Skeleton className='mt-3 h-3 w-full' />
+                  <Skeleton className='mt-2 h-3 w-5/6' />
+                  <Skeleton className='mt-2 h-3 w-2/3' />
+                </div>
+              ))}
+            </div>
+          )}
 
-          {!loading && error && totalReviews === 0 && (
+          {!showReviewSkeleton && error && totalReviews === 0 && (
             <p role='alert' className='py-12 text-center text-sm text-bad'>
               {error}
             </p>
           )}
 
-          {!loading && !error && totalReviews === 0 && (
+          {!showReviewSkeleton && !error && shouldLoad && totalReviews === 0 && (
             <div className='border border-dashed border-line bg-white py-16 text-center text-ink-soft'>
               No reviews yet. Be the first to review this piece.
             </div>

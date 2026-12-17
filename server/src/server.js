@@ -1,12 +1,15 @@
-
 import app from "./app.js";
 import { connectDB } from "./config/database.js";
 import { env } from "./config/env.js";
+import { logger } from "./config/logger.js";
 import { refreshPaths } from "./modules/category/category-path.js";
 import { startSocketServer } from "./config/socket.js";
 
-// Loads the home page data once at start, so the first visitor does not wait
-const warmCache = () => {
+/**
+ * Warms the in-memory catalogue cache so the first visitor is faster.
+ * Failures are ignored — the API still works without a warm cache.
+ */
+const warmCatalogueCache = () => {
   const paths = [
     "categories",
     "products/featured",
@@ -21,21 +24,27 @@ const warmCache = () => {
   }
 };
 
+/**
+ * Starts MongoDB, Express, and Socket.IO.
+ */
 const startServer = async () => {
   try {
+    // Step 1: connect to MongoDB
     await connectDB();
-    await refreshPaths(); // fills the path of older categories
 
+    // Step 2: fill missing category paths for older documents
+    await refreshPaths();
+
+    // Step 3: listen for HTTP requests
     const httpServer = app.listen(env.PORT, () => {
-      console.log(`Server running on port ${env.PORT}`);
-      warmCache();
+      logger.info(`Server running on port ${env.PORT}`);
+      warmCatalogueCache();
     });
 
-    // Live updates (Socket.IO) use the same server and port
+    // Step 4: attach live updates on the same port
     startSocketServer(httpServer);
-
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    logger.fatal({ err: error }, "Server startup failed");
     process.exit(1);
   }
 };

@@ -1,6 +1,6 @@
-
 import mongoose from "mongoose";
 
+/** One line inside a user's cart */
 const cartItemSchema = new mongoose.Schema(
   {
     product: {
@@ -9,8 +9,7 @@ const cartItemSchema = new mongoose.Schema(
       required: true,
     },
 
-    // Null when the product has no variants of its own — the cart item is
-    // then priced/stocked straight off the product-level summary fields.
+    // Null when the product has no variants — price/stock come from the product row.
     variant: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,
@@ -26,6 +25,7 @@ const cartItemSchema = new mongoose.Schema(
   { _id: true }
 );
 
+/** One cart per user (unique index on user) */
 const cartSchema = new mongoose.Schema(
   {
     user: {

@@ -1,12 +1,14 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice, isAnyOf } from '@reduxjs/toolkit'
 import {
   addToCartThunk,
   clearCartThunk,
   getCartThunk,
+  mergeGuestCartThunk,
   removeCartItemThunk,
   updateCartItemThunk
 } from '../thunks/cart.thunk.js'
 import {
+  googleLoginThunk,
   loginThunk,
   logoutThunk,
   refreshThunk
@@ -37,7 +39,13 @@ const resetCart = state => {
 const cartSlice = createSlice({
   name: 'cart',
   initialState,
-  reducers: {},
+  reducers: {
+    replaceCart(state, action) {
+      setCart(state, action.payload)
+      state.loading = false
+      state.error = null
+    }
+  },
   extraReducers: builder => {
     builder
       .addCase(getCartThunk.pending, state => {
@@ -100,17 +108,32 @@ const cartSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(loginThunk.fulfilled, state => {
-        resetCart(state)
+      .addCase(mergeGuestCartThunk.pending, state => {
+        state.loading = true
+        state.error = null
       })
+      .addCase(mergeGuestCartThunk.fulfilled, (state, action) => {
+        state.loading = false
+        setCart(state, action.payload)
+      })
+      .addCase(mergeGuestCartThunk.rejected, (state, action) => {
+        state.loading = false
+        state.error = action.payload
+      })
+      .addMatcher(
+        isAnyOf(loginThunk.fulfilled, googleLoginThunk.fulfilled),
+        state => {
+          resetCart(state)
+        }
+      )
       .addCase(logoutThunk.fulfilled, state => {
         resetCart(state)
       })
       .addCase(refreshThunk.rejected, (state, action) => {
         if (action.payload?.reason === 'unauthenticated') resetCart(state)
       })
-
   }
 })
 
+export const { replaceCart } = cartSlice.actions
 export default cartSlice.reducer

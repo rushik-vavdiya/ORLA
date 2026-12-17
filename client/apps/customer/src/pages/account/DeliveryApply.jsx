@@ -25,13 +25,13 @@ const DeliveryApplyPage = () => (
             <span className='text-clay'>.</span>
           </h1>
           <p className='mt-3 max-w-[56ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]'>
-            Apply with your contact and vehicle details. An admin reviews every application before panel access is granted.
+            Apply in four short steps. An admin reviews every application before panel access is granted.
           </p>
         </Container>
       </div>
 
       <Container className='mt-8 sm:mt-10'>
-        <div className='mx-auto max-w-3xl'>
+        <div className='mx-auto max-w-5xl'>
           <DeliveryApplication />
         </div>
       </Container>

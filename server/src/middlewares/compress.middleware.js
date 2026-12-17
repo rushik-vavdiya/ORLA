@@ -1,18 +1,27 @@
 import { gzipSync } from "node:zlib";
 
-const MIN_BYTES = 1024;
+const MIN_BYTES_TO_COMPRESS = 1024;
 
-/** Gzips larger JSON responses. Auth responses carry tokens, so they are left as they are. */
+/**
+ * Gzips larger JSON responses when the client accepts gzip.
+ * Auth responses are skipped (they carry tokens).
+ */
 export const compressMiddleware = (req, res, next) => {
-  if (req.originalUrl.startsWith("/api/v1/auth") || !req.acceptsEncodings("gzip")) {
+  const isAuthRoute = req.originalUrl.startsWith("/api/v1/auth");
+  const clientAcceptsGzip = req.acceptsEncodings("gzip");
+
+  if (isAuthRoute || !clientAcceptsGzip) {
     return next();
   }
 
-  const sendJson = res.json.bind(res);
+  const originalSendJson = res.json.bind(res);
 
   res.json = (body) => {
     const json = JSON.stringify(body);
-    if (json === undefined || Buffer.byteLength(json) < MIN_BYTES) return sendJson(body);
+
+    if (json === undefined || Buffer.byteLength(json) < MIN_BYTES_TO_COMPRESS) {
+      return originalSendJson(body);
+    }
 
     res.vary("Accept-Encoding");
     res.set("Content-Encoding", "gzip");

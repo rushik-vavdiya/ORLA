@@ -1,3 +1,6 @@
+/**
+ * Business logic for seller (store) reviews — no media, one review per user per store.
+ */
 import mongoose from 'mongoose'
 import User from '../user/user.model.js'
 import { ApiError } from '../../utils/ApiError.js'
@@ -6,33 +9,27 @@ import SellerReview from './seller-review.model.js'
 
 const VISIBLE_REVIEWS = { isHidden: mongoose.trusted({ $ne: true }) }
 
-// Throws if the id is not a valid MongoDB ObjectId
 const assertValidObjectId = (id, label) => {
   if (!mongoose.isValidObjectId(id)) {
     throw new ApiError(400, `Invalid ${label} ID`)
   }
 }
 
-// Turns search text into a safe case-insensitive RegExp
 const createSearchPattern = searchText => {
   const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
   return new RegExp(escaped, 'i')
 }
 
-// Builds pagination metadata for a paged review list
-const buildReviewPagination = (page, limit, totalReviews) => {
-  return {
-    page,
-    limit,
-    totalReviews,
-    totalPages: Math.ceil(totalReviews / limit),
-    hasNextPage: page * limit < totalReviews,
-    hasPrevPage: page > 1
-  }
-}
+const buildReviewPagination = (page, limit, totalReviews) => ({
+  page,
+  limit,
+  totalReviews,
+  totalPages: Math.ceil(totalReviews / limit),
+  hasNextPage: page * limit < totalReviews,
+  hasPrevPage: page > 1
+})
 
-// Loads an approved seller or throws if missing
+/** Only approved sellers can be reviewed or shown on the storefront */
 const requireApprovedSeller = async sellerId => {
   const seller = await Seller.findOne({
     _id: sellerId,
@@ -46,7 +43,6 @@ const requireApprovedSeller = async sellerId => {
   return seller
 }
 
-// Average stars and number of reviews of a store
 export const getSellerReviewSummary = async sellerId => {
   assertValidObjectId(sellerId, 'seller')
 
@@ -73,7 +69,6 @@ export const getSellerReviewSummary = async sellerId => {
   }
 }
 
-// Public reviews for an approved store plus rating summary
 export const getSellerReviews = async sellerId => {
   assertValidObjectId(sellerId, 'seller')
   const seller = await requireApprovedSeller(sellerId)
@@ -89,7 +84,6 @@ export const getSellerReviews = async sellerId => {
   return { reviews, summary }
 }
 
-// Seller dashboard: all reviews on their store, with search and paging
 export const getSellerManagedReviews = async ({ sellerId, page = 1, limit = 10, search }) => {
   const filter = { sellerId }
 
@@ -120,7 +114,6 @@ export const getSellerManagedReviews = async ({ sellerId, page = 1, limit = 10, 
   }
 }
 
-// Seller hides or shows a review on their store
 export const setSellerReviewVisibility = async ({ reviewId, sellerId, isHidden }) => {
   const review = await SellerReview.findOneAndUpdate(
     { _id: reviewId, sellerId },
@@ -135,19 +128,15 @@ export const setSellerReviewVisibility = async ({ reviewId, sellerId, isHidden }
   return review
 }
 
-// Logged-in user's review for one store, if any
 export const getMySellerReview = async ({ sellerId, userId }) => {
   assertValidObjectId(sellerId, 'seller')
   await requireApprovedSeller(sellerId)
 
-  const review = await SellerReview.findOne({ sellerId: sellerId, userId: userId })
+  return SellerReview.findOne({ sellerId, userId })
     .populate('userId', 'name profileImage')
     .lean()
-
-  return review
 }
 
-// Customer creates a review for an approved store
 export const createSellerReview = async ({ sellerId, userId, rating, headline, comment }) => {
   assertValidObjectId(sellerId, 'seller')
   const seller = await requireApprovedSeller(sellerId)
@@ -156,32 +145,27 @@ export const createSellerReview = async ({ sellerId, userId, rating, headline, c
     throw new ApiError(403, 'You cannot review your own store')
   }
 
-  let review
-
   try {
-    review = await SellerReview.create({
+    const review = await SellerReview.create({
       sellerId: seller._id,
       userId,
       rating,
       headline,
       comment
     })
+    return review.populate('userId', 'name profileImage')
   } catch (error) {
     if (error.code === 11000) {
       throw new ApiError(409, 'You have already reviewed this store')
     }
-
     throw error
   }
-
-  return review.populate('userId', 'name profileImage')
 }
 
-// User updates their own store review
 export const updateSellerReview = async (reviewId, userId, update) => {
   assertValidObjectId(reviewId, 'review')
 
-  const review = await SellerReview.findOne({ _id: reviewId, userId: userId })
+  const review = await SellerReview.findOne({ _id: reviewId, userId })
 
   if (!review) {
     throw new ApiError(404, 'Seller review not found')
@@ -193,11 +177,10 @@ export const updateSellerReview = async (reviewId, userId, update) => {
   return review.populate('userId', 'name profileImage')
 }
 
-// User deletes their own store review
 export const deleteSellerReview = async (reviewId, userId) => {
   assertValidObjectId(reviewId, 'review')
 
-  const review = await SellerReview.findOneAndDelete({ _id: reviewId, userId: userId })
+  const review = await SellerReview.findOneAndDelete({ _id: reviewId, userId })
 
   if (!review) {
     throw new ApiError(404, 'Seller review not found')

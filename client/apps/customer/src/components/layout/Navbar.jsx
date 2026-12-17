@@ -114,11 +114,6 @@ const Navbar = () => {
     setWishlistOpen(true)
   }
   const openCart = () => {
-    if (!user) {
-      navigate('/login')
-      return
-    }
-
     setMenuOpen(false)
     setCartOpen(true)
   }

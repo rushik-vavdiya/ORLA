@@ -25,7 +25,7 @@ const SellerApplyPage = () => (
             <span className='text-clay'>.</span>
           </h1>
           <p className='mt-3 max-w-[56ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]'>
-            Open your store on ORLA in three short steps. Our team reviews every application.
+            Open your store on ORLA in four short steps. Our team reviews every application.
           </p>
         </Container>
       </div>

@@ -1,6 +1,4 @@
-
 import { Router } from "express";
-
 import {
   register,
   getMe,
@@ -19,8 +17,10 @@ import {
   changePasswordSchema,
   updateUserProfileSchema,
 } from "./user.validation.js";
-
-import { upload as uploadImage, validateImageFile } from "../../middlewares/upload.middleware.js";
+import {
+  upload as uploadImage,
+  validateImageFile,
+} from "../../middlewares/upload.middleware.js";
 import { authLimiter } from "../../config/security.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import {
@@ -31,20 +31,11 @@ import {
 const router = Router();
 
 // Public: customer registration
-router.post(
-  "/register",
-  validate(registerUserSchema),
-  register
-);
+router.post("/register", validate(registerUserSchema), register);
 
 // Private: current user profile
-router.get(
-  "/me",
-  authenticate,
-  getMe
-);
+router.get("/me", authenticate, getMe);
 
-// Private: update the current user's name and email
 router.patch(
   "/me",
   authenticate,
@@ -52,7 +43,6 @@ router.patch(
   updateMyProfileController
 );
 
-// Private: change own password
 router.patch(
   "/me/password",
   authenticate,
@@ -61,7 +51,6 @@ router.patch(
   changePasswordController
 );
 
-// Private: add or change own profile photo, or remove it
 router.patch(
   "/me/photo",
   authenticate,
@@ -72,6 +61,7 @@ router.patch(
 
 router.delete("/me/photo", authenticate, removeProfilePhotoController);
 
+// Admin: block / unblock / list
 router.patch(
   "/admin/:userId/block",
   authenticate,
@@ -79,7 +69,6 @@ router.patch(
   validate(userIdSchema, "params"),
   block
 );
-
 
 router.patch(
   "/admin/:userId/unblock",
@@ -96,4 +85,5 @@ router.get(
   validate(getUsersQuerySchema, "query"),
   getUsersController
 );
+
 export default router;

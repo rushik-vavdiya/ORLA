@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useDispatch } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { clearError } from '@shared/redux/slices/auth.slice.js'
 import { googleLoginThunk } from '@shared/redux/thunks/auth.thunk.js'
 
@@ -35,12 +35,15 @@ const loadGoogleScript = () => {
 const GoogleAuthButton = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const location = useLocation()
   const buttonRef = useRef(null)
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return undefined
 
     let cancelled = false
+    const nextPath =
+      typeof location.state?.from === 'string' ? location.state.from : '/'
 
     loadGoogleScript()
       .then(() => {
@@ -53,7 +56,7 @@ const GoogleAuthButton = () => {
             const result = await dispatch(googleLoginThunk(credential))
 
             if (googleLoginThunk.fulfilled.match(result)) {
-              navigate('/', { replace: true })
+              navigate(nextPath, { replace: true })
             }
           }
         })
@@ -73,7 +76,7 @@ const GoogleAuthButton = () => {
     return () => {
       cancelled = true
     }
-  }, [dispatch, navigate])
+  }, [dispatch, location.state, navigate])
 
   // No client ID configured: hide the button instead of showing a dead one
   if (!GOOGLE_CLIENT_ID) return null

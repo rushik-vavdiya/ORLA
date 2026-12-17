@@ -1,3 +1,15 @@
+/**
+ * Order business logic.
+ *
+ * RISK — do not casually rewrite these parts (behavior must stay identical):
+ * - createOrder / stock reduce+restore inside Mongo transactions
+ * - per-seller item status rollup → overall orderStatus
+ * - delivery scan advance (shipped → out_for_delivery → delivered)
+ * - seller cancel + assignment sync
+ * - admin overview aggregations
+ *
+ * Prefer clear comments and small helpers; leave pipeline/transaction math as-is.
+ */
 import { randomBytes } from 'node:crypto'
 import mongoose from 'mongoose'
 import Cart from '../cart/cart.model.js'
@@ -20,7 +32,7 @@ import {
 import DeliveryAssignment from '../delivery/assignment.model.js'
 import { announceOrder } from './order.live.js'
 
-const SHIPPING_FEE_PAISE = 6000 // ₹60
+const SHIPPING_FEE_PAISE = 6000 // ₹60 — keep exact value
 const ESTIMATED_DELIVERY_DAYS = 7
 const CANCELLABLE_STATUSES = ['pending', 'confirmed', 'processing']
 const NAME_ATTRIBUTES = ['Color', 'Size', 'Material']
@@ -385,6 +397,17 @@ export const createOrder = async ({
   return createdOrder
 }
 
+/** Maps order documents to the client serializeOrder shape. */
+const serializeOrderList = (orders) => {
+  const serializedOrders = []
+
+  for (const order of orders) {
+    serializedOrders.push(serializeOrder(order))
+  }
+
+  return serializedOrders
+}
+
 // Lists the logged-in user's orders with pagination.
 export const getMyOrders = async ({ userId, page = 1, limit = 10 }) => {
   const [orders, totalOrders] = await Promise.all([
@@ -396,13 +419,8 @@ export const getMyOrders = async ({ userId, page = 1, limit = 10 }) => {
     Order.countDocuments({ user: userId })
   ])
 
-  const serializedOrders = []
-  for (const order of orders) {
-    serializedOrders.push(serializeOrder(order))
-  }
-
   return {
-    orders: serializedOrders,
+    orders: serializeOrderList(orders),
     pagination: buildPagination(page, limit, totalOrders)
   }
 }
@@ -778,7 +796,43 @@ export const cancelOrderBySeller = async ({ sellerId, orderId, reason }) => {
   return result
 }
 
+/** Collects line items that belong to this seller. */
+const collectSellerItems = (order, sellerId) => {
+  const sellerItems = []
+
+  for (const item of order.items) {
+    if (itemBelongsToSeller(item, sellerId)) {
+      sellerItems.push(item)
+    }
+  }
+
+  return sellerItems
+}
+
+/**
+ * Ensures every seller item is in expectedStatus before moving to nextStatus.
+ * Throws the same 409 message as before when any item is wrong.
+ */
+const assertSellerItemsHaveStatus = (sellerItems, expectedStatus, nextStatus) => {
+  for (const item of sellerItems) {
+    if (item.sellerStatus !== expectedStatus) {
+      throw new ApiError(
+        409,
+        `Seller items must be ${expectedStatus} before they can be ${nextStatus}`
+      )
+    }
+  }
+}
+
+/** Sets sellerStatus on each of the seller's items. */
+const setSellerItemsStatus = (sellerItems, nextStatus) => {
+  for (const item of sellerItems) {
+    item.sellerStatus = nextStatus
+  }
+}
+
 // Moves all of the seller's items from expectedStatus to nextStatus.
+// RISK: transaction + openDeliveryJob side effect — keep behavior identical.
 const updateSellerOrderStatus = async ({ sellerId, orderId, expectedStatus, nextStatus }) => {
   const session = await mongoose.startSession()
 
@@ -799,26 +853,9 @@ const updateSellerOrderStatus = async ({ sellerId, orderId, expectedStatus, next
         throw new ApiError(409, `This order is ${order.orderStatus}`)
       }
 
-      const sellerItems = []
-
-      for (const item of order.items) {
-        if (itemBelongsToSeller(item, sellerId)) {
-          sellerItems.push(item)
-        }
-      }
-
-      for (const item of sellerItems) {
-        if (item.sellerStatus !== expectedStatus) {
-          throw new ApiError(
-            409,
-            `Seller items must be ${expectedStatus} before they can be ${nextStatus}`
-          )
-        }
-      }
-
-      for (const item of sellerItems) {
-        item.sellerStatus = nextStatus
-      }
+      const sellerItems = collectSellerItems(order, sellerId)
+      assertSellerItemsHaveStatus(sellerItems, expectedStatus, nextStatus)
+      setSellerItemsStatus(sellerItems, nextStatus)
 
       updateOrderStatusFromItems(order)
       await order.save({ session })
@@ -1031,13 +1068,8 @@ export const getAllOrders = async ({ page = 1, limit = 10 }) => {
     Order.countDocuments()
   ])
 
-  const serializedOrders = []
-  for (const order of orders) {
-    serializedOrders.push(serializeOrder(order))
-  }
-
   return {
-    orders: serializedOrders,
+    orders: serializeOrderList(orders),
     pagination: buildPagination(page, limit, totalOrders)
   }
 }

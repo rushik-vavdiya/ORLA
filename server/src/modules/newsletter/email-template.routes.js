@@ -21,7 +21,7 @@ import {
   templateIdSchema
 } from './email-template.validation.js'
 
-// Mounted behind the admin check in newsletter.routes.js
+// Base path: /api/v1/newsletter/templates (admin auth applied in newsletter.routes.js)
 const router = Router()
 const checkId = validate(templateIdSchema, 'params')
 

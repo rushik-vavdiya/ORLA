@@ -1,7 +1,10 @@
-import { Router } from 'express'
-import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
-import { requireApprovedDelivery } from '../../middlewares/delivery.middleware.js'
-import { validate } from '../../middlewares/validate.middleware.js'
+import { Router } from "express";
+import {
+  authenticate,
+  authorizeRoles,
+} from "../../middlewares/auth.middleware.js";
+import { requireApprovedDelivery } from "../../middlewares/delivery.middleware.js";
+import { validate } from "../../middlewares/validate.middleware.js";
 import {
   acceptAssignmentController,
   apply,
@@ -15,107 +18,113 @@ import {
   listAvailableAssignmentsController,
   listMyAssignmentsController,
   reject,
-  suspend
-} from './delivery.controller.js'
+  suspend,
+} from "./delivery.controller.js";
 import {
   applyForDeliverySchema,
   assignmentIdSchema,
   deliveryIdSchema,
   getDeliveryPartnersQuerySchema,
   myAssignmentsQuerySchema,
-  rejectDeliverySchema
-} from './delivery.validation.js'
+  rejectDeliverySchema,
+} from "./delivery.validation.js";
 
-const router = Router()
+const router = Router();
 
-router.post('/apply', authenticate, validate(applyForDeliverySchema), apply)
+router.post(
+  "/apply",
+  authenticate,
+  validate(applyForDeliverySchema),
+  apply
+);
 
-router.get('/me', authenticate, getMyDeliveryProfile)
+router.get("/me", authenticate, getMyDeliveryProfile);
 
 router.get(
-  '/workspace',
+  "/workspace",
   authenticate,
   requireApprovedDelivery,
   getDeliveryWorkspace
-)
+);
 
 router.get(
-  '/assignments/available',
+  "/assignments/available",
   authenticate,
   requireApprovedDelivery,
   listAvailableAssignmentsController
-)
+);
 
 router.get(
-  '/assignments/mine',
+  "/assignments/mine",
   authenticate,
   requireApprovedDelivery,
-  validate(myAssignmentsQuerySchema, 'query'),
+  validate(myAssignmentsQuerySchema, "query"),
   listMyAssignmentsController
-)
+);
 
 router.get(
-  '/assignments/:assignmentId',
+  "/assignments/:assignmentId",
   authenticate,
   requireApprovedDelivery,
-  validate(assignmentIdSchema, 'params'),
+  validate(assignmentIdSchema, "params"),
   getAssignmentController
-)
+);
 
 router.post(
-  '/assignments/:assignmentId/accept',
+  "/assignments/:assignmentId/accept",
   authenticate,
   requireApprovedDelivery,
-  validate(assignmentIdSchema, 'params'),
+  validate(assignmentIdSchema, "params"),
   acceptAssignmentController
-)
+);
 
 router.get(
-  '/admin',
+  "/admin",
   authenticate,
-  authorizeRoles('admin'),
-  validate(getDeliveryPartnersQuerySchema, 'query'),
+  authorizeRoles("admin"),
+  validate(getDeliveryPartnersQuerySchema, "query"),
   getDeliveryPartnersController
-)
+);
 
 router.get(
-  '/admin/stats',
+  "/admin/stats",
   authenticate,
-  authorizeRoles('admin'),
+  authorizeRoles("admin"),
   getDeliveryStatsController
-)
+);
 
 router.patch(
-  '/admin/:deliveryId/approve',
+  "/admin/:deliveryId/approve",
   authenticate,
-  authorizeRoles('admin'),
-  validate(deliveryIdSchema, 'params'),
+  authorizeRoles("admin"),
+  validate(deliveryIdSchema, "params"),
   approve
-)
+);
 
 router.patch(
-  '/admin/:deliveryId/reject',
+  "/admin/:deliveryId/reject",
   authenticate,
-  authorizeRoles('admin'),
-  validate(deliveryIdSchema, 'params'),
+  authorizeRoles("admin"),
+  validate(deliveryIdSchema, "params"),
   validate(rejectDeliverySchema),
   reject
-)
+);
 
 router.patch(
-  '/admin/:deliveryId/suspend',
+  "/admin/:deliveryId/suspend",
   authenticate,
-  authorizeRoles('admin'),
-  validate(deliveryIdSchema, 'params'),
+  authorizeRoles("admin"),
+  validate(deliveryIdSchema, "params"),
   suspend
-)
+);
 
+// Keep after /admin/stats so "stats" is not parsed as deliveryId
 router.get(
-  '/admin/:deliveryId',
+  "/admin/:deliveryId",
   authenticate,
-  authorizeRoles('admin'),
-  validate(deliveryIdSchema, 'params'),
+  authorizeRoles("admin"),
+  validate(deliveryIdSchema, "params"),
   getDeliveryByIdController
-)
+);
 
-export default router
+export default router;

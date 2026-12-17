@@ -14,7 +14,13 @@ const addressSchema = z
 export const applyForDeliverySchema = z
   .object({
     fullName: z.string().trim().min(2).max(80),
-    phone: z.string().trim().min(8).max(20),
+    phone: z
+      .string()
+      .trim()
+      .min(8)
+      .max(20)
+      .regex(/^[0-9+\-\s()]{8,20}$/, 'Invalid phone number'),
+    email: z.string().trim().email().max(254),
     vehicleType: z.enum(['bike', 'scooter', 'car', 'van']),
     vehicleNumber: z.string().trim().max(32).optional().default(''),
     city: z.string().trim().min(1).max(100),

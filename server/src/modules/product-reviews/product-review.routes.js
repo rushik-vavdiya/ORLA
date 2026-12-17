@@ -1,3 +1,7 @@
+/**
+ * Product reviews — mounted at /api/v1/product-reviews
+ * Seller routes (/seller/manage) before /:reviewId so paths do not collide
+ */
 import { Router } from 'express'
 import { authenticate } from '../../middlewares/auth.middleware.js'
 import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'
@@ -34,6 +38,7 @@ router.get(
   validate(sellerProductReviewListQuerySchema, 'query'),
   getSellerManagedProductReviewsController
 )
+
 router.patch(
   '/seller/manage/:reviewId/visibility',
   authenticate,
@@ -48,12 +53,15 @@ router.get(
   validate(productIdSchema, 'params'),
   getProductReviewsController
 )
+
 router.get('/user', authenticate, getUserProductReviewsController)
+
 router.get(
   '/:reviewId',
   validate(productReviewIdSchema, 'params'),
   getProductReviewByIdController
 )
+
 router.post(
   '/',
   authenticate,
@@ -62,6 +70,7 @@ router.post(
   validate(createProductReviewSchema, 'body'),
   createProductReviewController
 )
+
 router.patch(
   '/:reviewId',
   authenticate,
@@ -71,6 +80,7 @@ router.patch(
   validate(updateProductReviewSchema, 'body'),
   updateProductReviewController
 )
+
 router.delete(
   '/:reviewId',
   authenticate,

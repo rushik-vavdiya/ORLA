@@ -28,12 +28,28 @@ const companyLinks = [
   { label: 'Contact', to: '/contact' }
 ]
 
-// Replace with ORLA's own profile pages once they exist
+// Prefer VITE_SOCIAL_* env URLs; only fall back to the matching platform root.
+// Never reuse another network's URL as a placeholder.
 const socialLinks = [
-  { label: 'Instagram', href: 'https://www.instagram.com/' },
-  { label: 'YouTube', href: 'https://www.youtube.com/' },
-  { label: 'Whatsapp', href: 'https://www.youtube.com/' },
-  { label: 'Facebook', href: 'https://www.youtube.com/' }
+  {
+    label: 'Instagram',
+    href:
+      import.meta.env.VITE_SOCIAL_INSTAGRAM?.trim() ||
+      'https://www.instagram.com/'
+  },
+  {
+    label: 'YouTube',
+    href:
+      import.meta.env.VITE_SOCIAL_YOUTUBE?.trim() || 'https://www.youtube.com/'
+  },
+  {
+    label: 'Whatsapp',
+    href: import.meta.env.VITE_SOCIAL_WHATSAPP?.trim() || ''
+  },
+  {
+    label: 'Facebook',
+    href: import.meta.env.VITE_SOCIAL_FACEBOOK?.trim() || ''
+  }
 ]
 
 const ArrowUpRight = ({ className = 'h-[18px] w-[18px]' }) => (
@@ -245,15 +261,25 @@ const Footer = () => {
             <ul>
               {socialLinks.map(link => (
                 <li key={link.label}>
-                  <a
-                    href={link.href}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className={`${footerLinkClass} w-full justify-between`}
-                  >
-                    <span>{link.label}</span>
-                    <ArrowUpRight />
-                  </a>
+                  {link.href ? (
+                    <a
+                      href={link.href}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className={`${footerLinkClass} w-full justify-between`}
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight />
+                    </a>
+                  ) : (
+                    <span
+                      className='inline-flex w-full items-center justify-between gap-2 py-[5px] text-base text-white/45'
+                      title={`${link.label} link coming soon`}
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className='h-[18px] w-[18px] opacity-40' />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

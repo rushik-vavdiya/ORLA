@@ -1,38 +1,53 @@
-
 import { asyncHandler } from "../../utils/asyncHandler.js";
-
+import { sendResponse } from "../../utils/sendResponse.js";
+import { ApiError } from "../../utils/ApiError.js";
 import {
   loginUser,
   googleLoginUser,
   refreshUserSession,
   logoutUser,
 } from "./auth.service.js";
-import { sendResponse } from "../../utils/sendResponse.js";
-import { ApiError } from "../../utils/ApiError.js";
 import {
   clearRefreshTokenCookie,
   refreshTokenCookieName,
   setRefreshTokenCookie,
 } from "./auth.cookie.js";
 
+/** Prevent browsers/CDNs from caching responses that include tokens. */
+const setNoStoreCache = (res) => {
+  res.set("Cache-Control", "no-store");
+};
+
+/**
+ * POST /auth/login — email + password.
+ * Sets refresh cookie; body returns accessToken + user.
+ */
 export const login = asyncHandler(async (req, res) => {
   const { refreshToken, ...result } = await loginUser(req.validated.body);
 
-  res.set('Cache-Control', 'no-store');
+  setNoStoreCache(res);
   setRefreshTokenCookie(res, refreshToken);
   sendResponse(req, res, 200, "Login successful", result);
 });
 
+/**
+ * POST /auth/google — Google ID token (credential).
+ * Sets refresh cookie; body returns accessToken + user.
+ */
 export const googleLogin = asyncHandler(async (req, res) => {
   const { refreshToken, ...result } = await googleLoginUser(req.validated.body);
 
-  res.set('Cache-Control', 'no-store');
+  setNoStoreCache(res);
   setRefreshTokenCookie(res, refreshToken);
   sendResponse(req, res, 200, "Login successful", result);
 });
 
+/**
+ * POST /auth/refresh — reads refresh cookie, rotates session, returns new accessToken.
+ */
 export const refresh = asyncHandler(async (req, res) => {
   const refreshToken = req.cookies?.[refreshTokenCookieName];
+
   if (!refreshToken) {
     throw new ApiError(401, "Refresh token is required");
   }
@@ -40,18 +55,22 @@ export const refresh = asyncHandler(async (req, res) => {
   const { refreshToken: rotatedRefreshToken, ...result } =
     await refreshUserSession(refreshToken);
 
-  res.set('Cache-Control', 'no-store');
+  setNoStoreCache(res);
   setRefreshTokenCookie(res, rotatedRefreshToken);
   sendResponse(req, res, 200, "Token refreshed successfully", result);
 });
 
+/**
+ * POST /auth/logout — revokes session (if cookie present) and clears cookie.
+ */
 export const logout = asyncHandler(async (req, res) => {
   const refreshToken = req.cookies?.[refreshTokenCookieName];
+
   if (refreshToken) {
     await logoutUser(refreshToken);
   }
 
-  res.set('Cache-Control', 'no-store');
+  setNoStoreCache(res);
   clearRefreshTokenCookie(res);
   sendResponse(req, res, 200, "Logout successful");
 });

@@ -1,23 +1,33 @@
 import { gzipSync } from "node:zlib";
 
-// Keeps the answers of the public catalogue pages in memory, so most visitors
-// do not wait for the database. Any change to the data empties it.
-const MAX_AGE_MS = 5 * 60 * 1000; // covers changes made outside the API
+/**
+ * In-memory cache for public catalogue GET responses.
+ * Any non-private write clears the cache so visitors see fresh data.
+ */
+
+const MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ENTRIES = 300;
 
-// Writes to these do not change what the catalogue shows
-const PRIVATE_PATHS = /^\/api\/v1\/(auth|cart|wishlist|addresses|contacts|newsletter)(\/|$|\?)/;
+// Writes under these paths do not change the public catalogue
+const PRIVATE_PATHS =
+  /^\/api\/v1\/(auth|cart|wishlist|addresses|contacts|newsletter)(\/|$|\?)/;
 
-const entries = new Map();
-let version = 0; // goes up on every clear
+const cacheEntries = new Map();
+let cacheVersion = 0; // bumps on every clear
 
 const clearCache = () => {
-  entries.clear();
-  version += 1;
+  cacheEntries.clear();
+  cacheVersion += 1;
 };
 
+/**
+ * Clears the catalogue cache after write requests (except private paths).
+ */
 export const clearCacheOnWrite = (req, res, next) => {
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !PRIVATE_PATHS.test(req.originalUrl)) {
+  const isReadMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+  const isPrivatePath = PRIVATE_PATHS.test(req.originalUrl);
+
+  if (!isReadMethod && !isPrivatePath) {
     clearCache();
     res.on("close", clearCache);
   }
@@ -25,40 +35,57 @@ export const clearCacheOnWrite = (req, res, next) => {
   next();
 };
 
+/**
+ * Serves a cached JSON body for matching GET URLs, or stores a new one.
+ * Attach this on public list routes that should be cached.
+ */
 export const cacheResponse = (req, res, next) => {
-  const key = req.originalUrl;
-  const entry = entries.get(key);
+  const cacheKey = req.originalUrl;
+  const cachedEntry = cacheEntries.get(cacheKey);
 
-  // Browsers/CDNs may reuse the body briefly; the in-memory cache is the source of truth
   const setPublicCacheHeaders = () => {
     res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   };
 
-  if (entry && Date.now() - entry.savedAt < MAX_AGE_MS) {
+  // Step 1: return cached body if still fresh
+  if (cachedEntry && Date.now() - cachedEntry.savedAt < MAX_AGE_MS) {
     res.vary("Accept-Encoding");
     res.type("application/json");
     setPublicCacheHeaders();
 
-    if (!req.acceptsEncodings("gzip")) return res.send(entry.json);
+    if (!req.acceptsEncodings("gzip")) {
+      return res.send(cachedEntry.json);
+    }
 
     res.set("Content-Encoding", "gzip");
-    return res.send(entry.gzip);
+    return res.send(cachedEntry.gzip);
   }
 
-  const startVersion = version;
-  const sendJson = res.json.bind(res);
+  // Step 2: wrap res.json so a successful 200 response is stored
+  const versionWhenStarted = cacheVersion;
+  const originalSendJson = res.json.bind(res);
 
   res.json = (body) => {
-    // Do not keep errors, or data read while something was being changed
-    if (res.statusCode === 200 && startVersion === version) {
+    const responseIsOk = res.statusCode === 200;
+    const cacheWasNotCleared = versionWhenStarted === cacheVersion;
+
+    if (responseIsOk && cacheWasNotCleared) {
       const json = JSON.stringify(body);
 
-      if (entries.size >= MAX_ENTRIES) entries.delete(entries.keys().next().value);
-      entries.set(key, { json, gzip: gzipSync(json), savedAt: Date.now() });
+      if (cacheEntries.size >= MAX_ENTRIES) {
+        const oldestKey = cacheEntries.keys().next().value;
+        cacheEntries.delete(oldestKey);
+      }
+
+      cacheEntries.set(cacheKey, {
+        json,
+        gzip: gzipSync(json),
+        savedAt: Date.now(),
+      });
       setPublicCacheHeaders();
     }
 
-    return sendJson(body);
+    return originalSendJson(body);
   };
 
   next();

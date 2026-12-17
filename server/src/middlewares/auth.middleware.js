@@ -1,12 +1,15 @@
-
 import jwt from "jsonwebtoken";
-
 import { env } from "../config/env.js";
 import User from "../modules/user/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 
+/**
+ * Requires a valid Bearer access token.
+ * On success sets: req.auth = { userId, role }
+ */
 export const authenticate = async (req, res, next) => {
   try {
+    // Step 1: read Authorization header
     const authorization = req.headers.authorization;
 
     if (!authorization || !authorization.startsWith("Bearer ")) {
@@ -19,23 +22,19 @@ export const authenticate = async (req, res, next) => {
       throw new ApiError(401, "Authentication token is missing");
     }
 
-    const decoded = jwt.verify(
-      token,
-      env.JWT_ACCESS_SECRET,
-      {
-        algorithms: ["HS256"],
-        issuer: "markethub-api",
-        audience: "markethub-client",
-      }
-    );
+    // Step 2: verify JWT signature, issuer, audience, expiry
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+      algorithms: ["HS256"],
+      issuer: "markethub-api",
+      audience: "markethub-client",
+    });
 
     if (!decoded.sub) {
       throw new ApiError(401, "Invalid authentication token");
     }
 
-    // Fetch current account status and role from MongoDB
-    const user = await User.findById(decoded.sub)
-      .select("role status");
+    // Step 3: load current role/status from MongoDB (not only from the token)
+    const user = await User.findById(decoded.sub).select("role status");
 
     if (!user || user.status !== "active") {
       throw new ApiError(401, "Account is unavailable");
@@ -64,6 +63,12 @@ export const authenticate = async (req, res, next) => {
   }
 };
 
+/**
+ * Allows only users whose role is in the given list.
+ * Must run after authenticate (needs req.auth).
+ *
+ * Example: authorizeRoles("admin", "seller")
+ */
 export const authorizeRoles = (...allowedRoles) => {
   return (req, res, next) => {
     if (!req.auth) {

@@ -1,6 +1,5 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendResponse } from "../../utils/sendResponse.js";
-
 import {
   createProduct,
   getAllProducts,
@@ -17,57 +16,85 @@ import {
 } from "./product.service.js";
 import { addProductImage } from "./product-image.service.js";
 
-export const createProductController = asyncHandler(
-  async (req, res) => {
-    const product = await createProduct({
-      sellerId: req.seller._id,
-      productData: req.validated.body,
-    });
+/** POST /products — approved seller creates a product */
+export const createProductController = asyncHandler(async (req, res) => {
+  const product = await createProduct({
+    sellerId: req.seller._id,
+    productData: req.validated.body,
+  });
 
-    return sendResponse(req, res, 201, "Product created successfully", product);
-  }
-);
+  return sendResponse(req, res, 201, "Product created successfully", product);
+});
 
-export const getAllProductsController = asyncHandler(
-  async (req, res) => {
-    const result = await getAllProducts(req.validated.query);
+/** GET /products/all — public catalogue with filters */
+export const getAllProductsController = asyncHandler(async (req, res) => {
+  const result = await getAllProducts(req.validated.query);
 
-    return sendResponse(req, res, 200, "Products fetched successfully", result);
-  }
-);
+  return sendResponse(req, res, 200, "Products fetched successfully", result);
+});
 
-export const getProductSellersController = asyncHandler(
-  async (req, res) => {
-    const sellers = await getProductSellers();
+/** GET /products/sellers */
+export const getProductSellersController = asyncHandler(async (req, res) => {
+  const sellers = await getProductSellers();
 
-    return sendResponse(req, res, 200, "Sellers fetched successfully", sellers);
-  }
-);
+  return sendResponse(req, res, 200, "Sellers fetched successfully", sellers);
+});
 
+/** GET /products/featured-sellers */
 export const getFeaturedSellerGroupsController = asyncHandler(
   async (req, res) => {
     const groups = await getFeaturedSellerGroups();
 
-    return sendResponse(req, res, 200, "Featured sellers fetched successfully", groups);
+    return sendResponse(
+      req,
+      res,
+      200,
+      "Featured sellers fetched successfully",
+      groups
+    );
   }
 );
 
-export const getFeaturedOffersController = asyncHandler(
-  async (req, res) => {
-    const offers = await getFeaturedOffers();
+/** GET /products/offers */
+export const getFeaturedOffersController = asyncHandler(async (req, res) => {
+  const offers = await getFeaturedOffers();
 
-    return sendResponse(req, res, 200, "Featured offers fetched successfully", offers);
-  }
-);
+  return sendResponse(
+    req,
+    res,
+    200,
+    "Featured offers fetched successfully",
+    offers
+  );
+});
 
-export const getFeaturedProductsController = asyncHandler(
-  async (req, res) => {
-    const products = await getFeaturedProducts();
+/** GET /products/featured */
+export const getFeaturedProductsController = asyncHandler(async (req, res) => {
+  const products = await getFeaturedProducts();
 
-    return sendResponse(req, res, 200, "Featured products fetched successfully", products);
-  }
-);
+  return sendResponse(
+    req,
+    res,
+    200,
+    "Featured products fetched successfully",
+    products
+  );
+});
 
+/** GET /products/best-sellers */
+export const getBestSellersController = asyncHandler(async (req, res) => {
+  const products = await getBestSellers();
+
+  return sendResponse(
+    req,
+    res,
+    200,
+    "Best sellers fetched successfully",
+    products
+  );
+});
+
+/** GET /products/public/:slug */
 export const getPublicProductBySlugController = asyncHandler(
   async (req, res) => {
     const product = await getPublicProductBySlug(req.validated.params.slug);
@@ -76,40 +103,38 @@ export const getPublicProductBySlugController = asyncHandler(
   }
 );
 
-export const getSellerProductsController = asyncHandler(
-  async (req, res) => {
-    const result = await getSellerProducts({
-      sellerId: req.seller._id,
-      ...req.validated.query,
-    });
+/** GET /products — seller's own list */
+export const getSellerProductsController = asyncHandler(async (req, res) => {
+  const result = await getSellerProducts({
+    sellerId: req.seller._id,
+    ...req.validated.query,
+  });
 
-    return sendResponse(req, res, 200, "Products fetched successfully", result);
-  }
-);
+  return sendResponse(req, res, 200, "Products fetched successfully", result);
+});
 
-export const getSellerProductByIdController = asyncHandler(
-  async (req, res) => {
-    const product = await getSellerProductById({
-      productId: req.validated.params.productId,
-      sellerId: req.seller._id,
-    });
+/** GET /products/:productId — seller's own product */
+export const getSellerProductByIdController = asyncHandler(async (req, res) => {
+  const product = await getSellerProductById({
+    productId: req.validated.params.productId,
+    sellerId: req.seller._id,
+  });
 
-    return sendResponse(req, res, 200, "Product fetched successfully", product);
-  }
-);
+  return sendResponse(req, res, 200, "Product fetched successfully", product);
+});
 
-export const updateProductController = asyncHandler(
-  async (req, res) => {
-    const product = await updateProduct({
-      productId: req.validated.params.productId,
-      sellerId: req.seller._id,
-      updateData: req.validated.body,
-    });
+/** PATCH /products/:productId */
+export const updateProductController = asyncHandler(async (req, res) => {
+  const product = await updateProduct({
+    productId: req.validated.params.productId,
+    sellerId: req.seller._id,
+    updateData: req.validated.body,
+  });
 
-    return sendResponse(req, res, 200, "Product updated successfully", product);
-  }
-);
+  return sendResponse(req, res, 200, "Product updated successfully", product);
+});
 
+/** PATCH /products/:productId/status */
 export const changeProductStatusController = asyncHandler(async (req, res) => {
   const product = await changeProductStatus({
     productId: req.validated.params.productId,
@@ -126,20 +151,20 @@ export const changeProductStatusController = asyncHandler(async (req, res) => {
   );
 });
 
-export const addProductImageController = asyncHandler(
-  async (req, res) => {
-    const images = await addProductImage({
-      productId: req.validated.params.productId,
-      sellerId: req.seller._id,
-      file: req.file,
-      altText: req.validated.body.altText ?? "",
-    });
+/** POST /products/:productId/images */
+export const addProductImageController = asyncHandler(async (req, res) => {
+  const images = await addProductImage({
+    productId: req.validated.params.productId,
+    sellerId: req.seller._id,
+    file: req.file,
+    altText: req.validated.body.altText ?? "",
+  });
 
-    return sendResponse(req, res, 201, "Product image uploaded successfully", images);
-  }
-);
-export const getBestSellersController = asyncHandler(async (req, res) => {
-  const products = await getBestSellers();
-
-  return sendResponse(req, res, 200, "Best sellers fetched successfully", products);
+  return sendResponse(
+    req,
+    res,
+    201,
+    "Product image uploaded successfully",
+    images
+  );
 });

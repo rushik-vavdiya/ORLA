@@ -1,58 +1,44 @@
 import { ApiError } from '../../utils/ApiError.js'
 import { deleteFromCloudinary, uploadToCloudinary } from './upload.service.js'
 
+/**
+ * Photos and video on seller/product reviews (multer puts files on req.files).
+ */
+
 const MAX_REVIEW_IMAGES = 4
 const MAX_REVIEW_VIDEOS = 1
 
-// Maps review media kind to Cloudinary resource_type
-const getCloudinaryResourceType = kind => {
-  if (kind === 'video') {
-    return 'video'
-  }
+const cloudinaryResourceType = kind => (kind === 'video' ? 'video' : 'image')
 
-  return 'image'
-}
-
-// Counts images and videos in a mixed list of uploads or saved media
-const countMediaByKind = items => {
+const countByKind = items => {
   let imageCount = 0
   let videoCount = 0
 
   for (const item of items) {
-    if (item.kind === 'image') {
-      imageCount += 1
-    }
-
-    if (item.kind === 'video') {
-      videoCount += 1
-    }
+    if (item.kind === 'image') imageCount += 1
+    if (item.kind === 'video') videoCount += 1
   }
 
   return { imageCount, videoCount }
 }
 
-// Puts the photos and video of a request into one list: [{ file, kind }]
+/** Reads multer fields images[] and video[] into one list for upload */
 export const getReviewFiles = req => {
   const files = []
 
-  if (req.files && req.files.images) {
-    for (const file of req.files.images) {
-      files.push({ file: file, kind: 'image' })
-    }
+  for (const file of req.files?.images || []) {
+    files.push({ file, kind: 'image' })
   }
 
-  if (req.files && req.files.video) {
-    for (const file of req.files.video) {
-      files.push({ file: file, kind: 'video' })
-    }
+  for (const file of req.files?.video || []) {
+    files.push({ file, kind: 'video' })
   }
 
   return files
 }
 
-// Stops a review from having too many photos or videos
 export const assertMediaLimits = items => {
-  const { imageCount, videoCount } = countMediaByKind(items)
+  const { imageCount, videoCount } = countByKind(items)
 
   if (imageCount > MAX_REVIEW_IMAGES) {
     throw new ApiError(400, `You can add up to ${MAX_REVIEW_IMAGES} photos`)
@@ -63,18 +49,18 @@ export const assertMediaLimits = items => {
   }
 }
 
-// Deletes the files from Cloudinary; a failed delete is ignored
+/** Best-effort cleanup if a review is deleted or an upload batch fails midway */
 export const deleteReviewMedia = async (items = []) => {
   for (const item of items) {
     try {
-      await deleteFromCloudinary(item.publicId, getCloudinaryResourceType(item.kind))
+      await deleteFromCloudinary(item.publicId, cloudinaryResourceType(item.kind))
     } catch {
-      // Ignore: the review must not fail because of this
+      // Do not block the main request because Cloudinary delete failed
     }
   }
 }
 
-// Uploads the files and returns [{ kind, url, publicId }]
+/** Upload all review files; rolls back partial uploads on error */
 export const uploadReviewFiles = async (files, folder) => {
   const uploaded = []
 
@@ -83,10 +69,10 @@ export const uploadReviewFiles = async (files, folder) => {
       const result = await uploadToCloudinary(
         file.buffer,
         folder,
-        getCloudinaryResourceType(kind)
+        cloudinaryResourceType(kind)
       )
 
-      uploaded.push({ kind: kind, url: result.url, publicId: result.publicId })
+      uploaded.push({ kind, url: result.url, publicId: result.publicId })
     }
   } catch (error) {
     await deleteReviewMedia(uploaded)

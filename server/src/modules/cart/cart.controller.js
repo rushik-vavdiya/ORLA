@@ -1,4 +1,3 @@
-
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 
@@ -10,57 +9,47 @@ import {
   clearCart,
 } from "./cart.service.js";
 
-// GET CART
-export const getCartController = asyncHandler(
-  async (req, res) => {
-    const cart = await getCart(req.auth.userId);
+/** GET /cart — return the signed-in user's cart with live prices and stock flags. */
+export const getCartController = asyncHandler(async (req, res) => {
+  const cart = await getCart(req.auth.userId);
 
-    return sendResponse(req, res, 200, "Cart fetched successfully", cart);
-  }
-);
+  return sendResponse(req, res, 200, "Cart fetched successfully", cart);
+});
 
-// ADD ITEM
-export const addToCartController = asyncHandler(
-  async (req, res) => {
-    const cart = await addToCart({
-      userId: req.auth.userId,
-      ...req.validated.body,
-    });
+/** POST /cart/items — add a product (and optional variant) to the cart. */
+export const addToCartController = asyncHandler(async (req, res) => {
+  const cart = await addToCart({
+    userId: req.auth.userId,
+    ...req.validated.body,
+  });
 
-    return sendResponse(req, res, 200, "Item added to cart", cart);
-  }
-);
+  return sendResponse(req, res, 200, "Item added to cart", cart);
+});
 
-// UPDATE QUANTITY
-export const updateCartItemController = asyncHandler(
-  async (req, res) => {
-    const cart = await updateCartItem({
-      userId: req.auth.userId,
-      itemId: req.validated.params.itemId,
-      quantity: req.validated.body.quantity,
-    });
+/** PATCH /cart/items/:itemId — change quantity on one cart line. */
+export const updateCartItemController = asyncHandler(async (req, res) => {
+  const cart = await updateCartItem({
+    userId: req.auth.userId,
+    itemId: req.validated.params.itemId,
+    quantity: req.validated.body.quantity,
+  });
 
-    return sendResponse(req, res, 200, "Cart item updated", cart);
-  }
-);
+  return sendResponse(req, res, 200, "Cart item updated", cart);
+});
 
-// REMOVE ITEM
-export const removeCartItemController = asyncHandler(
-  async (req, res) => {
-    const cart = await removeCartItem({
-      userId: req.auth.userId,
-      itemId: req.validated.params.itemId,
-    });
+/** DELETE /cart/items/:itemId — remove one line from the cart. */
+export const removeCartItemController = asyncHandler(async (req, res) => {
+  const cart = await removeCartItem({
+    userId: req.auth.userId,
+    itemId: req.validated.params.itemId,
+  });
 
-    return sendResponse(req, res, 200, "Cart item removed", cart);
-  }
-);
+  return sendResponse(req, res, 200, "Cart item removed", cart);
+});
 
-// CLEAR CART
-export const clearCartController = asyncHandler(
-  async (req, res) => {
-    const cart = await clearCart(req.auth.userId);
+/** DELETE /cart — remove every line; cart document stays for the user. */
+export const clearCartController = asyncHandler(async (req, res) => {
+  const cart = await clearCart(req.auth.userId);
 
-    return sendResponse(req, res, 200, "Cart cleared successfully", cart);
-  }
-);
+  return sendResponse(req, res, 200, "Cart cleared successfully", cart);
+});

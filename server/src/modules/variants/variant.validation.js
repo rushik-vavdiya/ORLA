@@ -1,3 +1,4 @@
+// Request shapes for seller variant APIs (strict = no extra JSON keys).
 import { z } from 'zod'
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID')
@@ -11,6 +12,7 @@ export const createVariantSchema = z.object({
   stock: z.number().int().min(0)
 }).strict()
 
+// PATCH body — at least one field required (see .refine below).
 export const updateVariantSchema = z.object({
   variantName: z.string().trim().min(1).max(100).optional(),
   sku: z.string().trim().min(1).max(64).optional(),

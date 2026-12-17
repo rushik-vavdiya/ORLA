@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { env } from '../../config/env.js'
 
-// Only pictures from our own Cloudinary account may go into an email
+// Template body images must come from our Cloudinary account (security)
 const CLOUDINARY_PREFIX = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/image/upload/`
 
 const image = z.object({
@@ -32,16 +32,15 @@ export const emailTemplateSchema = z.object({
   { message: 'Fill in both the button text and the button link, or neither', path: ['buttonUrl'] }
 )
 
-// The preview is drawn while the admin is still typing, so nothing is required
+/** Preview while typing — optional fields, invalid button URLs are dropped */
 export const emailPreviewSchema = z.object({
   ...fields,
   subject: z.string().max(150).default(''),
   message: z.string().max(10000).default(''),
-  // A half-typed link is left out of the preview instead of being an error
   buttonUrl: z.string().max(500).default('').transform(value => (buttonUrl.safeParse(value).success ? value : ''))
 }).strict()
 
-// Leave out "emails" to send to every subscriber
+/** Omit emails to broadcast to every subscriber */
 export const sendEmailSchema = z.object({
   emails: z.array(z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address')))
     .min(1, 'Choose at least one email')

@@ -2,34 +2,25 @@ import { ApiError } from '../../utils/ApiError.js'
 import { deliverEmail } from '../newsletter/newsletter.service.js'
 import Contact from './contact.model.js'
 
-// Builds a plain-text reply with the original message quoted
+/** Plain-text reply with the visitor's original message quoted with ">" lines */
 const formatQuotedReply = (userName, originalMessage, replyMessage) => {
-  const quotedLines = []
+  const quotedLines = originalMessage.split('\n').map(line => `> ${line}`)
 
-  for (const line of originalMessage.split('\n')) {
-    quotedLines.push(`> ${line}`)
-  }
-
-  const quoted = quotedLines.join('\n')
-
-  return `${replyMessage}\n\n---\n${userName} wrote:\n${quoted}`
+  return `${replyMessage}\n\n---\n${userName} wrote:\n${quotedLines.join('\n')}`
 }
 
-// Saves a contact form submission
 export const createContact = async contactData => {
-  const contact = await Contact.create(contactData)
-
-  return contact
+  return Contact.create(contactData)
 }
 
-// Lists all contact messages, newest first
 export const getAllContacts = async () => {
-  const contacts = await Contact.find().sort({ createdAt: -1 }).lean()
-
-  return contacts
+  return Contact.find().sort({ createdAt: -1 }).lean()
 }
 
-// Emails the admin's answer to the sender, with their message quoted below it
+/**
+ * Sends the admin's reply by email (via nodemailer in newsletter.service).
+ * Each message can only be answered once (repliedAt guard).
+ */
 export const replyToContact = async (contactId, { subject, message }) => {
   const contact = await Contact.findById(contactId)
 
@@ -42,7 +33,6 @@ export const replyToContact = async (contactId, { subject, message }) => {
   }
 
   const text = formatQuotedReply(contact.name, contact.message, message)
-
   const result = await deliverEmail([contact.email], { subject, text })
 
   if (result.failed) {
@@ -55,7 +45,6 @@ export const replyToContact = async (contactId, { subject, message }) => {
   return contact
 }
 
-// Counts messages that still wait for a reply
 export const countUnanswered = () => {
   return Contact.countDocuments({ repliedAt: null })
 }

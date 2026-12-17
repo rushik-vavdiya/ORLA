@@ -1,3 +1,4 @@
+// Variants = per-SKU rows. Product cards use syncProductSummary() for price/stock totals.
 import mongoose from 'mongoose'
 import Product from '../product/product.model.js'
 import { ApiError } from '../../utils/ApiError.js'
@@ -45,12 +46,15 @@ export const CARD_VARIANT_FIELDS = 'productId variantName price stock'
 // Copies the cheapest price and the total stock of the variants onto the product.
 // Call this after a variant is created, changed, deleted or sold.
 export const syncProductSummary = async (productId, session = null) => {
+  // Step 1 — Load all variants for this product (optional session = same transaction as orders).
   const variants = await Variant.find({ productId: productId }).session(session).lean()
 
+  // Step 2 — No variants means nothing to copy onto the product document.
   if (variants.length === 0) {
     return
   }
 
+  // Step 3 — Cheapest variant drives the product card price, SKU, and compare-at price.
   let cheapestVariant = variants[0]
   let totalStock = 0
 
@@ -59,9 +63,11 @@ export const syncProductSummary = async (productId, session = null) => {
       cheapestVariant = variant
     }
 
+    // Step 4 — Total stock on the product = sum of every variant's stock.
     totalStock = totalStock + variant.stock
   }
 
+  // Step 5 — Persist summary fields on Product (shop listing reads these).
   await Product.updateOne(
     { _id: productId },
     {
@@ -81,6 +87,7 @@ export const syncProductSummary = async (productId, session = null) => {
 export const attachVariants = async (products, fields = VARIANT_FIELDS) => {
   const productIds = products.map(product => product._id)
 
+  // One query for every product id, then group in memory (avoids N+1 queries).
   const variants = await Variant.find({ productId: mongoose.trusted({ $in: productIds }) })
     .select(fields)
     .sort({ createdAt: 1, _id: 1 })
@@ -147,11 +154,11 @@ const findSellerVariant = async ({ variantId, sellerId }) => {
   return variant
 }
 
-// The product must belong to this seller
+// Ownership: product.seller must match the logged-in seller (same 404 if missing).
 const assertSellerOwnsProduct = async (productId, sellerId) => {
-  const product = await Product.findOne({ _id: productId, seller: sellerId }).select('_id')
+  const ownedProduct = await Product.findOne({ _id: productId, seller: sellerId }).select('_id')
 
-  if (!product) {
+  if (!ownedProduct) {
     throw new ApiError(404, 'Product not found')
   }
 }

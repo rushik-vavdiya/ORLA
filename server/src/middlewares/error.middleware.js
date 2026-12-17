@@ -1,13 +1,41 @@
-
 import { ApiError } from "../utils/ApiError.js";
 import { logger } from "../config/logger.js";
 
-const validationErrors = (error) =>
-  Object.values(error.errors ?? {}).map((item) => ({
+/**
+ * Turns a Mongoose ValidationError into [{ field, message }, ...]
+ */
+const getMongooseValidationErrors = (error) => {
+  return Object.values(error.errors ?? {}).map((item) => ({
     field: item.path,
     message: item.message,
   }));
+};
 
+/**
+ * Keeps only well-shaped field errors from ApiError.errors
+ */
+const getCleanFieldErrors = (errors) => {
+  if (!Array.isArray(errors)) {
+    return [];
+  }
+
+  return errors
+    .filter(
+      (item) =>
+        item &&
+        typeof item.field === "string" &&
+        typeof item.message === "string"
+    )
+    .map(({ field, message: errorMessage }) => ({
+      field,
+      message: errorMessage,
+    }));
+};
+
+/**
+ * Central error handler — must be registered last in app.js.
+ * Always returns: { success: false, statusCode, message, errors?, requestId }
+ */
 export const errorMiddleware = (err, req, res, next) => {
   if (res.headersSent) {
     return next(err);
@@ -17,37 +45,31 @@ export const errorMiddleware = (err, req, res, next) => {
   let message = "Internal server error";
   let errors = [];
 
+  // Step 1: map known error types to status + message
   if (err instanceof ApiError) {
     statusCode = err.statusCode;
     message = err.message;
-    errors = Array.isArray(err.errors)
-      ? err.errors
-          .filter(
-            (item) =>
-              item &&
-              typeof item.field === "string" &&
-              typeof item.message === "string"
-          )
-          .map(({ field, message: errorMessage }) => ({
-            field,
-            message: errorMessage,
-          }))
-      : [];
+    errors = getCleanFieldErrors(err.errors);
   } else if (err.name === "MulterError") {
     statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-    message =
-      err.code === "LIMIT_FILE_SIZE"
-        ? "File is too large"
-        : err.code === "LIMIT_UNEXPECTED_FILE" || err.code === "LIMIT_FILE_COUNT"
-          ? "Too many files, or a file in the wrong field"
-          : "Invalid file upload";
+
+    if (err.code === "LIMIT_FILE_SIZE") {
+      message = "File is too large";
+    } else if (
+      err.code === "LIMIT_UNEXPECTED_FILE" ||
+      err.code === "LIMIT_FILE_COUNT"
+    ) {
+      message = "Too many files, or a file in the wrong field";
+    } else {
+      message = "Invalid file upload";
+    }
   } else if (err.code === 11000) {
     statusCode = 409;
     message = "A record with this value already exists";
   } else if (err.name === "ValidationError") {
     statusCode = 400;
     message = "Validation failed";
-    errors = validationErrors(err);
+    errors = getMongooseValidationErrors(err);
   } else if (err.name === "CastError") {
     statusCode = 400;
     message = "Invalid resource identifier";
@@ -69,9 +91,12 @@ export const errorMiddleware = (err, req, res, next) => {
     message = "Invalid or expired authentication token";
   }
 
+  // Step 2: log (error for 5xx, warn for 4xx)
   const requestId = req.id;
   const log = req.log ?? logger;
-  log[statusCode >= 500 ? "error" : "warn"](
+  const logLevel = statusCode >= 500 ? "error" : "warn";
+
+  log[logLevel](
     {
       err,
       requestId,
@@ -82,6 +107,7 @@ export const errorMiddleware = (err, req, res, next) => {
     "Request error"
   );
 
+  // Step 3: send the standard error JSON
   return res.status(statusCode).json({
     success: false,
     statusCode,

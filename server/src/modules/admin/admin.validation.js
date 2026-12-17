@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+// Query dates must look like 2025-03-01 and be a real calendar day (UTC midnight)
 const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(
   value => {
     const date = new Date(`${value}T00:00:00.000Z`)

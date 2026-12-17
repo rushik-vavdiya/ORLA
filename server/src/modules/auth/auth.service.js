@@ -1,39 +1,46 @@
-import bcrypt from 'bcryptjs'
-import mongoose from 'mongoose'
-import User from '../user/user.model.js'
-import Session from './session.model.js'
-import { ApiError } from '../../utils/ApiError.js'
-import verifyGoogleToken from '../../utils/googleAuth.js'
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
+import User from "../user/user.model.js";
+import Session from "./session.model.js";
+import { ApiError } from "../../utils/ApiError.js";
+import verifyGoogleToken from "../../utils/googleAuth.js";
 import {
   generateAccessToken,
   generateRefreshToken,
   hashRefreshToken,
-  getRefreshTokenExpiry
-} from './token.service.js'
+  getRefreshTokenExpiry,
+} from "./token.service.js";
 
-// Two tabs can refresh the same cookie within this window without being
-// treated as theft. Outside it, reuse still signs the user out everywhere.
-const REFRESH_REUSE_GRACE_MS = 30_000
+/**
+ * Two browser tabs can refresh the same cookie within this window
+ * without being treated as token theft. Outside it, reuse logs the user out everywhere.
+ * RISK: do not change this value without understanding refresh rotation races.
+ */
+const REFRESH_REUSE_GRACE_MS = 30_000;
 
-// Persists a login session and returns the plain refresh token plus session id
-const createSession = async userId => {
-  const refreshToken = generateRefreshToken()
+/**
+ * Creates a Session row and returns the plain refresh token (for the cookie).
+ */
+const createSession = async (userId) => {
+  const refreshToken = generateRefreshToken();
 
   const session = await Session.create({
     user: userId,
     refreshTokenHash: hashRefreshToken(refreshToken),
-    expiresAt: getRefreshTokenExpiry()
-  })
+    expiresAt: getRefreshTokenExpiry(),
+  });
 
-  return { refreshToken, sessionId: session._id }
-}
+  return { refreshToken, sessionId: session._id };
+};
 
-// Picks only the user fields that are safe to return to the client
-const formatUserForClient = user => {
-  let avatar = null
+/**
+ * Safe user object for the client (no password, no internal fields).
+ */
+const formatUserForClient = (user) => {
+  let avatar = null;
 
   if (user.profileImage && user.profileImage.url) {
-    avatar = user.profileImage.url
+    avatar = user.profileImage.url;
   }
 
   return {
@@ -41,230 +48,269 @@ const formatUserForClient = user => {
     name: user.name,
     email: user.email,
     role: user.role,
-    avatar
+    avatar,
+  };
+};
+
+/**
+ * Loads the user, creates a new session, returns tokens + sessionId (for rotation link).
+ */
+const issueTokensForUser = async (userId) => {
+  const user = await User.findById(userId);
+
+  if (!user || user.status !== "active") {
+    throw new ApiError(401, "User account is unavailable");
   }
-}
 
-// Loads the user, mints tokens, and includes the new session id (for rotation)
-const issueTokensForUser = async userId => {
-  const user = await User.findById(userId)
-
-  if (!user || user.status !== 'active') {
-    throw new ApiError(401, 'User account is unavailable')
-  }
-
-  const accessToken = generateAccessToken(user)
-  const newSession = await createSession(user._id)
+  const accessToken = generateAccessToken(user);
+  const newSession = await createSession(user._id);
 
   return {
     accessToken,
     refreshToken: newSession.refreshToken,
     user: formatUserForClient(user),
-    sessionId: newSession.sessionId
-  }
-}
+    sessionId: newSession.sessionId,
+  };
+};
 
-// Strips internal session id — shape returned after login or refresh
-const toLoginOrRefreshPayload = tokenBundle => ({
-  accessToken: tokenBundle.accessToken,
-  refreshToken: tokenBundle.refreshToken,
-  user: tokenBundle.user
-})
+/**
+ * Public login/refresh response shape (no internal sessionId).
+ */
+const toLoginOrRefreshPayload = (tokenBundle) => {
+  return {
+    accessToken: tokenBundle.accessToken,
+    refreshToken: tokenBundle.refreshToken,
+    user: tokenBundle.user,
+  };
+};
 
-// True when a revocation happened recently enough to allow a grace refresh
-const isWithinReuseGrace = revokedAt => {
-  const millisecondsSinceRevoked = Date.now() - new Date(revokedAt).getTime()
-  return millisecondsSinceRevoked <= REFRESH_REUSE_GRACE_MS
-}
+/** True when a revoked session is still inside the multi-tab grace window. */
+const isWithinReuseGrace = (revokedAt) => {
+  const millisecondsSinceRevoked =
+    Date.now() - new Date(revokedAt).getTime();
+  return millisecondsSinceRevoked <= REFRESH_REUSE_GRACE_MS;
+};
 
-// If a revoked session is still inside the grace window, mint fresh tokens
-const tryGracePeriodRefresh = async session => {
+/**
+ * If the old session was rotated recently, mint a fresh pair (multi-tab safe).
+ * Returns null when grace does not apply.
+ */
+const tryGracePeriodRefresh = async (session) => {
   if (!session || !session.revokedAt || !session.replacedBy) {
-    return null
+    return null;
   }
 
   if (!isWithinReuseGrace(session.revokedAt)) {
-    return null
+    return null;
   }
 
-  const tokenBundle = await issueTokensForUser(session.user)
-  return toLoginOrRefreshPayload(tokenBundle)
-}
+  const tokenBundle = await issueTokensForUser(session.user);
+  return toLoginOrRefreshPayload(tokenBundle);
+};
 
-// Signs the user out on every device by revoking all active sessions
-const revokeAllActiveSessionsForUser = async userId => {
+/** Revokes every active session for a user (forced logout everywhere). */
+const revokeAllActiveSessionsForUser = async (userId) => {
   await Session.updateMany(
     { user: userId, revokedAt: null },
     { $set: { revokedAt: new Date() } }
-  )
-}
+  );
+};
 
-// Issues access and refresh tokens after a successful password or Google login
-const completeLoginForUser = async user => {
-  const accessToken = generateAccessToken(user)
-  const session = await createSession(user._id)
+/**
+ * Issues access + refresh after a successful password or Google login.
+ */
+const completeLoginForUser = async (user) => {
+  const accessToken = generateAccessToken(user);
+  const session = await createSession(user._id);
 
   return {
     accessToken,
     refreshToken: session.refreshToken,
-    user: formatUserForClient(user)
-  }
-}
+    user: formatUserForClient(user),
+  };
+};
 
-// Login with email and password
+/**
+ * Email + password login.
+ * Gets: { email, password }
+ * Returns: { accessToken, refreshToken, user }
+ */
 export const loginUser = async ({ email, password }) => {
-  const user = await User.findByEmail(email).select('+password')
+  // Step 1: find user (password field is select:false by default)
+  const user = await User.findByEmail(email).select("+password");
 
   if (!user) {
-    throw new ApiError(401, 'Invalid email or password')
+    throw new ApiError(401, "Invalid email or password");
   }
 
-  if (user.status !== 'active') {
-    throw new ApiError(403, 'Your account is not active')
+  if (user.status !== "active") {
+    throw new ApiError(403, "Your account is not active");
   }
 
-  // Google-only accounts have no password
+  // Google-only accounts have no password hash
   if (!user.password) {
-    throw new ApiError(401, 'Invalid email or password')
+    throw new ApiError(401, "Invalid email or password");
   }
 
-  const passwordMatches = await bcrypt.compare(password, user.password)
+  // Step 2: compare password
+  const passwordMatches = await bcrypt.compare(password, user.password);
 
   if (!passwordMatches) {
-    throw new ApiError(401, 'Invalid email or password')
+    throw new ApiError(401, "Invalid email or password");
   }
 
-  return completeLoginForUser(user)
-}
+  // Step 3: create session + tokens
+  return completeLoginForUser(user);
+};
 
-// Registers a new user from Google sign-in when no matching account exists
-const createGoogleUser = async googleProfile => {
-  // We never connect Google to an existing email account automatically
-  const emailUser = await User.findByEmail(googleProfile.email)
+/**
+ * Creates a new customer from a verified Google profile.
+ * Never links Google to an existing email/password account automatically.
+ */
+const createGoogleUser = async (googleProfile) => {
+  const emailUser = await User.findByEmail(googleProfile.email);
 
   if (emailUser) {
     throw new ApiError(
       409,
-      'An account with this email already exists. Please sign in with your email and password'
-    )
+      "An account with this email already exists. Please sign in with your email and password"
+    );
   }
 
-  let name = googleProfile.name.trim().slice(0, 80)
+  let name = googleProfile.name.trim().slice(0, 80);
 
   if (!name) {
-    name = googleProfile.email.split('@')[0]
+    name = googleProfile.email.split("@")[0];
   }
 
   try {
     const user = await User.create({
       name,
       email: googleProfile.email,
-      googleId: googleProfile.googleId
-    })
+      googleId: googleProfile.googleId,
+    });
 
-    return user
+    return user;
   } catch (error) {
-    // 11000 = already saved. Two logins came at once and the other one won.
+    // 11000 = duplicate key — two Google logins raced; reload by googleId
     if (error.code !== 11000) {
-      throw error
+      throw error;
     }
 
-    const user = await User.findOne({ googleId: googleProfile.googleId })
+    const user = await User.findOne({ googleId: googleProfile.googleId });
 
     if (!user) {
-      throw new ApiError(409, 'An account with this email already exists')
+      throw new ApiError(409, "An account with this email already exists");
     }
 
-    return user
+    return user;
   }
-}
+};
 
-// Login or register using a Google ID token
+/**
+ * Login or register with a Google ID token.
+ * Gets: { credential }
+ * Returns: { accessToken, refreshToken, user }
+ */
 export const googleLoginUser = async ({ credential }) => {
-  const googleProfile = await verifyGoogleToken(credential)
+  // Step 1: verify token with Google
+  const googleProfile = await verifyGoogleToken(credential);
 
-  let user = await User.findOne({ googleId: googleProfile.googleId })
+  // Step 2: find existing Google user or create one
+  let user = await User.findOne({ googleId: googleProfile.googleId });
 
   if (!user) {
-    user = await createGoogleUser(googleProfile)
+    user = await createGoogleUser(googleProfile);
   }
 
-  if (user.status !== 'active') {
-    throw new ApiError(403, 'Your account is not active')
+  if (user.status !== "active") {
+    throw new ApiError(403, "Your account is not active");
   }
 
-  return completeLoginForUser(user)
-}
+  // Step 3: issue tokens
+  return completeLoginForUser(user);
+};
 
-// Rotates refresh token and extends the login window; detects token reuse
-export const refreshUserSession = async refreshToken => {
-  const tokenHash = hashRefreshToken(refreshToken)
+/**
+ * Rotates the refresh token and returns a new access token.
+ * Detects reuse outside the grace window and logs the user out everywhere.
+ *
+ * RISK: claim/revoke race + grace logic — keep behavior identical.
+ */
+export const refreshUserSession = async (refreshToken) => {
+  const tokenHash = hashRefreshToken(refreshToken);
 
+  // Step 1: find session by hash
   const oldSession = await Session.findOne({
-    refreshTokenHash: tokenHash
-  }).select('+refreshTokenHash')
+    refreshTokenHash: tokenHash,
+  }).select("+refreshTokenHash");
 
   if (!oldSession) {
-    throw new ApiError(401, 'Invalid refresh token')
+    throw new ApiError(401, "Invalid refresh token");
   }
 
-  // Already rotated (common with two open tabs)
+  // Step 2: already rotated (common with two open tabs)
   if (oldSession.revokedAt) {
-    const graceResponse = await tryGracePeriodRefresh(oldSession)
+    const graceResponse = await tryGracePeriodRefresh(oldSession);
 
     if (graceResponse) {
-      return graceResponse
+      return graceResponse;
     }
 
-    await revokeAllActiveSessionsForUser(oldSession.user)
-
-    throw new ApiError(401, 'Refresh token reuse detected. Please log in again')
+    await revokeAllActiveSessionsForUser(oldSession.user);
+    throw new ApiError(
+      401,
+      "Refresh token reuse detected. Please log in again"
+    );
   }
 
   if (oldSession.expiresAt <= new Date()) {
-    throw new ApiError(401, 'Refresh token has expired')
+    throw new ApiError(401, "Refresh token has expired");
   }
 
-  // Claim and revoke in one step so two requests cannot use the same token
+  // Step 3: claim and revoke in one update so two requests cannot both succeed
   const claimedSession = await Session.findOneAndUpdate(
     {
       _id: oldSession._id,
       revokedAt: null,
-      expiresAt: mongoose.trusted({ $gt: new Date() }) // $gt means "greater than"
+      expiresAt: mongoose.trusted({ $gt: new Date() }),
     },
     { $set: { revokedAt: new Date() } },
     { new: false }
-  )
+  );
 
   if (!claimedSession) {
     const sessionAfterRace = await Session.findById(oldSession._id).select(
-      'revokedAt replacedBy user'
-    )
+      "revokedAt replacedBy user"
+    );
 
-    const graceResponse = await tryGracePeriodRefresh(sessionAfterRace)
+    const graceResponse = await tryGracePeriodRefresh(sessionAfterRace);
 
     if (graceResponse) {
-      return graceResponse
+      return graceResponse;
     }
 
-    throw new ApiError(401, 'Refresh token is no longer valid')
+    throw new ApiError(401, "Refresh token is no longer valid");
   }
 
-  const tokenBundle = await issueTokensForUser(oldSession.user)
+  // Step 4: issue new tokens and link old session → new session
+  const tokenBundle = await issueTokensForUser(oldSession.user);
 
   await Session.findByIdAndUpdate(oldSession._id, {
-    $set: { replacedBy: tokenBundle.sessionId }
-  })
+    $set: { replacedBy: tokenBundle.sessionId },
+  });
 
-  return toLoginOrRefreshPayload(tokenBundle)
-}
+  return toLoginOrRefreshPayload(tokenBundle);
+};
 
-// Revokes the session tied to this refresh token (logout)
-export const logoutUser = async refreshToken => {
-  const tokenHash = hashRefreshToken(refreshToken)
+/**
+ * Revokes the session for this refresh token (logout on this device).
+ */
+export const logoutUser = async (refreshToken) => {
+  const tokenHash = hashRefreshToken(refreshToken);
 
   await Session.findOneAndUpdate(
     { refreshTokenHash: tokenHash, revokedAt: null },
     { $set: { revokedAt: new Date() } }
-  )
-}
+  );
+};

@@ -12,6 +12,8 @@ const router = Router()
 
 router.post('/', validate(createNewsletterSignupSchema), createNewsletterSignupController)
 router.get('/', authenticate, authorizeRoles('admin'), getAllNewsletterSignupsController)
+
+// Admin email templates + send — see email-template.routes.js
 router.use('/templates', authenticate, authorizeRoles('admin'), emailTemplateRouter)
 
 export default router

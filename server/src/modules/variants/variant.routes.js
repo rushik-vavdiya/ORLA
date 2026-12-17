@@ -31,6 +31,8 @@ const router = Router()
 
 router.use(authenticate, requireApprovedSeller)
 
+// --- CRUD ---
+
 router.post(
   '/',
   validate(createVariantSchema, 'body'),
@@ -42,6 +44,8 @@ router.get(
   validate(getVariantsQuerySchema, 'query'),
   getVariantsController
 )
+
+// --- Color-wide images (all sizes of one color share the same photos) ---
 
 // Photos shared by every variant of one color. Registered before "/:variantId"
 // so "color-images" is not read as a variant id.
@@ -58,6 +62,8 @@ router.delete(
   validate(colorImageDeleteQuerySchema, 'query'),
   deleteColorImageController
 )
+
+// --- Single variant ---
 
 router.get(
   '/:variantId',
@@ -77,6 +83,8 @@ router.delete(
   validate(variantIdSchema, 'params'),
   deleteVariantController
 )
+
+// --- Per-variant images ---
 
 router.post(
   '/:variantId/images',

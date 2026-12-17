@@ -11,6 +11,14 @@ import SellerReview from '../seller-reviews/seller-review.model.js'
 import { getSellerReviewSummary } from '../seller-reviews/seller-review.service.js'
 import { ApiError } from '../../utils/ApiError.js'
 
+/**
+ * Product catalogue + seller product CRUD.
+ *
+ * Heavy list/filter/featured aggregations below are intentionally left as-is
+ * so sort order, rating math, and card shapes stay identical for the frontend.
+ * Prefer comments over rewriting pipeline stages.
+ */
+
 const PRODUCT_STATUSES = ['draft', 'active', 'archived']
 const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
 const PRODUCT_PAGE_SELLER_FIELDS =
@@ -202,23 +210,47 @@ const stockCondition = async (sellerId, level) => {
   ]
 }
 
-// Paginated seller catalog with optional title search and stock filter (low / out).
-// stockSummary counts the low and out-of-stock products for the filter buttons.
-export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search, stock }) => {
+/**
+ * Builds the seller catalog base filter (seller + optional title search).
+ */
+const buildSellerCatalogBaseFilter = (sellerId, search) => {
   const base = { seller: sellerId }
 
   if (search) {
     base.title = new RegExp(escapeRegex(search), 'i')
   }
 
+  return base
+}
+
+/**
+ * Applies low/out stock $or onto a copy of the base filter when requested.
+ */
+const applySellerStockFilter = (baseFilter, stock, lowCondition, outCondition) => {
+  const filter = { ...baseFilter }
+
+  if (stock === 'low') {
+    filter.$or = lowCondition
+  }
+
+  if (stock === 'out') {
+    filter.$or = outCondition
+  }
+
+  return filter
+}
+
+// Paginated seller catalog with optional title search and stock filter (low / out).
+// stockSummary counts the low and out-of-stock products for the filter buttons.
+export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search, stock }) => {
+  const baseFilter = buildSellerCatalogBaseFilter(sellerId, search)
+
   const [lowCondition, outCondition] = await Promise.all([
     stockCondition(sellerId, 'low'),
     stockCondition(sellerId, 'out')
   ])
 
-  const filter = { ...base }
-  if (stock === 'low') filter.$or = lowCondition
-  if (stock === 'out') filter.$or = outCondition
+  const filter = applySellerStockFilter(baseFilter, stock, lowCondition, outCondition)
 
   const [products, totalProducts, low, out] = await Promise.all([
     Product.find(filter)
@@ -229,8 +261,8 @@ export const getSellerProducts = async ({ sellerId, page = 1, limit = 10, search
       .limit(limit)
       .lean(),
     Product.countDocuments(filter),
-    Product.countDocuments({ ...base, $or: lowCondition }),
-    Product.countDocuments({ ...base, $or: outCondition })
+    Product.countDocuments({ ...baseFilter, $or: lowCondition }),
+    Product.countDocuments({ ...baseFilter, $or: outCondition })
   ])
 
   return {
@@ -585,39 +617,147 @@ const findNewestProductPerSeller = async (categoryIds, excludeProductIds = []) =
   return rows
 }
 
+/**
+ * Interleaves women/men newest-per-seller rows into card picks.
+ * Same order as before: women[i], then men[i], for each index.
+ */
+const buildAlternatingAudiencePicks = (womenRows, menRows) => {
+  const productPicks = []
+  const maxRowCount = Math.max(womenRows.length, menRows.length)
+
+  for (let index = 0; index < maxRowCount; index++) {
+    if (womenRows[index]) {
+      productPicks.push({
+        id: womenRows[index].productId,
+        extra: { audience: 'Women' }
+      })
+    }
+
+    if (menRows[index]) {
+      productPicks.push({
+        id: menRows[index].productId,
+        extra: { audience: 'Men' }
+      })
+    }
+  }
+
+  return productPicks
+}
+
+/**
+ * Reloads men rows excluding women's product ids when the two lists overlap.
+ */
+const resolveMenRowsWithoutWomenOverlap = async (
+  menRows,
+  womenRows,
+  menCategoryIds
+) => {
+  const womenProductIds = new Set(
+    womenRows.map(row => String(row.productId))
+  )
+  const hasOverlapWithWomen = menRows.some(row =>
+    womenProductIds.has(String(row.productId))
+  )
+
+  if (!hasOverlapWithWomen) {
+    return menRows
+  }
+
+  const excludeProductIds = womenRows.map(row => row.productId)
+  return findNewestProductPerSeller(menCategoryIds, excludeProductIds)
+}
+
 // Alternating women and men newest-per-store products for the home row.
 export const getFeaturedProducts = async () => {
   const categories = await Category.find().select('path').lean()
   const womenCategoryIds = collectCategoryTreeIds(categories, 'women')
   const menCategoryIds = collectCategoryTreeIds(categories, 'men')
 
-  let [womenRows, menRows] = await Promise.all([
+  const [womenRows, initialMenRows] = await Promise.all([
     findNewestProductPerSeller(womenCategoryIds),
     findNewestProductPerSeller(menCategoryIds)
   ])
 
-  const womenProductIds = new Set(womenRows.map(row => String(row.productId)))
-  const hasOverlapWithWomen = menRows.some(row => womenProductIds.has(String(row.productId)))
+  const menRows = await resolveMenRowsWithoutWomenOverlap(
+    initialMenRows,
+    womenRows,
+    menCategoryIds
+  )
 
-  if (hasOverlapWithWomen) {
-    const excludeProductIds = womenRows.map(row => row.productId)
-    menRows = await findNewestProductPerSeller(menCategoryIds, excludeProductIds)
-  }
-
-  const productPicks = []
-  const maxRowCount = Math.max(womenRows.length, menRows.length)
-
-  for (let i = 0; i < maxRowCount; i++) {
-    if (womenRows[i]) {
-      productPicks.push({ id: womenRows[i].productId, extra: { audience: 'Women' } })
-    }
-
-    if (menRows[i]) {
-      productPicks.push({ id: menRows[i].productId, extra: { audience: 'Men' } })
-    }
-  }
-
+  const productPicks = buildAlternatingAudiencePicks(womenRows, menRows)
   return fetchProductCardsInOrder(productPicks)
+}
+
+/**
+ * Scores one active product for best-seller ranking (same rules as before).
+ * Skips products without seller or http(s) photo.
+ */
+const buildBestSellerRankRow = (product, soldByProductId, ratingByProductId) => {
+  const firstImage = product.images && product.images[0]
+  const hasPhoto = firstImage && /^https?:/.test(firstImage.url)
+
+  if (!product.seller || !hasPhoto) {
+    return null
+  }
+
+  const soldRow = soldByProductId.get(String(product._id))
+  const ratingRow = ratingByProductId.get(String(product._id))
+
+  let unitsSold = 0
+  let reviewCount = 0
+  let ratingScore = 0
+
+  if (soldRow) {
+    unitsSold = soldRow.units
+  }
+
+  if (ratingRow) {
+    reviewCount = ratingRow.count
+  }
+
+  if (reviewCount >= MIN_REVIEWS_TO_RANK) {
+    ratingScore = Math.round(ratingRow.average * 10) / 10
+  }
+
+  return {
+    id: product._id,
+    seller: String(product.seller),
+    units: unitsSold,
+    reviewCount,
+    score: ratingScore
+  }
+}
+
+/** Sort: higher score, then units, then review count. */
+const compareBestSellerRankRows = (left, right) => {
+  return (
+    right.score - left.score ||
+    right.units - left.units ||
+    right.reviewCount - left.reviewCount
+  )
+}
+
+/**
+ * Picks at most one product per seller, up to limit, from ranked rows.
+ */
+const pickBestSellerProductPicks = (rankedProducts, limit) => {
+  const usedSellerIds = new Set()
+  const productPicks = []
+
+  for (const ranked of rankedProducts) {
+    if (usedSellerIds.has(ranked.seller)) {
+      continue
+    }
+
+    usedSellerIds.add(ranked.seller)
+    productPicks.push({ id: ranked.id, extra: { unitsSold: ranked.units } })
+
+    if (productPicks.length === limit) {
+      break
+    }
+  }
+
+  return productPicks
 }
 
 // Best product per store by rating, units sold, and review count.
@@ -638,62 +778,20 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
   const rankedProducts = []
 
   for (const product of activeProducts) {
-    const firstImage = product.images && product.images[0]
-    const hasPhoto = firstImage && /^https?:/.test(firstImage.url)
+    const rankRow = buildBestSellerRankRow(
+      product,
+      soldByProductId,
+      ratingByProductId
+    )
 
-    if (!product.seller || !hasPhoto) {
-      continue
-    }
-
-    const soldRow = soldByProductId.get(String(product._id))
-    const ratingRow = ratingByProductId.get(String(product._id))
-
-    let unitsSold = 0
-    let reviewCount = 0
-    let ratingScore = 0
-
-    if (soldRow) {
-      unitsSold = soldRow.units
-    }
-
-    if (ratingRow) {
-      reviewCount = ratingRow.count
-    }
-
-    if (reviewCount >= MIN_REVIEWS_TO_RANK) {
-      ratingScore = Math.round(ratingRow.average * 10) / 10
-    }
-
-    rankedProducts.push({
-      id: product._id,
-      seller: String(product.seller),
-      units: unitsSold,
-      reviewCount,
-      score: ratingScore
-    })
-  }
-
-  rankedProducts.sort(
-    (left, right) =>
-      right.score - left.score || right.units - left.units || right.reviewCount - left.reviewCount
-  )
-
-  const usedSellerIds = new Set()
-  const productPicks = []
-
-  for (const ranked of rankedProducts) {
-    if (usedSellerIds.has(ranked.seller)) {
-      continue
-    }
-
-    usedSellerIds.add(ranked.seller)
-    productPicks.push({ id: ranked.id, extra: { unitsSold: ranked.units } })
-
-    if (productPicks.length === limit) {
-      break
+    if (rankRow) {
+      rankedProducts.push(rankRow)
     }
   }
 
+  rankedProducts.sort(compareBestSellerRankRows)
+
+  const productPicks = pickBestSellerProductPicks(rankedProducts, limit)
   return fetchProductCardsInOrder(productPicks)
 }
 
@@ -913,40 +1011,11 @@ const fetchProductsSortedByField = async (filter, page, limit, sortBy, order) =>
   return { products, total }
 }
 
-// Public shop listing with filters, sorting, variants, ratings, and pagination.
-export const getAllProducts = async ({
-  page = 1,
-  limit = 10,
-  category,
-  categories = [],
-  search,
-  seller,
-  minPrice,
-  maxPrice,
-  inStock,
-  sortBy = 'publishedAt',
-  order = 'desc'
-}) => {
-  const filter = await buildProductListFilter({
-    category,
-    categories,
-    search,
-    seller,
-    minPrice,
-    maxPrice,
-    inStock
-  })
-
-  let result
-
-  if (sortBy === 'rating') {
-    result = await fetchProductsSortedByRating(filter, page, limit)
-  } else {
-    result = await fetchProductsSortedByField(filter, page, limit, sortBy, order)
-  }
-
-  const products = result.products
-
+/**
+ * Populates seller/categories, attaches card images + variants + ratings.
+ * Same shape as the previous inline getAllProducts ending.
+ */
+const buildCatalogProductCards = async products => {
   const [, variantLists] = await Promise.all([
     Product.populate(products, [
       { path: 'seller', select: SELLER_FIELDS, options: { lean: true } },
@@ -970,8 +1039,48 @@ export const getAllProducts = async ({
     })
   }
 
+  return attachRatingsToProducts(cards)
+}
+
+// Public shop listing with filters, sorting, variants, ratings, and pagination.
+export const getAllProducts = async ({
+  page = 1,
+  limit = 10,
+  category,
+  categories = [],
+  search,
+  seller,
+  minPrice,
+  maxPrice,
+  inStock,
+  sortBy = 'publishedAt',
+  order = 'desc'
+}) => {
+  // Step 1: build Mongo filter from query options
+  const filter = await buildProductListFilter({
+    category,
+    categories,
+    search,
+    seller,
+    minPrice,
+    maxPrice,
+    inStock
+  })
+
+  // Step 2: sort page of products (rating uses weighted score path)
+  let result
+
+  if (sortBy === 'rating') {
+    result = await fetchProductsSortedByRating(filter, page, limit)
+  } else {
+    result = await fetchProductsSortedByField(filter, page, limit, sortBy, order)
+  }
+
+  // Step 3: attach seller/category, card images, variants, ratings
+  const cards = await buildCatalogProductCards(result.products)
+
   return {
-    products: await attachRatingsToProducts(cards),
+    products: cards,
     pagination: buildPagination(page, limit, result.total)
   }
 }

@@ -1,11 +1,15 @@
-import pino from 'pino';
-import { env } from './env.js';
+import pino from "pino";
 import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
-
+import { env } from "./env.js";
 
 const isDevelopment = env.NODE_ENV === "development";
 
+/**
+ * App-wide pino logger.
+ * In development it pretty-prints; in production it writes JSON.
+ * Sensitive fields (password, tokens, cookies) are redacted.
+ */
 export const logger = pino({
   level: isDevelopment ? "debug" : "info",
 
@@ -40,15 +44,15 @@ export const logger = pino({
   }),
 });
 
-
+/**
+ * Express middleware that logs every HTTP request and sets X-Request-ID.
+ */
 export const requestLogger = pinoHttp({
   logger,
 
   genReqId: (req, res) => {
     const requestId = randomUUID();
-
     res.setHeader("X-Request-ID", requestId);
-
     return requestId;
   },
 

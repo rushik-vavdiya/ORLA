@@ -1,53 +1,51 @@
-
 import helmet from "helmet";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
-
 import { env } from "./env.js";
 
-// Helmet security headers
+// ----- Named constants (same values as before) -----
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const GLOBAL_API_RATE_LIMIT = 1000000;
+const AUTH_RATE_LIMIT = 30;
+
+/**
+ * Security HTTP headers (Helmet).
+ */
 export const helmetMiddleware = helmet();
 
-// CORS configuration
+// Only the configured frontend origin may send credentialed requests
 const allowedOrigins = [new URL(env.FRONTEND_URL).origin];
 
+/**
+ * CORS: allows the frontend origin with cookies (credentials: true).
+ */
 export const corsMiddleware = cors({
   origin: (origin, callback) => {
+    // Step 1: no Origin header (same-origin / tools) → allow
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
+    // Step 2: unknown origin → deny (browser blocks the response)
     return callback(null, false);
   },
 
   credentials: true,
 
-  methods: [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "OPTIONS",
-  ],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Request-ID",
-  ],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID"],
 
   optionsSuccessStatus: 204,
 });
 
-// Global API rate limiter
+/**
+ * Global API rate limiter (all routes except /health).
+ */
 export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-
-  limit: 1000000,
-
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: GLOBAL_API_RATE_LIMIT,
   standardHeaders: "draft-8",
-
   legacyHeaders: false,
 
   skip: (req) => req.path === "/health",
@@ -69,16 +67,14 @@ export const apiLimiter = rateLimit({
   },
 });
 
-// Authentication-specific rate limiter
+/**
+ * Stricter rate limiter for login / Google / refresh (failed attempts only).
+ */
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-
-  limit: 30,
-
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: AUTH_RATE_LIMIT,
   standardHeaders: "draft-8",
-
   legacyHeaders: false,
-
   skipSuccessfulRequests: true,
 
   handler: (req, res) => {

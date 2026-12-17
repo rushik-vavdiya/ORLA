@@ -3,6 +3,7 @@ import Seller from '../seller/seller.model.js'
 import DeliveryAssignment from '../delivery/assignment.model.js'
 import DeliveryPartner from '../delivery/delivery.model.js'
 import { areaRoom, sendLive } from '../../config/socket.js'
+import { logger } from '../../config/logger.js'
 import Order from './order.model.js'
 
 // Call this AFTER an order was saved. It tells everyone who looks at the order:
@@ -22,13 +23,9 @@ export const announceOrder = async order => {
 
     sendLive('admins', message)
 
-    const sellerIds = []
-
-    for (const item of order.items || []) {
-      if (!sellerIds.includes(String(item.seller))) {
-        sellerIds.push(String(item.seller))
-      }
-    }
+    const sellerIds = [
+      ...new Set((order.items || []).map(item => String(item.seller)))
+    ]
 
     const sellers = await Seller.find({ _id: mongoose.trusted({ $in: sellerIds }) })
       .select('user')
@@ -55,7 +52,7 @@ export const announceOrder = async order => {
       if (partner?.user) sendLive(`user:${partner.user}`, message)
     }
   } catch (error) {
-    console.error('Live update failed:', error.message)
+    logger.error({ err: error }, 'Live update failed')
   }
 }
 

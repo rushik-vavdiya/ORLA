@@ -10,7 +10,7 @@ const BestSeller = () => {
   const swiper = useSwiper()
   const [state, setState] = useState({ loading: true, products: [], error: '' })
   const { loading, products: bestSellers, error } = state
-  const showSliderSkeleton = loading || !swiper
+  const showSliderSkeleton = loading
 
   useEffect(() => {
     let isCurrent = true
@@ -110,6 +110,20 @@ const BestSeller = () => {
         <Container>
           <p className='py-10 text-center text-ink-soft'>No products found.</p>
         </Container>
+      ) : !swiper ? (
+        <div
+          aria-label='Bestselling products'
+          className='flex gap-6 overflow-x-auto px-[clamp(20px,4vw,56px)] min-[1700px]:px-[calc((100vw_-_1700px)/2_+_56px)]'
+        >
+          {bestSellers.map((product, index) => (
+            <div
+              key={product._id || product.id || product.slug}
+              className='w-[clamp(250px,24vw,340px)] shrink-0 max-[600px]:w-[72vw]'
+            >
+              <ProductCard product={product} rank={index + 1} />
+            </div>
+          ))}
+        </div>
       ) : (
         <>
           <swiper.Swiper

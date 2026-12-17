@@ -2,34 +2,30 @@ import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import {
+  FiAlertCircle,
   FiArrowRight,
   FiBriefcase,
   FiCheck,
-  FiCheckCircle,
-  FiCreditCard,
+  FiChevronDown,
   FiHome,
   FiLock,
   FiMapPin,
+  FiPlus,
+  FiRotateCcw,
+  FiShield,
   FiShoppingBag,
   FiTruck
 } from 'react-icons/fi'
-import {
-  FaCcAmex,
-  FaCcApplePay,
-  FaCcMastercard,
-  FaCcPaypal,
-  FaCcVisa,
-  FaGooglePay
-} from 'react-icons/fa6'
+import { FaCcAmex, FaCcMastercard, FaCcVisa } from 'react-icons/fa6'
 import AnnouncementBar from '../../components/layout/AnnouncementBar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
 import Navbar from '../../components/layout/Navbar.jsx'
 import Container from '../../components/common/Container.jsx'
+import AddressForm from '../../components/account/AddressForm.jsx'
 import { formatPrice } from '@shared/utils/formatPrice.js'
-import {
-  ESTIMATED_DELIVERY_DAYS,
-  formatEstimatedDelivery
-} from '@shared/utils/delivery.js'
+import useCurrency from '@shared/utils/useCurrency.js'
+import { formatEstimatedDelivery } from '@shared/utils/delivery.js'
+import { getSwatchColor, isLightColor } from '@shared/utils/colorSwatch.js'
 import { getAddressesThunk } from '@shared/redux/thunks/address.thunk.js'
 import { getCartThunk } from '@shared/redux/thunks/cart.thunk.js'
 import { createOrderThunk } from '@shared/redux/thunks/orders.thunk.js'
@@ -37,118 +33,212 @@ import { setPlacedOrder } from '@shared/redux/slices/orders.slice.js'
 import { resizedImage } from '@shared/utils/image.js'
 import { payCheckoutWithRazorpay } from '@shared/utils/payOrder.js'
 
-const SHIPPING_FEE_PAISE = 6000 // ₹60
+const SHIPPING_FEE_PAISE = 6000 // ₹60, the same as the server charges
+const ADDRESSES_SHOWN = 3
 
 const labelIcons = { home: FiHome, work: FiBriefcase, other: FiMapPin }
 
-const PAYMENT_ICONS = [FaCcVisa, FaCcMastercard, FaCcAmex, FaCcPaypal, FaCcApplePay, FaGooglePay]
+const cardClass = 'overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(23,22,20,0.04)]'
 
-// Looks only: the three checkout steps, derived from the page state
+// Bag → Checkout → Done
 const Steps = ({ placed }) => {
   const steps = [
     { label: 'Bag', done: true },
-    { label: 'Delivery & review', done: placed, current: !placed },
-    { label: 'Confirmation', done: placed }
+    { label: 'Checkout', done: placed, current: !placed },
+    { label: 'Done', done: placed }
   ]
 
   return (
-    <ol className='mt-6 flex w-full max-w-xl items-start text-xs sm:items-center'>
+    <ol className='flex items-center gap-2 text-xs sm:gap-3'>
       {steps.map((step, index) => (
-        <li key={step.label} className={`flex items-start sm:items-center ${index < steps.length - 1 ? 'flex-1' : ''}`}>
-          <span className='flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3'>
+        <li key={step.label} className='flex items-center gap-2 sm:gap-3'>
+          <span className='flex items-center gap-2'>
             <span
-              className={`grid size-8 shrink-0 place-items-center rounded-full text-[12px] font-semibold transition-colors ${
-                step.done
-                  ? 'bg-ink text-ivory'
-                  : step.current
-                    ? 'bg-clay text-white ring-4 ring-clay/20'
-                    : 'border border-line bg-white text-ink-soft'
+              className={`grid size-6 place-items-center rounded-full text-[11px] font-semibold ${
+                step.done ? 'bg-ink text-ivory' : step.current ? 'bg-clay text-white ring-4 ring-clay/15' : 'border border-line bg-white text-ink-soft'
               }`}
             >
-              {step.done ? <FiCheck aria-hidden='true' className='size-4' /> : index + 1}
+              {step.done ? <FiCheck aria-hidden='true' className='size-3.5' /> : index + 1}
             </span>
-            <span className={`leading-tight ${step.done || step.current ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
-              {step.label}
-            </span>
+            <span className={step.done || step.current ? 'font-semibold text-ink' : 'text-ink-soft'}>{step.label}</span>
           </span>
-          {index < steps.length - 1 && (
-            <span
-              aria-hidden='true'
-              className={`mx-3 mt-4 h-px flex-1 sm:mx-4 sm:mt-0 ${step.done ? 'bg-ink' : 'bg-line'}`}
-            />
-          )}
+          {index < steps.length - 1 && <span aria-hidden='true' className={`h-px w-6 sm:w-12 ${step.done ? 'bg-ink' : 'bg-line'}`} />}
         </li>
       ))}
     </ol>
   )
 }
 
-const SectionHead = ({ id, number, title, children }) => (
-  <div className='flex items-center justify-between gap-4 border-b border-line px-5 py-4 sm:px-7 sm:py-5'>
-    <div className='flex items-center gap-3'>
-      <span className='grid size-7 place-items-center rounded-full bg-ink text-[12px] font-semibold text-ivory'>
-        {number}
-      </span>
-      <h2 id={id} className='font-display text-lg font-semibold tracking-[-0.02em] sm:text-xl'>
-        {title}
+// One step of the checkout. All steps sit in one panel, split by thin lines.
+const Step = ({ id, number, title, action, children }) => (
+  <section aria-labelledby={id} className='px-5 py-6 sm:px-8 sm:py-7'>
+    <div className='mb-4 flex items-center justify-between gap-4'>
+      <h2 id={id} className='flex items-center gap-3'>
+        <span className='grid size-6 place-items-center rounded-full border border-ink/20 text-[11px] font-semibold tabular-nums text-ink-soft'>{number}</span>
+        <span className='text-[12px] font-semibold uppercase tracking-[0.16em]'>{title}</span>
       </h2>
+      {action}
     </div>
     {children}
-  </div>
+  </section>
 )
 
-// Full details of one cart line, using only what the cart API already returns
-const ProductLine = ({ item }) => {
-  const productPath = `/products/${item.slug}`
-  const lowStock = item.trackInventory && item.stockQuantity <= 5
+// Small round radio mark, filled in clay when picked
+const RadioMark = ({ checked }) => (
+  <span
+    aria-hidden='true'
+    className={`grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors ${checked ? 'border-clay bg-clay' : 'border-ink/30 bg-white'}`}
+  >
+    {checked && <span className='size-1.5 rounded-full bg-white' />}
+  </span>
+)
+
+// The rows of one choice share a single border, like a list
+const groupClass = 'overflow-hidden rounded-xl border border-line divide-y divide-line'
+
+const optionClass = selected =>
+  `relative flex cursor-pointer gap-3.5 px-4 py-4 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-clay ${
+    selected ? 'bg-clay/[0.05]' : 'bg-white hover:bg-ivory/60'
+  }`
+
+// Thin clay bar on the left of the picked row
+const PickedBar = ({ show }) => (show ? <span aria-hidden='true' className='absolute inset-y-0 left-0 w-[3px] bg-clay' /> : null)
+
+// "Chalk/10" -> color dot + "Chalk · 10"
+const VariantLine = ({ name }) => {
+  if (!name) return null
+  const parts = name.split('/').map(part => part.trim()).filter(Boolean)
+  const swatch = parts.length > 1 ? getSwatchColor(parts[0]) : null
 
   return (
-    <li className='flex gap-4 py-5 first:pt-0 last:pb-0 sm:gap-6'>
-      <Link to={productPath} className='block h-28 w-22 shrink-0 overflow-hidden rounded-lg bg-stone/50 sm:h-40 sm:w-32'>
-        {item.image && <img src={resizedImage(item.image, 240)} alt={item.title} loading='lazy' className='size-full object-cover' />}
+    <p className='mt-0.5 flex items-center gap-1.5 text-xs text-ink-soft'>
+      {swatch && (
+        <span
+          aria-hidden='true'
+          style={{ backgroundColor: swatch }}
+          className={`size-2.5 shrink-0 rounded-full ${isLightColor(swatch) ? 'border border-line' : ''}`}
+        />
+      )}
+      <span className='truncate'>{parts.join(' · ')}</span>
+    </p>
+  )
+}
+
+// One bag line in the summary: photo with quantity, name, option and price
+const SummaryItem = ({ item }) => {
+  const lowStock = item.trackInventory && item.available && item.stockQuantity <= 5
+
+  return (
+    <li className='flex gap-3.5 py-3.5 first:pt-0 last:pb-0'>
+      <Link to={`/products/${item.slug}`} className='relative block h-20 w-16 shrink-0 rounded-lg bg-stone/50'>
+        {item.image && (
+          <img src={resizedImage(item.image, 160)} alt={item.title} loading='lazy' className='size-full rounded-lg object-cover' />
+        )}
+        <span className='absolute -right-2 -top-2 grid min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold leading-5 text-ivory'>
+          {item.quantity}
+        </span>
       </Link>
-      <div className='flex min-w-0 flex-1 flex-col'>
-        <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4'>
-          <h3 className='text-[15px] font-semibold leading-snug sm:text-base'>
-            <Link to={productPath} className='transition-colors hover:text-clay'>{item.title}</Link>
-          </h3>
-          <strong className='shrink-0 text-base tabular-nums'>
-            {formatPrice((item.pricePaise * item.quantity) / 100)}
-          </strong>
+      <div className='min-w-0 flex-1'>
+        <div className='flex items-start justify-between gap-3'>
+          <Link to={`/products/${item.slug}`} className='line-clamp-2 text-sm font-semibold leading-snug transition-colors hover:text-clay'>
+            {item.title}
+          </Link>
+          <span className='shrink-0 text-sm font-semibold tabular-nums'>{formatPrice((item.pricePaise * item.quantity) / 100)}</span>
         </div>
-
-        <dl className='mt-2 grid gap-1 text-xs text-ink-soft sm:text-[13px]'>
-          {item.name && (
-            <div className='flex gap-2'><dt>Option:</dt><dd className='font-medium text-ink'>{item.name}</dd></div>
-          )}
-          {item.sku && (
-            <div className='flex gap-2'><dt>SKU:</dt><dd className='break-all'>{item.sku}</dd></div>
-          )}
-          <div className='flex gap-2'><dt>Unit price:</dt><dd className='tabular-nums'>{formatPrice(item.pricePaise / 100)}</dd></div>
-          <div className='flex gap-2'><dt>Quantity:</dt><dd className='font-medium tabular-nums text-ink'>{item.quantity}</dd></div>
-        </dl>
-
-        <p className={`mt-3 inline-flex items-center gap-2 text-xs font-semibold ${!item.available ? 'text-bad' : lowStock ? 'text-warn' : 'text-ok'}`}>
-          <span aria-hidden='true' className='size-1.5 rounded-full bg-current' />
-          {!item.available
-            ? 'Not enough stock for this quantity'
-            : lowStock ? `Only ${item.stockQuantity} left` : 'In stock'}
-        </p>
+        <VariantLine name={item.name} />
+        {item.quantity > 1 && (
+          <p className='mt-0.5 text-xs tabular-nums text-ink-soft'>{formatPrice(item.pricePaise / 100)} each</p>
+        )}
+        {!item.available ? (
+          <p className='mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-bad'>
+            <FiAlertCircle aria-hidden='true' className='size-3.5' />
+            {item.stockQuantity > 0 ? `Only ${item.stockQuantity} left. Lower the quantity in your bag.` : 'Sold out. Remove it from your bag.'}
+          </p>
+        ) : lowStock ? (
+          <p className='mt-1.5 text-xs font-semibold text-warn'>Only {item.stockQuantity} left</p>
+        ) : null}
       </div>
     </li>
   )
 }
 
+// Shown after the order is placed, in place of the checkout form
+const Confirmation = ({ order, address, userName }) => {
+  const paidOnline = order.paymentMethod === 'razorpay' || order.paymentStatus === 'paid'
+  const shipTo = order.shippingAddress || address
+  const firstName = (userName || '').split(' ')[0]
+
+  return (
+    <section role='status' className={`${cardClass} mx-auto w-full max-w-2xl text-center`}>
+      <div className='px-6 pb-8 pt-10 sm:px-10'>
+        <span className='mx-auto grid size-16 place-items-center rounded-full bg-ok/10 ring-8 ring-ok/5'>
+          <FiCheck aria-hidden='true' className='size-8 text-ok' strokeWidth={2.5} />
+        </span>
+        <h2 className='mt-6 font-display text-[clamp(26px,3.4vw,38px)] font-semibold leading-tight tracking-[-0.03em]'>
+          Thank you{firstName ? `, ${firstName}` : ''}!
+        </h2>
+        <p className='mt-2 text-sm text-ink-soft'>
+          Order <strong className='font-semibold text-ink'>{order.orderNumber}</strong> is confirmed.
+        </p>
+      </div>
+
+      <dl className='grid border-t border-line text-left sm:grid-cols-3'>
+        <div className='border-b border-line px-6 py-4 sm:border-b-0 sm:border-r'>
+          <dt className='text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Payment</dt>
+          <dd className='mt-1 text-sm font-semibold'>{paidOnline ? 'Paid online' : 'Cash on delivery'}</dd>
+          {order.totalPaise != null && (
+            <dd className='text-xs text-ink-soft'>
+              {paidOnline ? 'Received' : 'Pay'} {formatPrice(order.totalPaise / 100, 'INR')}
+            </dd>
+          )}
+        </div>
+        <div className='border-b border-line px-6 py-4 sm:border-b-0 sm:border-r'>
+          <dt className='text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Delivering to</dt>
+          <dd className='mt-1 truncate text-sm font-semibold'>{shipTo?.fullName || '—'}</dd>
+          {shipTo && <dd className='truncate text-xs text-ink-soft'>{shipTo.city}, {shipTo.postalCode}</dd>}
+        </div>
+        <div className='px-6 py-4'>
+          <dt className='text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Arrives by</dt>
+          <dd className='mt-1 text-sm font-semibold'>{formatEstimatedDelivery()}</dd>
+          <dd className='text-xs text-ink-soft'>Standard delivery</dd>
+        </div>
+      </dl>
+
+      <div className='flex flex-col gap-3 border-t border-line bg-ivory/50 px-6 py-5 sm:flex-row sm:justify-center'>
+        <Link
+          to={order._id ? `/profile/orders/${order._id}` : '/profile/orders'}
+          className='inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-7 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+        >
+          View order
+          <FiArrowRight aria-hidden='true' className='size-4' />
+        </Link>
+        <Link
+          to='/collection'
+          className='inline-flex min-h-12 items-center justify-center rounded-full border border-ink px-7 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-ink hover:text-ivory'
+        >
+          Continue shopping
+        </Link>
+      </div>
+    </section>
+  )
+}
+
 const PlaceOrder = () => {
   const dispatch = useDispatch()
+  const currency = useCurrency()
   const user = useSelector(state => state.auth.user)
   const { items: cartItems, subtotalPaise, loading: cartLoading, error: cartError } =
     useSelector(state => state.cart)
   const { items: addresses, loading: addressLoading, error: addressError } =
     useSelector(state => state.address)
-  const { order, loading: orderLoading, error: orderError } =
-    useSelector(state => state.orders)
-  const [selectedAddressId, setSelectedAddressId] = useState('')
+  const orderLoading = useSelector(state => state.orders.loading)
+  // Only the order placed during this visit. The shared store also holds the last
+  // order placed or opened elsewhere, which must not show up as "just placed".
+  const [order, setOrder] = useState(null)
+  const [pickedAddressId, setSelectedAddressId] = useState('')
+  const [showAllAddresses, setShowAllAddresses] = useState(false)
+  // Ids of the addresses that existed when the form opened, to spot the new one
+  const [addingFrom, setAddingFrom] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState('cod') // cod | razorpay
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -158,15 +248,21 @@ const PlaceOrder = () => {
     dispatch(getCartThunk())
   }, [dispatch])
 
-  useEffect(() => {
-    if (selectedAddressId) return
+  // The address the shopper picked, else their default (or first) one
+  const selectedAddressId = addresses.some(address => address._id === pickedAddressId)
+    ? pickedAddressId
+    : (addresses.find(address => address.isDefault) || addresses[0])?._id || ''
 
-    const defaultAddress = addresses.find(address => address.isDefault) || addresses[0]
-    if (defaultAddress) setSelectedAddressId(defaultAddress._id)
-  }, [addresses, selectedAddressId])
+  const openAddressForm = () => setAddingFrom(addresses.map(address => address._id))
 
-  const handleSubmit = async event => {
-    event.preventDefault()
+  // Saved: close the form and deliver to the address just added
+  const handleAddressSaved = freshList => {
+    const added = (freshList || []).find(address => !addingFrom?.includes(address._id))
+    if (added) setSelectedAddressId(added._id)
+    setAddingFrom(null)
+  }
+
+  const handleSubmit = async () => {
     if (!selectedAddressId || cartItems.length === 0 || submitting) return
 
     setSubmitting(true)
@@ -181,6 +277,7 @@ const PlaceOrder = () => {
           setSubmitError(result.payload || 'Could not place order')
           return
         }
+        setOrder(result.payload)
         dispatch(getCartThunk())
         return
       }
@@ -190,7 +287,10 @@ const PlaceOrder = () => {
         name: user?.name,
         email: user?.email
       })
-      if (result?.order) dispatch(setPlacedOrder(result.order))
+      if (result?.order) {
+        dispatch(setPlacedOrder(result.order))
+        setOrder(result.order)
+      }
       await dispatch(getCartThunk())
     } catch (requestError) {
       if (requestError.message !== 'Payment cancelled') {
@@ -206,88 +306,65 @@ const PlaceOrder = () => {
   }
 
   const loading = cartLoading || addressLoading
-  const total = formatPrice((subtotalPaise + SHIPPING_FEE_PAISE) / 100)
-  const placeDisabled = submitting || orderLoading || !selectedAddressId
+  const totalPaise = subtotalPaise + SHIPPING_FEE_PAISE
+  const total = formatPrice(totalPaise / 100)
+  // Razorpay and cash on delivery are always in rupees
+  const totalInRupees = formatPrice(totalPaise / 100, 'INR')
   const totalUnits = cartItems.reduce((sum, item) => sum + item.quantity, 0)
+  const unavailable = cartItems.some(item => !item.available)
   const selectedAddress = addresses.find(address => address._id === selectedAddressId)
-  const confirmLabel =
-    paymentMethod === 'cod'
-      ? submitting || orderLoading
-        ? 'Placing order…'
-        : 'Place COD order'
-      : submitting
-        ? 'Opening Razorpay…'
-        : 'Pay online'
+  const placeDisabled = submitting || orderLoading || !selectedAddressId || unavailable
+
+  // The selected address always stays in view, even when the list is folded
+  const shownAddresses = showAllAddresses
+    ? addresses
+    : addresses.filter((address, index) => index < ADDRESSES_SHOWN || address._id === selectedAddressId)
+
+  const buttonLabel = submitting || orderLoading
+    ? paymentMethod === 'cod' ? 'Placing order…' : 'Opening secure payment…'
+    : paymentMethod === 'cod' ? `Place order · ${total}` : `Pay ${total}`
+
+  const error = cartError || addressError || submitError
 
   return (
     <>
       <AnnouncementBar />
       <Navbar />
-      <main id='main' className='min-h-[70vh] bg-ivory pb-28 lg:pb-24'>
+      <main id='main' className='min-h-[70vh] bg-ivory pb-32 lg:pb-24'>
         <div className='border-b border-line bg-white'>
-          <Container size='narrow' className='py-8 sm:py-12'>
-            <p className='mb-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
-              <span className='h-px w-8 bg-clay' />
-              Checkout
-            </p>
-            <div className='flex flex-wrap items-end justify-between gap-x-8 gap-y-2'>
-              <h1 className='font-display text-[clamp(30px,4.2vw,52px)] font-semibold leading-none tracking-[-0.045em]'>
-                Review & pay
+          <Container size='narrow' className='flex flex-col gap-5 py-7 sm:flex-row sm:items-end sm:justify-between sm:py-10'>
+            <div>
+              <p className='mb-2 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
+                <span className='h-px w-8 bg-clay' />
+                Secure checkout
+              </p>
+              <h1 className='font-display text-[clamp(30px,4vw,48px)] font-semibold leading-none tracking-[-0.045em]'>
+                {order ? 'Order placed' : 'Checkout'}
                 <span className='text-clay'>.</span>
               </h1>
-              <p className='inline-flex items-center gap-2 text-xs text-ink-soft'>
-                <FiLock aria-hidden='true' className='size-3.5' />
-                Secure, encrypted checkout
-              </p>
             </div>
             <Steps placed={Boolean(order)} />
           </Container>
         </div>
 
-        <Container size='narrow' className='mt-6 grid gap-5 sm:mt-10 sm:gap-6'>
-          {order && (
-            <div role='status' className='flex flex-col gap-4 rounded-2xl border border-ok/30 bg-ok/5 p-5 sm:flex-row sm:items-start sm:p-6'>
-              <span className='grid size-10 shrink-0 place-items-center rounded-full bg-ok/10'>
-                <FiCheckCircle aria-hidden='true' className='size-5 text-ok' />
-              </span>
-              <div className='min-w-0 flex-1'>
-                <p className='font-semibold'>Order {order.orderNumber} placed successfully.</p>
-                <p className='mt-1 text-sm text-ink-soft'>
-                  {order.paymentMethod === 'razorpay' || order.paymentStatus === 'paid'
-                    ? 'Payment received via Razorpay. Thank you.'
-                    : 'Cash on delivery — pay when your order arrives.'}
-                </p>
-                <div className='mt-4 flex flex-wrap gap-4'>
-                  <Link
-                    to='/profile/orders'
-                    className='inline-flex text-sm font-semibold text-clay hover:underline'
-                  >
-                    View your orders
-                  </Link>
-                  {(order.paymentMethod === 'razorpay' || order.paymentStatus === 'paid') && (
-                    <Link
-                      to='/profile/payments'
-                      className='inline-flex text-sm font-semibold text-clay hover:underline'
-                    >
-                      View payment history
-                    </Link>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+        <Container size='narrow' className='mt-6 grid gap-5 sm:mt-10'>
+          {order && <Confirmation order={order} address={selectedAddress} userName={user?.name} />}
 
-          {(cartError || addressError || orderError || submitError) && (
-            <p role='alert' className='rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
-              {cartError || addressError || orderError || submitError}
+          {error && !order && (
+            <p role='alert' className='flex items-start gap-2 rounded-xl border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
+              <FiAlertCircle aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+              {error}
             </p>
           )}
 
-          {loading && cartItems.length === 0 && (
-            <div role='status' className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]'>
-              {[0, 1].map(key => (
-                <div key={key} className='h-64 animate-pulse rounded-2xl border border-line bg-white' aria-hidden='true' />
-              ))}
+          {loading && cartItems.length === 0 && !order && (
+            <div role='status' className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]'>
+              <div className='grid gap-5'>
+                {[0, 1, 2].map(key => (
+                  <div key={key} className='h-40 animate-pulse rounded-2xl border border-line bg-white' aria-hidden='true' />
+                ))}
+              </div>
+              <div className='h-96 animate-pulse rounded-2xl border border-line bg-white' aria-hidden='true' />
               <span className='sr-only'>Loading checkout…</span>
             </div>
           )}
@@ -310,265 +387,295 @@ const PlaceOrder = () => {
             </div>
           )}
 
-          {!loading && cartItems.length > 0 && (
-            <form onSubmit={handleSubmit} className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-8'>
-              <div className='grid min-w-0 gap-6'>
-              <section aria-labelledby='delivery-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm'>
-                <SectionHead id='delivery-heading' number='1' title='Delivery address'>
-                  {addresses.length > 0 && (
-                    <Link
-                      to='/profile/addresses'
-                      className='rounded-full border border-line px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink hover:bg-ink hover:text-ivory'
-                    >
-                      Manage
-                    </Link>
+          {!loading && cartItems.length > 0 && !order && (
+            // Not a <form>: the address form can open inside it, and forms cannot be nested
+            <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start lg:gap-8'>
+              <div className={`${cardClass} min-w-0 divide-y divide-line`}>
+                {/* 1. Contact */}
+                <Step
+                  id='contact-heading'
+                  number='1'
+                  title='Contact'
+                  action={
+                    <span className='inline-flex items-center gap-1 text-xs text-ink-soft'>
+                      <FiCheck aria-hidden='true' className='size-3.5 text-ok' />
+                      Signed in
+                    </span>
+                  }
+                >
+                  <p className='text-sm'>
+                    <span className='font-semibold'>{user?.name || 'Your account'}</span>
+                    {user?.email && <span className='text-ink-soft'> · {user.email}</span>}
+                  </p>
+                </Step>
+
+                {/* 2. Address */}
+                <Step
+                  id='delivery-heading'
+                  number='2'
+                  title='Delivery address'
+                  action={addresses.length > 0 && !addingFrom && (
+                    <button type='button' onClick={openAddressForm} className='inline-flex items-center gap-1 text-sm font-medium text-clay transition-colors hover:text-ink'>
+                      <FiPlus aria-hidden='true' className='size-4' />
+                      Add new
+                    </button>
                   )}
-                </SectionHead>
-
-                <div className='p-4 sm:p-7'>
-                  {addresses.length === 0 ? (
-                    <div className='py-6 text-center'>
-                      <span className='mx-auto grid size-12 place-items-center rounded-full bg-ivory'>
-                        <FiMapPin aria-hidden='true' className='size-5 text-clay' />
+                >
+                  {addingFrom ? (
+                    <AddressForm onDone={handleAddressSaved} onCancel={() => setAddingFrom(null)} />
+                  ) : addresses.length === 0 ? (
+                    <button
+                      type='button'
+                      onClick={openAddressForm}
+                      className='flex w-full items-center gap-4 rounded-xl border border-dashed border-ink/25 px-4 py-5 text-left transition-colors hover:border-clay hover:bg-clay/[0.03]'
+                    >
+                      <span className='grid size-10 shrink-0 place-items-center rounded-full bg-ivory text-clay'>
+                        <FiPlus aria-hidden='true' className='size-5' />
                       </span>
-                      <p className='mx-auto mt-4 max-w-[36ch] text-sm leading-relaxed text-ink-soft'>
-                        Add a delivery address before placing your order.
-                      </p>
-                      <Link
-                        to='/profile/addresses'
-                        className='mt-5 inline-flex min-h-11 items-center rounded-full border border-ink px-6 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ink hover:text-ivory'
-                      >
-                        Manage addresses
-                      </Link>
-                    </div>
+                      <span className='min-w-0'>
+                        <span className='block text-sm font-semibold'>Add a delivery address</span>
+                        <span className='block text-xs text-ink-soft'>Saved to your account for next time</span>
+                      </span>
+                    </button>
                   ) : (
-                    <fieldset className='grid gap-3 sm:gap-4 md:grid-cols-2'>
+                    <fieldset>
                       <legend className='sr-only'>Choose a delivery address</legend>
-                      {addresses.map(address => {
-                        const selected = selectedAddressId === address._id
-                        const Icon = labelIcons[address.label] || FiMapPin
+                      <div className={groupClass}>
+                        {shownAddresses.map(address => {
+                          const selected = selectedAddressId === address._id
+                          const Icon = labelIcons[address.label] || FiMapPin
 
-                        return (
-                          <label
-                            key={address._id}
-                            className={`relative flex cursor-pointer flex-col gap-3 rounded-xl border p-4 transition-all has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clay sm:p-5 ${
-                              selected
-                                ? 'border-ink bg-ivory ring-1 ring-ink'
-                                : 'border-line hover:border-ink/50'
-                            }`}
-                          >
-                            <input
-                              type='radio'
-                              name='addressId'
-                              value={address._id}
-                              checked={selected}
-                              onChange={() => setSelectedAddressId(address._id)}
-                              className='sr-only'
-                            />
-                            <div className='flex items-center justify-between gap-3'>
-                              <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                                <span className={`grid size-8 shrink-0 place-items-center rounded-full ${selected ? 'bg-white' : 'bg-ivory'}`}>
-                                  <Icon aria-hidden='true' className='size-4' />
-                                </span>
-                                <span className='text-[11px] font-semibold uppercase tracking-[0.14em]'>
-                                  {address.label}
-                                </span>
-                                {address.isDefault && (
-                                  <span className='rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ivory'>
-                                    Default
+                          return (
+                            <label key={address._id} className={optionClass(selected)}>
+                              <PickedBar show={selected} />
+                              <input
+                                type='radio'
+                                name='addressId'
+                                value={address._id}
+                                checked={selected}
+                                onChange={() => setSelectedAddressId(address._id)}
+                                className='sr-only'
+                              />
+                              <span className='pt-0.5'><RadioMark checked={selected} /></span>
+                              <div className='min-w-0 flex-1'>
+                                <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                                  <span className='text-sm font-semibold'>{address.fullName}</span>
+                                  <span className='inline-flex items-center gap-1 text-xs capitalize text-ink-soft'>
+                                    <Icon aria-hidden='true' className='size-3' />
+                                    {address.label}
                                   </span>
-                                )}
+                                  {address.isDefault && (
+                                    <span className='rounded-full bg-ivory px-2 py-px text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-soft'>Default</span>
+                                  )}
+                                </div>
+                                <address className='mt-1 break-words text-[13px] not-italic leading-relaxed text-ink-soft'>
+                                  {address.addressLine1}
+                                  {address.addressLine2 && <>, {address.addressLine2}</>}, {address.city}, {address.state} {address.postalCode}
+                                  {address.phone && <> · {address.phone}</>}
+                                </address>
                               </div>
-                              <span
-                                aria-hidden='true'
-                                className={`grid size-5 shrink-0 place-items-center rounded-full border transition-colors ${
-                                  selected ? 'border-ink bg-ink text-ivory' : 'border-ink/30 bg-white'
-                                }`}
-                              >
-                                {selected && <FiCheck className='size-3' />}
-                              </span>
-                            </div>
-                            <address className='break-words text-sm not-italic leading-6 text-ink/80'>
-                              <strong className='font-semibold text-ink'>{address.fullName}</strong>
-                              <br />
-                              {address.addressLine1}
-                              {address.addressLine2 && <>, {address.addressLine2}</>}
-                              <br />
-                              {address.city}, {address.state} {address.postalCode}
-                              <br />
-                              {address.country}
-                            </address>
-                          </label>
-                        )
-                      })}
+                            </label>
+                          )
+                        })}
+                      </div>
+                      {addresses.length > ADDRESSES_SHOWN && (
+                        <button
+                          type='button'
+                          onClick={() => setShowAllAddresses(current => !current)}
+                          aria-expanded={showAllAddresses}
+                          className='mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft transition-colors hover:text-ink'
+                        >
+                          {showAllAddresses ? 'Show fewer' : `Show all ${addresses.length} addresses`}
+                          <FiChevronDown aria-hidden='true' className={`size-4 transition-transform ${showAllAddresses ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
                     </fieldset>
                   )}
-                </div>
-              </section>
+                </Step>
 
-              <section aria-labelledby='items-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm'>
-                <SectionHead id='items-heading' number='2' title='Review your items'>
-                  <span className='rounded-full bg-ivory px-3 py-1 text-xs tabular-nums text-ink-soft'>
-                    {totalUnits} {totalUnits === 1 ? 'item' : 'items'}
-                  </span>
-                </SectionHead>
-                <ul className='divide-y divide-line p-4 sm:p-7'>
-                  {cartItems.map(item => <ProductLine key={item.itemId} item={item} />)}
-                </ul>
-              </section>
+                {/* 3. Delivery: one option, so shown as a plain line */}
+                <Step id='shipping-heading' number='3' title='Delivery'>
+                  <div className='flex items-center gap-3.5 rounded-xl bg-ivory/70 px-4 py-3.5'>
+                    <FiTruck aria-hidden='true' className='size-5 shrink-0 text-clay' />
+                    <p className='min-w-0 flex-1 text-sm'>
+                      <span className='font-semibold'>Standard delivery</span>
+                      <span className='text-ink-soft'> · arrives by {formatEstimatedDelivery()}</span>
+                    </p>
+                    <span className='text-sm font-semibold tabular-nums'>{formatPrice(SHIPPING_FEE_PAISE / 100)}</span>
+                  </div>
+                </Step>
 
-              <section aria-labelledby='payment-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm'>
-                <SectionHead id='payment-heading' number='3' title='Payment method' />
-                <fieldset className='grid gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-7'>
-                  <legend className='sr-only'>Choose how to pay</legend>
-                  {[
-                    {
-                      value: 'cod',
-                      title: 'Cash on delivery',
-                      hint: 'Pay in cash when the order arrives',
-                      Icon: FiTruck
-                    },
-                    {
-                      value: 'razorpay',
-                      title: 'Pay online',
-                      hint: 'UPI, card, or netbanking via Razorpay',
-                      Icon: FiCreditCard
-                    }
-                  ].map(option => {
-                    const selected = paymentMethod === option.value
-                    const Icon = option.Icon
-                    return (
-                      <label
-                        key={option.value}
-                        className={`relative flex cursor-pointer flex-col gap-2 rounded-xl border p-4 transition-all has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-clay sm:p-5 ${
-                          selected
-                            ? 'border-ink bg-ivory ring-1 ring-ink'
-                            : 'border-line hover:border-ink/50'
-                        }`}
-                      >
+                {/* 4. Payment */}
+                <Step id='payment-heading' number='4' title='Payment'>
+                  <fieldset>
+                    <legend className='sr-only'>Choose how to pay</legend>
+                    <div className={groupClass}>
+                      <label className={`${optionClass(paymentMethod === 'cod')} flex-col !gap-0`}>
+                        <PickedBar show={paymentMethod === 'cod'} />
                         <input
                           type='radio'
                           name='paymentMethod'
-                          value={option.value}
-                          checked={selected}
-                          onChange={() => setPaymentMethod(option.value)}
+                          value='cod'
+                          checked={paymentMethod === 'cod'}
+                          onChange={() => setPaymentMethod('cod')}
                           className='sr-only'
                         />
-                        <div className='flex items-center justify-between gap-3'>
-                          <span className={`grid size-8 place-items-center rounded-full ${selected ? 'bg-white' : 'bg-ivory'}`}>
-                            <Icon aria-hidden='true' className='size-4' />
-                          </span>
-                          <span
-                            aria-hidden='true'
-                            className={`grid size-5 shrink-0 place-items-center rounded-full border transition-colors ${
-                              selected ? 'border-ink bg-ink text-ivory' : 'border-ink/30 bg-white'
-                            }`}
-                          >
-                            {selected && <FiCheck className='size-3' />}
+                        <div className='flex items-center gap-3.5'>
+                          <RadioMark checked={paymentMethod === 'cod'} />
+                          <div className='min-w-0 flex-1'>
+                            <p className='text-sm font-semibold'>Cash on delivery</p>
+                            <p className='text-xs text-ink-soft'>Pay in cash when your order arrives</p>
+                          </div>
+                        </div>
+                        {paymentMethod === 'cod' && (
+                          <p className='ml-8 mt-2.5 text-xs leading-relaxed text-ink-soft'>
+                            Please keep <strong className='font-semibold text-ink'>{totalInRupees}</strong> ready for the delivery partner.
+                          </p>
+                        )}
+                      </label>
+
+                      <label className={`${optionClass(paymentMethod === 'razorpay')} flex-col !gap-0`}>
+                        <PickedBar show={paymentMethod === 'razorpay'} />
+                        <input
+                          type='radio'
+                          name='paymentMethod'
+                          value='razorpay'
+                          checked={paymentMethod === 'razorpay'}
+                          onChange={() => setPaymentMethod('razorpay')}
+                          className='sr-only'
+                        />
+                        <div className='flex items-center gap-3.5'>
+                          <RadioMark checked={paymentMethod === 'razorpay'} />
+                          <div className='min-w-0 flex-1'>
+                            <p className='text-sm font-semibold'>Pay online</p>
+                            <p className='text-xs text-ink-soft'>UPI, cards, netbanking and wallets</p>
+                          </div>
+                          <span aria-hidden='true' className='hidden items-center gap-1 text-ink-soft/80 sm:flex'>
+                            <span className='rounded border border-line px-1 py-px text-[9px] font-bold tracking-wide text-ink-soft'>UPI</span>
+                            <FaCcVisa size={22} />
+                            <FaCcMastercard size={22} />
+                            <FaCcAmex size={22} />
                           </span>
                         </div>
-                        <span className='text-[15px] font-semibold'>{option.title}</span>
-                        <span className='text-xs leading-relaxed text-ink-soft'>{option.hint}</span>
+                        {paymentMethod === 'razorpay' && (
+                          <p className='ml-8 mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-ink-soft'>
+                            <FiLock aria-hidden='true' className='mt-0.5 size-3 shrink-0 text-ok' />
+                            A secure Razorpay window opens next. Your order is placed only after the payment succeeds.
+                          </p>
+                        )}
                       </label>
-                    )
-                  })}
-                </fieldset>
-              </section>
+                    </div>
+                  </fieldset>
+                </Step>
               </div>
 
-              <aside aria-labelledby='summary-heading' className='overflow-hidden rounded-2xl border border-line bg-white shadow-sm lg:sticky lg:top-28'>
-                <SectionHead id='summary-heading' number='4' title='Order summary' />
+              {/* Order summary: stays just under the navbar while the steps scroll. It never grows
+                  taller than the window; when space is short only the item list scrolls, so the
+                  total and the button stay in view. */}
+              <aside
+                aria-labelledby='summary-heading'
+                className={`${cardClass} lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col`}
+              >
+                <div className='flex shrink-0 items-baseline justify-between gap-4 border-b border-line px-5 py-4 sm:px-6'>
+                  <h2 id='summary-heading' className='font-display text-lg font-semibold tracking-[-0.02em]'>Order summary</h2>
+                  <span className='text-sm text-ink-soft'>{totalUnits} {totalUnits === 1 ? 'item' : 'items'}</span>
+                </div>
 
-                <div className='p-4 sm:p-7'>
-                  {selectedAddress && (
-                    <div className='mb-4 flex gap-3 border-b border-line pb-4 text-sm'>
-                      <FiMapPin aria-hidden='true' className='mt-0.5 size-4 shrink-0 text-clay' />
-                      <p className='min-w-0 break-words leading-6'>
-                        <span className='text-ink-soft'>Delivering to </span>
-                        <strong className='font-semibold'>{selectedAddress.fullName}</strong>
-                        <span className='block text-ink-soft'>
-                          {selectedAddress.city}, {selectedAddress.state} {selectedAddress.postalCode}
-                        </span>
-                      </p>
-                    </div>
-                  )}
+                <ul className='max-h-[340px] min-h-0 divide-y divide-line overflow-y-auto px-5 py-4 sm:px-6'>
+                  {cartItems.map(item => <SummaryItem key={item.itemId} item={item} />)}
+                </ul>
 
-                  <dl className='rounded-xl bg-ivory p-4 text-sm'>
+                <div className='shrink-0 border-t border-line px-5 py-5 sm:px-6'>
+                  <dl className='grid gap-2.5 text-sm'>
                     <div className='flex justify-between'>
-                      <dt className='text-ink-soft'>Subtotal ({totalUnits} {totalUnits === 1 ? 'item' : 'items'})</dt>
-                      <dd className='font-semibold tabular-nums'>{formatPrice(subtotalPaise / 100)}</dd>
+                      <dt className='text-ink-soft'>Subtotal</dt>
+                      <dd className='tabular-nums'>{formatPrice(subtotalPaise / 100)}</dd>
                     </div>
-                    <div className='mt-2 flex justify-between'>
-                      <dt className='text-ink-soft'>Shipping</dt>
+                    <div className='flex justify-between'>
+                      <dt className='text-ink-soft'>Delivery</dt>
                       <dd className='tabular-nums'>{formatPrice(SHIPPING_FEE_PAISE / 100)}</dd>
                     </div>
-                    <div className='mt-2 flex justify-between gap-4'>
-                      <dt className='text-ink-soft'>Estimated delivery</dt>
-                      <dd className='text-right'>
-                        <span className='font-medium'>{formatEstimatedDelivery()}</span>
-                        <span className='mt-0.5 block text-xs text-ink-soft'>
-                          {ESTIMATED_DELIVERY_DAYS} days from order
-                        </span>
-                      </dd>
-                    </div>
-                    <div className='mt-4 flex items-baseline justify-between border-t border-line pt-4'>
+                    <div className='mt-2 flex items-baseline justify-between border-t border-line pt-4'>
                       <dt className='font-semibold'>Total</dt>
-                      <dd className='font-display text-2xl font-semibold tabular-nums tracking-[-0.02em]'>
-                        {total}
+                      <dd className='text-right'>
+                        <span className='font-display text-2xl font-semibold tabular-nums tracking-[-0.02em]'>{total}</span>
+                        {currency !== 'INR' && (
+                          <span className='block text-xs text-ink-soft'>Charged as {totalInRupees}</span>
+                        )}
                       </dd>
                     </div>
                   </dl>
 
-                  <p className='mt-4 text-xs leading-relaxed text-ink-soft'>
-                    {paymentMethod === 'cod'
-                      ? 'Your order will be created now. Pay cash on delivery.'
-                      : 'Razorpay will open next. Your order is created only after payment succeeds.'}
-                  </p>
+                  {selectedAddress && (
+                    <p className='mt-4 flex items-start gap-2 rounded-lg bg-ivory px-3 py-2.5 text-xs leading-relaxed text-ink-soft'>
+                      <FiMapPin aria-hidden='true' className='mt-0.5 size-3.5 shrink-0 text-clay' />
+                      <span className='min-w-0'>
+                        To <strong className='font-semibold text-ink'>{selectedAddress.fullName}</strong>, {selectedAddress.city} {selectedAddress.postalCode} · by {formatEstimatedDelivery()}
+                      </span>
+                    </p>
+                  )}
+
+                  {unavailable && (
+                    <p role='alert' className='mt-4 flex items-start gap-2 rounded-lg border border-bad/30 bg-bad/5 px-3 py-2.5 text-xs text-bad'>
+                      <FiAlertCircle aria-hidden='true' className='mt-0.5 size-3.5 shrink-0' />
+                      Some items do not have enough stock. Open your bag at the top of the page to change the quantity.
+                    </p>
+                  )}
 
                   <button
-                    type='submit'
+                    type='button'
+                    onClick={handleSubmit}
                     disabled={placeDisabled}
-                    className='mt-5 hidden min-h-14 w-full items-center justify-between rounded-full bg-ink px-7 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors duration-300 hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex'
+                    className='mt-5 hidden min-h-14 w-full items-center justify-center gap-2.5 rounded-full bg-ink px-7 text-[12px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors duration-300 hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex'
                   >
-                    <span>{confirmLabel}</span>
-                    <FiArrowRight aria-hidden='true' className='size-4' />
+                    <FiLock aria-hidden='true' className='size-4' />
+                    <span className='tabular-nums'>{buttonLabel}</span>
                   </button>
 
-                  <div className='mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-line pt-4'>
-                    <p className='inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>
-                      <FiLock aria-hidden='true' className='size-3' />
-                      Secure checkout
-                    </p>
-                    <ul aria-hidden='true' className='flex flex-wrap items-center gap-2 text-ink-soft'>
-                      {PAYMENT_ICONS.map((Icon, index) => (
-                        <li key={index} className='flex'>
-                          <Icon size={24} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <p className='mt-3 hidden text-center text-[11px] text-ink-soft lg:block'>
+                    By placing your order you agree to our{' '}
+                    <Link to='/terms' className='underline underline-offset-2 hover:text-ink'>terms</Link>.
+                  </p>
                 </div>
+
+                <ul className='grid shrink-0 grid-cols-3 border-t border-line bg-ivory/50 text-center text-[11px] text-ink-soft'>
+                  <li className='flex flex-col items-center gap-1 px-2 py-3'>
+                    <FiShield aria-hidden='true' className='size-4 text-ink' />
+                    Secure payment
+                  </li>
+                  <li className='flex flex-col items-center gap-1 border-x border-line px-2 py-3'>
+                    <FiRotateCcw aria-hidden='true' className='size-4 text-ink' />
+                    Easy returns
+                  </li>
+                  <li className='flex flex-col items-center gap-1 px-2 py-3'>
+                    <FiTruck aria-hidden='true' className='size-4 text-ink' />
+                    Tracked delivery
+                  </li>
+                </ul>
               </aside>
 
-              {/* Mobile / tablet sticky bar — same submit action as the desktop button */}
+              {/* Phones and tablets: total and the same button, always in reach */}
               <div className='fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[clamp(16px,4vw,32px)] py-3 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden'>
                 <div className='mx-auto flex max-w-[1180px] items-center gap-4'>
                   <div className='min-w-0 leading-tight'>
                     <p className='text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Total</p>
                     <p className='font-display text-xl font-semibold tabular-nums'>{total}</p>
-                    <p className='truncate text-[10px] text-ink-soft'>Est. by {formatEstimatedDelivery()}</p>
+                    <p className='truncate text-[10px] text-ink-soft'>
+                      {currency !== 'INR' ? `Charged as ${totalInRupees}` : `By ${formatEstimatedDelivery()}`}
+                    </p>
                   </div>
                   <button
-                    type='submit'
+                    type='button'
+                    onClick={handleSubmit}
                     disabled={placeDisabled}
-                    className='inline-flex min-h-12 flex-1 items-center justify-between rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
+                    className='inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
                   >
-                    <span>{confirmLabel}</span>
-                    <FiArrowRight aria-hidden='true' className='size-4' />
+                    <FiLock aria-hidden='true' className='size-3.5' />
+                    <span className='truncate'>{paymentMethod === 'cod' ? (submitting || orderLoading ? 'Placing order…' : 'Place order') : (submitting ? 'Opening…' : 'Pay now')}</span>
                   </button>
                 </div>
               </div>
-            </form>
+            </div>
           )}
         </Container>
       </main>

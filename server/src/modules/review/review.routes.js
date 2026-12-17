@@ -1,3 +1,7 @@
+/**
+ * Website (platform) reviews — mounted at /api/v1/reviews
+ * Order matters: /mine and /admin must stay before /:reviewId
+ */
 import { Router } from 'express'
 import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
@@ -27,10 +31,8 @@ const router = Router()
 
 router.get('/', cacheResponse, getReviewsController)
 
-// The signed-in user's own reviews (before the /:reviewId routes)
 router.get('/mine', authenticate, getMyReviewsController)
 
-// Admin: see every review and show or hide it (before the /:reviewId routes)
 router.get(
   '/admin',
   authenticate,

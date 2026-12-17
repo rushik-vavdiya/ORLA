@@ -1,3 +1,4 @@
+// MongoDB shape for one sellable SKU under a product (size/color, price, stock, images).
 import mongoose from 'mongoose'
 
 const variantImageSchema = new mongoose.Schema(
@@ -16,6 +17,7 @@ const variantImageSchema = new mongoose.Schema(
 
 const variantSchema = new mongoose.Schema(
   {
+    // Who owns this row (seller panel APIs always filter by sellerId).
     sellerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Seller',

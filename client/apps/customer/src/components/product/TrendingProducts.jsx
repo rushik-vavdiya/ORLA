@@ -124,7 +124,7 @@ const TrendingProducts = () => {
             />
           </header>
 
-          {loading || !swiper ? (
+          {loading ? (
             <ul
               role='status'
               aria-label='Loading featured products'
@@ -159,6 +159,66 @@ const TrendingProducts = () => {
             <p className='border-t border-ink/20 py-6 text-ink-soft'>
               No featured products available right now.
             </p>
+          ) : !swiper ? (
+            <ul className='content-in h-[356px] w-full overflow-hidden border-b border-ink/20 sm:h-[548px]'>
+              {featuredProducts.slice(0, VISIBLE_ROWS).map((product, index) => {
+                const image = product.images?.[0]?.url || product.image
+                const sellerName =
+                  product.sellerName ||
+                  product.seller?.storeName ||
+                  product.seller?.name ||
+                  'Independent label'
+                const pricePaise = product.pricePaise
+
+                return (
+                  <li
+                    key={product._id || product.id || product.slug}
+                    className={`grid grid-cols-[18px_52px_minmax(0,1fr)_auto] items-center gap-2 border-t border-ink/20 px-1 py-3 sm:grid-cols-[32px_80px_minmax(0,1fr)_auto] sm:gap-5 sm:py-5 ${
+                      activeProduct === product ? 'bg-ivory px-3 sm:px-4' : ''
+                    }`}
+                  >
+                    <span className='text-base font-semibold text-clay sm:text-2xl'>
+                      {index + 1}
+                    </span>
+                    <Link
+                      to={`/products/${product.slug}`}
+                      aria-label={`View ${product.title}`}
+                      className='relative block aspect-[2/3] w-[52px] overflow-hidden bg-ivory sm:w-20'
+                    >
+                      {image && (
+                        <SkeletonImage
+                          src={resizedImage(image, 900)}
+                          alt=''
+                          loading='lazy'
+                          className='block h-full w-full object-contain'
+                        />
+                      )}
+                    </Link>
+                    <div className='min-w-0'>
+                      <p className='truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-clay sm:text-[10px]'>
+                        {product.audience || 'Featured selection'}
+                      </p>
+                      <p className='mt-1 truncate text-[9px] font-medium uppercase tracking-[0.1em] text-ink-soft sm:text-[10px]'>
+                        {sellerName}
+                      </p>
+                      <Link
+                        to={`/products/${product.slug}`}
+                        className='mt-1 line-clamp-2 text-[14px] font-semibold tracking-[-0.02em] text-ink sm:line-clamp-none sm:truncate sm:text-[18px]'
+                      >
+                        {product.title || product.name || 'Product'}
+                      </Link>
+                    </div>
+                    <div className='text-right'>
+                      <p className='whitespace-nowrap text-[13px] tabular-nums sm:text-[16px]'>
+                        {pricePaise != null
+                          ? formatPrice(Number(pricePaise) / 100)
+                          : '—'}
+                      </p>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           ) : (
             <swiper.Swiper
               modules={[swiper.A11y]}

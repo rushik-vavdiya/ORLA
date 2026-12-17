@@ -20,6 +20,15 @@ export const getProductReviewsThunk = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getErrorMessage(error))
     }
+  },
+  {
+    // Skip duplicate fetches after a successful load for this product
+    condition: (productId, { getState }) => {
+      const { fetchedProductId, loading } = getState().productReviews
+      if (loading) return false
+      if (String(fetchedProductId) === String(productId)) return false
+      return Boolean(productId)
+    }
   }
 )
 

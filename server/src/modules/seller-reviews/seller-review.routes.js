@@ -1,3 +1,7 @@
+/**
+ * Seller (store) reviews — mounted at /api/v1/seller-reviews
+ * /manage and /store/:sellerId before /:reviewId
+ */
 import { Router } from 'express'
 import { authenticate } from '../../middlewares/auth.middleware.js'
 import { requireApprovedSeller } from '../../middlewares/seller.middleware.js'

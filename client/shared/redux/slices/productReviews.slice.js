@@ -11,6 +11,8 @@ const initialState = {
   userReviews: [],
   review: null,
   selectedProductId: null,
+  // Product id of the last successful reviews fetch (used to skip duplicate loads)
+  fetchedProductId: null,
   loading: false,
   error: null
 }
@@ -39,18 +41,26 @@ const productReviewsSlice = createSlice({
   reducers: {},
   extraReducers: builder => {
     builder
-      .addCase(getProductReviewsThunk.pending, state => {
+      .addCase(getProductReviewsThunk.pending, (state, action) => {
         state.loading = true
         state.error = null
+        // Clear only when switching products so the old list does not flash
+        if (String(state.selectedProductId) !== String(action.meta.arg)) {
+          state.productReviews = []
+          state.selectedProductId = action.meta.arg
+          state.fetchedProductId = null
+        }
       })
       .addCase(getProductReviewsThunk.fulfilled, (state, action) => {
         state.loading = false
         state.productReviews = action.payload
         state.selectedProductId = action.meta.arg
+        state.fetchedProductId = action.meta.arg
       })
       .addCase(getProductReviewsThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
+        state.fetchedProductId = null
       })
 
 

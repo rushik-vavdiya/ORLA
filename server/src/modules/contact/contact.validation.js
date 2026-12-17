@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+/** Body for the public contact form */
 export const createContactSchema = z
   .object({
     name: z.string().trim().min(2).max(100),

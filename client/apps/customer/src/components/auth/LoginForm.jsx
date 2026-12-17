@@ -37,7 +37,9 @@ const LoginForm = () => {
     }))
 
     if (loginThunk.fulfilled.match(result)) {
-      navigate('/', { replace: true })
+      const nextPath =
+        typeof location.state?.from === 'string' ? location.state.from : '/'
+      navigate(nextPath, { replace: true })
     }
   }
 

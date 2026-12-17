@@ -1,3 +1,15 @@
+/**
+ * Seller business logic.
+ *
+ * Sections below:
+ * 1) Apply / profile / follow
+ * 2) Admin approve / reject / suspend / list
+ * 3) Seller dashboard aggregations (RISKY — leave pipeline math as-is)
+ * 4) Logo / profile image uploads
+ *
+ * Aggregation pipelines for insights and dashboards are intentionally
+ * left in their original form so totals and charts stay identical.
+ */
 import mongoose from 'mongoose'
 import { ApiError } from '../../utils/ApiError.js'
 import User from '../user/user.model.js'
@@ -10,6 +22,8 @@ import {
   deleteFromCloudinary,
   uploadToCloudinary
 } from '../upload/upload.service.js'
+
+// ----- Shared constants -----
 
 // Counts the followers of a store (0 when there is no list)
 const FOLLOWER_COUNT = { $size: { $ifNull: ['$followers', []] } }
@@ -55,6 +69,9 @@ export const applyForSeller = async ({
   description,
   storeSlug,
   sellerType,
+  contactName,
+  contactPhone,
+  contactEmail,
   storeAddress
 }) => {
   const user = await User.findById(userId)
@@ -81,6 +98,9 @@ export const applyForSeller = async ({
       description,
       storeSlug,
       sellerType,
+      contactName,
+      contactPhone,
+      contactEmail,
       storeAddress,
       approvalStatus: 'pending',
       reviewedAt: null,
@@ -100,6 +120,9 @@ export const applyForSeller = async ({
     description,
     storeSlug,
     sellerType,
+    contactName,
+    contactPhone,
+    contactEmail,
     storeAddress,
     approvalStatus: 'pending'
   })
@@ -243,7 +266,10 @@ export const getMySellerFollowers = async ({ sellerId, page = 1, limit = 20, sea
   }
 }
 
-// Promotes a pending seller application and upgrades the owner to the seller role
+// ========== 2) Admin approval ==========
+
+// Promotes a pending seller application and upgrades the owner to the seller role.
+// RISK: transaction must update Seller + User together — do not split casually.
 export const approveSeller = async sellerId => {
   throwIfInvalidSellerId(sellerId)
 
@@ -440,6 +466,8 @@ export const getSellerDashboardStats = async () => {
     recentSellers: stats.recentSellers
   }
 }
+
+// ========== 3) Seller dashboard (aggregation pipelines — keep math identical) ==========
 
 // Runs order aggregations used for seller insight charts
 const fetchSellerOrderInsightReports = async (sellerId, sinceDate, lineStatusExpression) => {
@@ -761,6 +789,8 @@ export const getMySellerDashboard = async sellerId => {
     ...insights
   }
 }
+
+// ========== 4) Store images (Cloudinary) ==========
 
 // Deletes a Cloudinary file and logs failures without throwing
 const deleteCloudinaryFileSafely = async (publicId, errorMessage) => {

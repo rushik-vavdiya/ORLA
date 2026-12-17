@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
 import { addToCartThunk } from '@shared/redux/thunks/cart.thunk.js'
 import { formatPrice } from '@shared/utils/formatPrice.js'
 import {
@@ -39,8 +38,7 @@ const parseVariantName = name => {
 
 const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
   const dispatch = useDispatch()
-  const navigate = useNavigate()
-  const { initialized, user } = useSelector(state => state.auth)
+  const { initialized } = useSelector(state => state.auth)
   const variants = Array.isArray(product.variants) ? product.variants : []
   const availableVariants = variants.filter(isAvailable)
   const parsedVariants = variants.map(variant => ({
@@ -111,7 +109,9 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
   const sellerName = product.seller?.storeName || 'Independent label'
   const sellerCity = product.seller?.storeAddress?.city
 
-  const canAdd = noVariants ? inStock : Boolean(selectedVariant?._id)
+  const canAdd = noVariants
+    ? inStock
+    : Boolean(selectedVariant?._id) && isAvailable(selectedVariant)
 
   // Most the shopper can add: the server allows 99, and never more than stock
   const maxQuantity = info.trackInventory
@@ -127,23 +127,38 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
   const handleAddToBag = async () => {
     if (!initialized || !canAdd || adding) return
 
-    if (!user) {
-      navigate('/login')
-      return
-    }
-
     setAdding(true)
     setFeedback('')
+
+    const image =
+      selectedVariant?.images?.[0]?.url || product.images?.[0]?.url || null
 
     try {
       await dispatch(
         addToCartThunk(
           noVariants
-            ? { productId: product._id, quantity: safeQuantity }
+            ? {
+                productId: product._id,
+                quantity: safeQuantity,
+                title: product.title,
+                slug: product.slug,
+                image,
+                name: '',
+                pricePaise: Number(info.pricePaise),
+                trackInventory: Boolean(info.trackInventory),
+                stockQuantity: Number(info.stockQuantity)
+              }
             : {
                 productId: product._id,
                 variantId: String(selectedVariant._id),
-                quantity: safeQuantity
+                quantity: safeQuantity,
+                title: product.title,
+                slug: product.slug,
+                image,
+                name: selectedVariant.variantName || '',
+                pricePaise: Number(selectedVariant.price),
+                trackInventory: true,
+                stockQuantity: Number(selectedVariant.stock)
               }
         )
       ).unwrap()
@@ -254,25 +269,35 @@ const ProductPurchasePanel = ({ product, onVariantChange = () => {} }) => {
           </legend>
           <div className='flex flex-wrap gap-2'>
             {sizesForColor.map(variant => {
-              const selected = variant.size === selectedSize
               const available = isAvailable(variant)
+              const selected = available && variant.size === selectedSize
 
               return (
                 <button
                   key={variant._id}
                   type='button'
                   aria-pressed={selected}
+                  aria-disabled={!available}
                   disabled={!available}
+                  title={available ? variant.size : `${variant.size} — sold out`}
+                  aria-label={
+                    available
+                      ? `Size ${variant.size}`
+                      : `Size ${variant.size}, sold out`
+                  }
                   onClick={() => {
+                    if (!available) return
                     setSelectedSize(variant.size)
                     setFeedback('')
                     onVariantChange(variant)
                   }}
                   className={`min-w-12 border px-4 py-3 text-sm transition-colors ${
-                    selected
-                      ? 'border-ink bg-ink text-ivory'
-                      : 'border-line bg-white hover:border-ink'
-                  } disabled:cursor-not-allowed disabled:bg-stone disabled:text-ink-soft disabled:line-through`}
+                    !available
+                      ? 'cursor-not-allowed border-line/70 bg-stone text-ink-soft/70 line-through opacity-70'
+                      : selected
+                        ? 'border-ink bg-ink text-ivory'
+                        : 'border-line bg-white hover:border-ink'
+                  }`}
                 >
                   {variant.size}
                 </button>

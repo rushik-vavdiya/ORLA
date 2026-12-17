@@ -1,34 +1,36 @@
 import mongoose from "mongoose";
-mongoose.set("sanitizeFilter", true);
 import { env } from "./env.js";
 import { logger } from "./logger.js";
+
+// Blocks unsafe query operators from untrusted input
+mongoose.set("sanitizeFilter", true);
 
 mongoose.connection.on("connected", () => {
   logger.info("MongoDB connection established");
 });
 
 mongoose.connection.on("error", (error) => {
-  logger.error(
-    { err: error },
-    "MongoDB connection error"
-  );
+  logger.error({ err: error }, "MongoDB connection error");
 });
 
 mongoose.connection.on("disconnected", () => {
   logger.warn("MongoDB connection disconnected");
 });
 
+/**
+ * Connects Mongoose to MongoDB using MONGODB_URI.
+ * Gets: nothing (reads env)
+ * Returns: the mongoose connection object
+ * Throws: if the first connection attempt fails
+ */
 export const connectDB = async () => {
   try {
-    const connection = await mongoose.connect(
-      env.MONGODB_URI,
-      {
-        maxPoolSize: 10,
-        minPoolSize: 2,
-        serverSelectionTimeoutMS: 5000,
-        socketTimeoutMS: 45000,
-      }
-    );
+    const connection = await mongoose.connect(env.MONGODB_URI, {
+      maxPoolSize: 10,
+      minPoolSize: 2,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
 
     logger.info(
       {
@@ -40,11 +42,7 @@ export const connectDB = async () => {
 
     return connection;
   } catch (error) {
-    logger.fatal(
-      { err: error },
-      "MongoDB initial connection failed"
-    );
-
+    logger.fatal({ err: error }, "MongoDB initial connection failed");
     throw error;
   }
 };

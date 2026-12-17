@@ -5,7 +5,6 @@ import EmailTemplate from './email-template.model.js'
 import { renderEmail } from './email-template.render.js'
 import { deliverEmail, getSubscriberEmails } from './newsletter.service.js'
 
-// Loads an email template by id or throws
 const findTemplateById = async templateId => {
   const template = await EmailTemplate.findById(templateId)
 
@@ -16,45 +15,33 @@ const findTemplateById = async templateId => {
   return template
 }
 
-// Lists all newsletter templates, most recently updated first
 export const getTemplates = async () => {
-  const templates = await EmailTemplate.find().sort({ updatedAt: -1 }).lean()
-
-  return templates
+  return EmailTemplate.find().sort({ updatedAt: -1 }).lean()
 }
 
-// Loads one template document (used by controllers)
 export const getTemplate = findTemplateById
 
-// Creates a new email template
 export const createTemplate = async data => {
   return EmailTemplate.create(data)
 }
 
-// Updates template fields in place
 export const updateTemplate = async (templateId, data) => {
   const template = await findTemplateById(templateId)
-
   template.set(data)
-
   return template.save()
 }
 
-// Deletes a template record (Cloudinary images for sent mail are left as-is)
 export const deleteTemplate = async templateId => {
   const template = await findTemplateById(templateId)
-
   await template.deleteOne()
 }
 
-// Uploads an image for use inside a template body
 export const uploadTemplateImage = async file => {
   const { url } = await uploadToCloudinary(file.buffer, 'markethub/newsletter')
-
   return { url }
 }
 
-// Sends the template to the admin who asked, to check it in a real inbox
+/** Sends rendered HTML to the logged-in admin's email */
 export const sendTestEmail = async ({ templateId, userId }) => {
   const template = await findTemplateById(templateId)
   const admin = await User.findById(userId).select('email').lean()
@@ -75,7 +62,9 @@ export const sendTestEmail = async ({ templateId, userId }) => {
   return { email: admin.email }
 }
 
-// Sends a template to chosen addresses or to all subscribers
+/**
+ * Sends to an explicit email list, or to all newsletter subscribers when emails is omitted.
+ */
 export const sendTemplate = async (templateId, emails) => {
   const template = await findTemplateById(templateId)
   const recipients = emails ? [...new Set(emails)] : await getSubscriberEmails()

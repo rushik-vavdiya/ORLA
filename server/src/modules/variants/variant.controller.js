@@ -1,3 +1,4 @@
+// HTTP handlers only — business logic lives in variant.service.js.
 import { asyncHandler } from '../../utils/asyncHandler.js'
 import { sendResponse } from '../../utils/sendResponse.js'
 import {

@@ -1,12 +1,17 @@
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 
+/**
+ * Product category tree node.
+ * `path` = "parent-slug/.../this-slug" maintained by refreshPaths().
+ */
 const categorySchema = new mongoose.Schema(
   {
     userId: {
-  type: mongoose.Schema.Types.ObjectId,
-  ref: "User",
-  required: true,
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+
     name: {
       type: String,
       required: [true, "Category name is required"],
@@ -20,14 +25,10 @@ const categorySchema = new mongoose.Schema(
       required: [true, "Category slug is required"],
       lowercase: true,
       trim: true,
-      match: [
-        /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-        "Invalid category slug",
-      ],
+      match: [/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Invalid category slug"],
       unique: true,
     },
 
-    // Slugs from the top category down, like "men/jeans/cotton-jeans"
     path: {
       type: String,
       default: "",
@@ -47,26 +48,10 @@ const categorySchema = new mongoose.Schema(
       default: null,
     },
 
-    bannerImage: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    mainImage: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-
-    // Cloudinary ids of the two images above, needed to delete the files
-    bannerImagePublicId: {
-      type: String,
-      default: "",
-    },
-    mainImagePublicId: {
-      type: String,
-      default: "",
-    },
+    bannerImage: { type: String, trim: true, default: "" },
+    mainImage: { type: String, trim: true, default: "" },
+    bannerImagePublicId: { type: String, default: "" },
+    mainImagePublicId: { type: String, default: "" },
 
     status: {
       type: String,
@@ -81,15 +66,8 @@ const categorySchema = new mongoose.Schema(
   }
 );
 
-// Find child categories efficiently
-categorySchema.index({
-  parent: 1,
-  status: 1,
-});
+categorySchema.index({ parent: 1, status: 1 });
 
-const Category = mongoose.model(
-  "Category",
-  categorySchema
-);
+const Category = mongoose.model("Category", categorySchema);
 
 export default Category;
