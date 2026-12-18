@@ -156,7 +156,7 @@ const SellOnOrla = () => {
           />
           <div
             aria-hidden='true'
-            className='absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(23,22,20,0.92)_0%,rgba(23,22,20,0.7)_48%,rgba(23,22,20,0.35)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(23,22,20,0.55)_0%,rgba(23,22,20,0.9)_70%)]'
+            className='absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(var(--ink-rgb),0.92)_0%,rgba(var(--ink-rgb),0.7)_48%,rgba(var(--ink-rgb),0.35)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0.55)_0%,rgba(var(--ink-rgb),0.9)_70%)]'
           />
 
           <Container className='grid min-h-[600px] items-end gap-10 pb-12 pt-24 sm:pb-16 lg:min-h-[660px] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16 lg:pb-20'>

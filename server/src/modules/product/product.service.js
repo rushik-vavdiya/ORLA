@@ -16,13 +16,7 @@ import {
   lastSlugFromPath
 } from '../../utils/slug.js'
 
-/**
- * Product catalogue + seller product CRUD.
- *
- * Heavy list/filter/featured aggregations below are intentionally left as-is
- * so sort order, rating math, and card shapes stay identical for the frontend.
- * Prefer comments over rewriting pipeline stages.
- */
+
 
 const PRODUCT_STATUSES = ['draft', 'active', 'archived']
 const SELLER_FIELDS = 'storeName storeSlug storeAddress.city'
@@ -207,8 +201,8 @@ export const createProduct = async ({ sellerId, productData }) => {
   return product
 }
 
-// Stock at or below this counts as low (the seller panel uses the same number)
-export const LOW_STOCK = 5
+// Stock at or below this counts as low for the seller catalog filters
+const LOW_STOCK = 5
 
 const stockRange = level => (level === 'out' ? { $lte: 0 } : { $gte: 1, $lte: LOW_STOCK })
 

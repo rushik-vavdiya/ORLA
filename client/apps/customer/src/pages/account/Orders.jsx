@@ -107,7 +107,7 @@ const Orders = () => {
               <li key={order._id}>
                 <Link
                   to={`/profile/orders/${order._id}`}
-                  className='group grid gap-4 rounded-2xl border border-line bg-white p-5 transition-colors hover:border-clay/40 hover:shadow-[0_12px_30px_-24px_rgba(23,22,20,0.4)] sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-6'
+                  className='group grid gap-4 rounded-2xl border border-line bg-white p-5 transition-colors hover:border-clay/40 hover:shadow-[0_12px_30px_-24px_rgba(var(--ink-rgb),0.4)] sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-6'
                 >
                   <span className='hidden size-12 place-items-center bg-ivory sm:grid'>
                     <FiPackage aria-hidden='true' className='size-5' />

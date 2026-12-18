@@ -103,7 +103,7 @@ const PanelHeader = ({ onMenuClick, navItems, fallbackTitle, actions }) => {
           </button>
 
           {menuOpen && (
-            <div role='menu' className='absolute right-0 top-full mt-2 w-60 border border-line bg-white shadow-[0_12px_32px_-12px_rgba(23,22,20,0.3)]'>
+            <div role='menu' className='absolute right-0 top-full mt-2 w-60 border border-line bg-white shadow-[0_12px_32px_-12px_rgba(var(--ink-rgb),0.3)]'>
               <div className='border-b border-line px-4 py-3'>
                 <p className='truncate text-sm font-semibold'>{user?.name}</p>
                 <p className='truncate text-xs text-ink-soft'>{user?.email}</p>

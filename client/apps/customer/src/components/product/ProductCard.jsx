@@ -385,7 +385,7 @@ const ProductCard = ({
         {rank != null && (
           <span
             aria-hidden='true'
-            className='pointer-events-none absolute bottom-[6px] left-[14px] font-body text-[44px] font-semibold leading-none tracking-[-0.04em] text-ivory drop-shadow-[0_0_24px_rgba(23,22,20,.25)] transition-opacity duration-300 ease-[ease] group-hover:opacity-0 [@media(hover:none)]:hidden'
+            className='pointer-events-none absolute bottom-[6px] left-[14px] font-body text-[44px] font-semibold leading-none tracking-[-0.04em] text-ivory drop-shadow-[0_0_24px_rgba(var(--ink-rgb),.25)] transition-opacity duration-300 ease-[ease] group-hover:opacity-0 [@media(hover:none)]:hidden'
           >
             {String(rank).padStart(2, '0')}
           </span>

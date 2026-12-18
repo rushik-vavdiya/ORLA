@@ -8,6 +8,7 @@ import logo from '@shared/assets/images/logo.svg'
 import SearchOverlay from './SearchOverlay.jsx'
 import CartDrawer from '../cart/CartDrawer.jsx'
 import WishlistDrawer from '../wishlist/WishlistDrawer.jsx'
+import { useSiteBranding } from '@shared/providers/SiteBrandingContext.js'
 import { logoutThunk } from '@shared/redux/thunks/auth.thunk.js'
 import { getAllCategoriesThunk } from '@shared/redux/thunks/category.thunk.js'
 import { resizedImage } from '@shared/utils/image.js'
@@ -35,6 +36,8 @@ const moreLinks = [
 ]
 
 const Navbar = () => {
+  const { logoUrl } = useSiteBranding()
+  const brandLogo = logoUrl || logo
   const [moreOpen, setMoreOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -131,7 +134,7 @@ const Navbar = () => {
 
   return (
     <>
-      <header className={`sticky top-0 z-[90] border-b border-[var(--line)] transition-colors duration-300 ${stuck ? 'bg-[rgba(246,242,235,.98)]' : 'bg-[var(--ivory)]'}`}>
+      <header className={`sticky top-0 z-[90] border-b border-[var(--line)] transition-colors duration-300 ${stuck ? 'bg-ivory/[.98]' : 'bg-[var(--ivory)]'}`}>
         <Container className="grid h-20 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 font-[Inter,system-ui,sans-serif] max-[860px]:h-16 max-[560px]:gap-1 max-[600px]:grid-cols-[88px_minmax(0,1fr)_88px]">
           <div className="hidden items-center max-[1100px]:flex">
             <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen} className="inline-flex h-11 w-11 items-center justify-center"><Icon name="menu" /></button>
@@ -186,7 +189,7 @@ const Navbar = () => {
             </div>
           </nav>
 
-          <Link to="/" aria-label="ORLA home" className="flex min-w-0 items-center justify-center"><img src={logo} alt="ORLA" width={180} height={46} className="h-auto w-[180px] max-w-full max-[600px]:w-[152px]" /></Link>
+          <Link to="/" aria-label="ORLA home" className="flex min-w-0 items-center justify-center"><img src={brandLogo} alt="ORLA" width={180} height={46} className="h-auto w-[180px] max-w-full max-[600px]:w-[152px]" /></Link>
 
           <div className="flex items-center justify-end gap-1">
             <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} className="max-[600px]:hidden inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="search" /><span className="max-[1100px]:hidden">Search</span></button>
@@ -244,11 +247,11 @@ const Navbar = () => {
         <SearchOverlay open={searchOpen} onClose={closeSearch} />
       </header>
 
-      {menuOpen && <div className="fixed inset-0 z-[110] bg-[rgba(23,22,20,.45)]" onClick={closeMenu} aria-hidden="true" />}
+      {menuOpen && <div className="fixed inset-0 z-[110] bg-[rgba(var(--ink-rgb),.45)]" onClick={closeMenu} aria-hidden="true" />}
       <aside aria-label="Mobile menu" aria-hidden={!menuOpen} inert={!menuOpen} className={`fixed bottom-0 left-0 top-0 z-[120] flex w-[min(440px,92vw)] flex-col bg-[var(--ivory)] transition-transform duration-500 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="border-b border-[var(--line)] bg-[var(--white)] px-6 pb-5 pt-4 font-[Inter,system-ui,sans-serif]">
           <div className="flex items-center justify-between">
-            <Link to="/" onClick={closeMenu}><img loading='lazy' src={logo} alt="ORLA" width={140} height={35} className="w-[140px]" /></Link>
+            <Link to="/" onClick={closeMenu}><img loading='lazy' src={brandLogo} alt="ORLA" width={140} height={35} className="w-[140px]" /></Link>
             <button type="button" onClick={closeMenu} aria-label="Close menu" className="grid size-10 place-items-center rounded-full border border-[var(--line)] transition-colors hover:border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--ivory)]"><Icon name="close" className="size-4" /></button>
           </div>
 
@@ -289,7 +292,7 @@ const Navbar = () => {
                 {categoryImage(to) && (
                   <img src={resizedImage(categoryImage(to), 480)} alt="" loading="lazy" className="absolute inset-0 -z-10 size-full object-cover" />
                 )}
-                <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(23,22,20,0)_40%,rgba(23,22,20,.75))]" />
+                <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0)_40%,rgba(var(--ink-rgb),.75))]" />
                 <span className="text-xl font-semibold tracking-[-.02em]">{label}</span>
                 <span aria-hidden="true" className="grid size-8 place-items-center rounded-full border border-white/70">→</span>
               </NavLink>

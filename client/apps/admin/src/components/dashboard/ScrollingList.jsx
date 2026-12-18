@@ -95,22 +95,29 @@ const ScrollingList = ({ title, noun, manageTo, columns, fetchRows }) => {
     if (!overflows || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const scroller = scrollerRef.current
+    const list = listRef.current
+    if (!scroller || !list) return
+
     let position = scroller.scrollTop
     let previous = performance.now()
     let frame
 
     const step = now => {
+      const activeScroller = scrollerRef.current
+      const activeList = listRef.current
+      if (!activeScroller || !activeList) return
+
       const elapsed = Math.min(now - previous, 100) / 1000
       previous = now
 
       if (paused.current) {
-        position = scroller.scrollTop
+        position = activeScroller.scrollTop
       } else {
         position += SPEED * elapsed
         // The list is repeated once, so jumping back one list length is invisible
-        const length = listRef.current.offsetHeight
-        if (position >= length) position -= length
-        scroller.scrollTop = position
+        const length = activeList.offsetHeight
+        if (length > 0 && position >= length) position -= length
+        activeScroller.scrollTop = position
       }
 
       frame = requestAnimationFrame(step)

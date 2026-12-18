@@ -260,7 +260,7 @@ const AreaSuggestField = ({
         </div>
 
         {showList && (
-          <div className='absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden border border-line bg-white shadow-[0_18px_40px_-24px_rgba(23,22,20,0.45)]'>
+          <div className='absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden border border-line bg-white shadow-[0_18px_40px_-24px_rgba(var(--ink-rgb),0.45)]'>
             {cityAreas.length > 0 && (
               <p className='border-b border-line px-3 py-2 text-[11px] text-ink-soft'>
                 {suggestions.length} area

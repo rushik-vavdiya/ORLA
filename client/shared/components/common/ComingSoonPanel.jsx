@@ -8,11 +8,11 @@ const ComingSoonPanel = ({ icon, title, description, homePath, homeLabel, notFou
   const Icon = notFound ? FiCompass : icon || FiClock
 
   return (
-    <section className='relative grid min-h-[62vh] place-items-center overflow-hidden border border-line bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(23,22,20,0.04),0_8px_24px_-16px_rgba(23,22,20,0.12)]'>
+    <section className='relative grid min-h-[62vh] place-items-center overflow-hidden border border-line bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(var(--ink-rgb),0.04),0_8px_24px_-16px_rgba(var(--ink-rgb),0.12)]'>
       {/* Soft dotted background that fades out towards the edges */}
       <div
         aria-hidden='true'
-        className='pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(23,22,20,0.1)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_72%)]'
+        className='pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(var(--ink-rgb),0.1)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_72%)]'
       />
       <div
         aria-hidden='true'
@@ -27,7 +27,7 @@ const ComingSoonPanel = ({ icon, title, description, homePath, homeLabel, notFou
             className='soon-ping absolute inset-0 rounded-full border border-clay/40'
             style={{ '--delay': '1400ms' }}
           />
-          <span className='soon-float grid size-20 place-items-center rounded-full border border-clay/20 bg-ivory text-clay shadow-[0_10px_30px_-12px_rgba(154,78,50,0.45)]'>
+          <span className='soon-float grid size-20 place-items-center rounded-full border border-clay/20 bg-ivory text-clay shadow-[0_10px_30px_-12px_rgba(var(--clay-rgb),0.45)]'>
             <Icon aria-hidden='true' className='size-8' />
           </span>
         </div>

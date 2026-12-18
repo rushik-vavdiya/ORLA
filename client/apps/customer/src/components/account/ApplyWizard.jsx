@@ -210,7 +210,7 @@ export const ApplyWizard = ({
   const isLastStep = currentStep >= steps.length - 1
 
   return (
-    <div className='overflow-hidden border border-line bg-white shadow-[0_28px_70px_-48px_rgba(23,22,20,0.45)]'>
+    <div className='overflow-hidden border border-line bg-white shadow-[0_28px_70px_-48px_rgba(var(--ink-rgb),0.45)]'>
       <div className='border-b border-line bg-ivory/40 px-5 py-6 sm:px-8'>
         <HorizontalStepper steps={steps} currentStep={currentStep} />
       </div>
@@ -276,7 +276,7 @@ export const ApplyStatusCard = ({
   children,
   actions
 }) => (
-  <section className='overflow-hidden border border-line bg-white shadow-[0_28px_70px_-48px_rgba(23,22,20,0.45)]'>
+  <section className='overflow-hidden border border-line bg-white shadow-[0_28px_70px_-48px_rgba(var(--ink-rgb),0.45)]'>
     <div className='border-b border-line bg-ivory/40 px-5 py-6 sm:px-8 sm:py-7'>
       <div className='flex items-start gap-4'>
         <span

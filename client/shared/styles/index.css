@@ -31,17 +31,22 @@
   --ink: #171614;
   --stone: #DDD4C7;
   --clay: #9A4E32;
+  --clay-light: #D49370;
+  --ink-rgb: 23, 22, 20;
+  --ivory-rgb: 246, 242, 235;
+  --white-rgb: 255, 255, 255;
+  --clay-rgb: 154, 78, 50;
   --home-section-space: clamp(48px, 6vw, 104px);
 
-  --table-row: #FBF9F5;
-  --table-row-alt: #FCFAF7;
+  --table-row: color-mix(in srgb, var(--ivory) 70%, var(--white));
+  --table-row-alt: color-mix(in srgb, var(--ivory) 45%, var(--white));
 
   --status-success: #3F6B4E;
   --status-warning: #A9741F;
   --status-danger: #A23B2C;
 
-  --ink-soft: rgba(23, 22, 20, 0.66);
-  --line: rgba(23, 22, 20, 0.14);
+  --ink-soft: color-mix(in srgb, var(--ink) 66%, transparent);
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
 
   --ok: var(--status-success);
   --warn: var(--status-warning);
@@ -49,8 +54,8 @@
 }
 
 .dashboard {
-  --ink-soft: rgba(23, 22, 20, 0.62);
-  --line: rgba(23, 22, 20, 0.12);
+  --ink-soft: rgba(var(--ink-rgb), 0.62);
+  --line: rgba(var(--ink-rgb), 0.12);
 }
 
 /* Map the variables to Tailwind colour names:
@@ -67,6 +72,7 @@
   --color-ink-soft: var(--ink-soft);
   --color-stone: var(--stone);
   --color-clay: var(--clay);
+  --color-clay-light: var(--clay-light);
   --color-line: var(--line);
   --color-table-row: var(--table-row);
   --color-table-row-alt: var(--table-row-alt);
@@ -164,7 +170,7 @@ body {
 }
 
 .dash-skeleton {
-  background: linear-gradient(90deg, rgba(23, 22, 20, 0.05) 25%, rgba(23, 22, 20, 0.1) 37%, rgba(23, 22, 20, 0.05) 63%);
+  background: linear-gradient(90deg, rgba(var(--ink-rgb), 0.05) 25%, rgba(var(--ink-rgb), 0.1) 37%, rgba(var(--ink-rgb), 0.05) 63%);
   background-size: 400% 100%;
   animation: dash-shimmer 1.6s ease infinite;
 }
@@ -185,7 +191,7 @@ body {
   }
 
   .skeleton-dark {
-    background-color: rgba(250, 247, 242, 0.07);
+    background-color: rgba(var(--ivory-rgb), 0.07);
   }
 
   .skeleton::after,
@@ -199,11 +205,11 @@ body {
   }
 
   .skeleton::after {
-    background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+    background: linear-gradient(100deg, transparent 20%, rgba(var(--white-rgb), 0.35) 50%, transparent 80%);
   }
 
   .skeleton-dark::after {
-    background: linear-gradient(100deg, transparent 20%, rgba(250, 247, 242, 0.08) 50%, transparent 80%);
+    background: linear-gradient(100deg, transparent 20%, rgba(var(--ivory-rgb), 0.08) 50%, transparent 80%);
   }
 
   /* Skeleton that fades away once its content is ready */

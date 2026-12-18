@@ -245,7 +245,7 @@ const WebsitesReviews = () => {
                     type='button'
                     onClick={() => showReview(index)}
                     aria-label={`Read the review by ${name}`}
-                    className='group flex h-full w-full flex-col rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-clay/40 hover:shadow-[0_16px_36px_-28px_rgba(23,22,20,0.45)]'
+                    className='group flex h-full w-full flex-col rounded-2xl border border-line bg-white p-5 text-left transition-colors hover:border-clay/40 hover:shadow-[0_16px_36px_-28px_rgba(var(--ink-rgb),0.45)]'
                   >
                     <span aria-hidden='true' className='text-[13px] tracking-[3px] text-clay'>
                       {'★'.repeat(stars)}

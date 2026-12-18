@@ -11,6 +11,7 @@ import Container from '../../components/common/Container.jsx'
 import { Skeleton } from '../../components/common/Skeleton.jsx'
 import { getPublicProductBySlug } from '@shared/api/products.api.js'
 import { resizedImage } from '@shared/utils/image.js'
+import PageSeo from '@shared/components/seo/PageSeo.jsx'
 
 const sortImages = images =>
   (images || [])
@@ -80,6 +81,38 @@ const ProductPage = () => {
   const storeUrl = seller?.storeSlug
     ? `/sellers/${encodeURIComponent(seller.storeSlug)}`
     : null
+  const productSeoData = product
+    ? {
+        title: product.title,
+        slug: product.slug,
+        description: product.description,
+        image: images[0]?.url,
+        type: 'product',
+        noIndex: Boolean(error),
+        structuredData: {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.title,
+          description: product.description,
+          ...(images.length ? { image: images.map(image => image.url) } : {}),
+          ...(product.sku ? { sku: product.sku } : {}),
+          ...(Number.isFinite(product.pricePaise)
+            ? {
+                offers: {
+                  '@type': 'Offer',
+                  priceCurrency: 'INR',
+                  price: (product.pricePaise / 100).toFixed(2),
+                  availability:
+                    product.stockQuantity > 0
+                      ? 'https://schema.org/InStock'
+                      : 'https://schema.org/OutOfStock',
+                  url: window.location.href.split(/[?#]/)[0]
+                }
+              }
+            : {})
+        }
+      }
+    : { noIndex: Boolean(error) }
 
   const showVariantImages = variant => {
     const list = getVariantImages(variant)
@@ -88,6 +121,7 @@ const ProductPage = () => {
 
   return (
     <>
+      <PageSeo pageId='product' dynamic={productSeoData} />
       <AnnouncementBar />
       <Navbar />
       <main className='min-h-[60vh] bg-ivory py-8 text-ink md:py-6'>

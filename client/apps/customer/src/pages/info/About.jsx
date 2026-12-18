@@ -271,7 +271,7 @@ const About = () => (
                 to={to}
                 className='group flex h-full flex-col rounded-2xl border border-line bg-ivory/40 p-6 transition-colors hover:border-clay/50 hover:bg-clay/[0.04] sm:p-7'
               >
-                <span className='grid size-12 place-items-center rounded-full bg-white text-clay shadow-[0_1px_2px_rgba(23,22,20,0.06)] transition-colors group-hover:bg-clay group-hover:text-ivory'>
+                <span className='grid size-12 place-items-center rounded-full bg-white text-clay shadow-[0_1px_2px_rgba(var(--ink-rgb),0.06)] transition-colors group-hover:bg-clay group-hover:text-ivory'>
                   <Icon aria-hidden='true' className='size-5' />
                 </span>
                 <span className='mt-5 flex items-start justify-between gap-3'>

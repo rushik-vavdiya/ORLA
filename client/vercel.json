@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/seo-render.js": {
+      "maxDuration": 30
+    }
+  },
   "headers": [
     {
       "source": "/(assets|seller/assets|admin/assets|delivery/assets)/(.*)",
@@ -17,6 +22,21 @@
     }
   ],
   "rewrites": [
+    { "source": "/robots.txt", "destination": "https://orla-backend.onrender.com/api/v1/seo/robots.txt" },
+    { "source": "/sitemap.xml", "destination": "https://orla-backend.onrender.com/api/v1/seo/sitemap.xml" },
+    { "source": "/sitemap-static.xml", "destination": "https://orla-backend.onrender.com/api/v1/seo/sitemap-static.xml" },
+    { "source": "/sitemap-products-:page.xml", "destination": "https://orla-backend.onrender.com/api/v1/seo/sitemap-products-:page.xml" },
+    {
+      "source": "/((?!assets/|seller/|admin/|delivery/|api/|index\\.html$|favicon\\.ico$|favicon\\.svg$|robots\\.txt$|sitemap.*\\.xml$).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "([Gg]oogle[Bb]ot|Google-InspectionTool|[Bb]ingbot|DuckDuckBot|Baiduspider|YandexBot|[Ff]acebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterestbot|Applebot)"
+        }
+      ],
+      "destination": "/api/seo-render?path=$1"
+    },
     { "source": "/seller", "destination": "/seller/index.html" },
     { "source": "/seller/((?!assets/).*)", "destination": "/seller/index.html" },
     { "source": "/admin", "destination": "/admin/index.html" },

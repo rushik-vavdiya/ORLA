@@ -184,7 +184,7 @@ const Contact = () => {
                   to={to}
                   className='group flex h-full items-center gap-4 rounded-xl border border-line bg-ivory/50 p-4 transition-colors hover:border-clay/50 hover:bg-clay/[0.04]'
                 >
-                  <span className='grid size-11 shrink-0 place-items-center rounded-full bg-white text-clay shadow-[0_1px_2px_rgba(23,22,20,0.06)]'>
+                  <span className='grid size-11 shrink-0 place-items-center rounded-full bg-white text-clay shadow-[0_1px_2px_rgba(var(--ink-rgb),0.06)]'>
                     <Icon aria-hidden='true' className='size-5' />
                   </span>
                   <span className='min-w-0 flex-1'>
@@ -262,7 +262,7 @@ const Contact = () => {
 
             {/* Right: form */}
             <div className='min-w-0 lg:col-span-8'>
-              <div className='overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-44px_rgba(23,22,20,0.35)]'>
+              <div className='overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-44px_rgba(var(--ink-rgb),0.35)]'>
                 {sentTo ? (
                   <SentPanel email={sentTo} onAnother={() => setSentTo('')} />
                 ) : (

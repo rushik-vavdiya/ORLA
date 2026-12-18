@@ -38,7 +38,7 @@ const ADDRESSES_SHOWN = 3
 
 const labelIcons = { home: FiHome, work: FiBriefcase, other: FiMapPin }
 
-const cardClass = 'overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(23,22,20,0.04)]'
+const cardClass = 'overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(var(--ink-rgb),0.04)]'
 
 // Bag → Checkout → Done
 const Steps = ({ placed }) => {

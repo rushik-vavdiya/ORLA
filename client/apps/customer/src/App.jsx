@@ -10,6 +10,8 @@ import CartInitializer from './components/cart/CartInitializer.jsx'
 import GuestRoute from './routes/GuestRoute.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
 import WishlistInitializer from './components/wishlist/WishlistInitializer.jsx'
+import { SiteBrandingProvider } from '@shared/providers/SiteBrandingProvider.jsx'
+import SiteSeoController from '@shared/components/seo/SiteSeoController.jsx'
 import Collection from './pages/store/Collection.jsx'
 import Home from './pages/store/Home.jsx'
 
@@ -44,13 +46,15 @@ const App = () => {
   useCurrency()
 
   return (
-    <>
-      <ScrollToTop />
-      <CurrencySwitcher />
-      <CartInitializer />
-      <WishlistInitializer />
-      <Suspense fallback={<Loader className='min-h-screen' />}>
-        <Routes>
+    <SiteBrandingProvider>
+      <>
+        <SiteSeoController />
+        <ScrollToTop />
+        <CurrencySwitcher />
+        <CartInitializer />
+        <WishlistInitializer />
+        <Suspense fallback={<Loader className='min-h-screen' />}>
+          <Routes>
           <Route path='/' element={<Home />} />
           <Route path='/about' element={<AboutPage />} />
           <Route path='/faq' element={<FaqPage />} />
@@ -118,9 +122,10 @@ const App = () => {
             }
           />
           <Route path='*' element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
-    </>
+          </Routes>
+        </Suspense>
+      </>
+    </SiteBrandingProvider>
   )
 }
 

@@ -30,7 +30,7 @@ const Hero = () => (
       />
     </picture>
 
-    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(23,22,20,.58)_0%,rgba(23,22,20,.32)_38%,transparent_74%),linear-gradient(0deg,rgba(23,22,20,.36)_0%,transparent_48%)] max-[860px]:bg-[linear-gradient(0deg,rgba(23,22,20,.72)_0%,rgba(23,22,20,.24)_55%,transparent_100%)]" />
+    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(var(--ink-rgb),.58)_0%,rgba(var(--ink-rgb),.32)_38%,transparent_74%),linear-gradient(0deg,rgba(var(--ink-rgb),.36)_0%,transparent_48%)] max-[860px]:bg-[linear-gradient(0deg,rgba(var(--ink-rgb),.72)_0%,rgba(var(--ink-rgb),.24)_55%,transparent_100%)]" />
 
     <Container className="relative flex h-full w-full !max-w-[1921px] flex-col justify-between gap-12 py-[clamp(32px,5vh,64px)] pb-[clamp(48px,9vh,96px)] max-[600px]:gap-10 max-[600px]:py-8 max-[600px]:pb-10">
       <div className="flex items-center justify-between">
@@ -38,13 +38,10 @@ const Hero = () => (
           <span className="size-1.5 rounded-full bg-clay" />
           Winter 2026 · Women &amp; men
         </p>
-        {/* <p className="hidden text-[12px] text-white/75 min-[900px]:block">
-          Independent labels, one checkout
-        </p> */}
       </div>
 
       <div className="max-w-[min(100%,680px)]">
-        <p className="mb-6 text-[10px] font-semibold uppercase tracking-[.22em] text-[#e2a27e]">
+        <p className="mb-6 text-[10px] font-semibold uppercase tracking-[.22em] text-[var(--clay-light)]">
           Independent labels · Women &amp; men
         </p>
 
@@ -54,7 +51,7 @@ const Hero = () => (
         >
          ELEVATE YOUR
           <br />
-          <em className="font-editorial text-[1.14em] font-normal normal-case italic tracking-[-.04em] text-[#d49370]">
+          <em className="font-editorial text-[1.14em] font-normal normal-case italic tracking-[-.04em] text-[var(--clay-light)]">
           EVERYDAY.
           </em>
         </h1>

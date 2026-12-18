@@ -3,7 +3,7 @@ const TablePanel = ({ icon: Icon, title, description, count, countLabel, actions
   const showCount = count !== undefined && count !== null
 
   return (
-    <section className='overflow-hidden border border-line bg-white shadow-[0_1px_2px_rgba(23,22,20,0.04),0_8px_24px_-16px_rgba(23,22,20,0.12)]'>
+    <section className='overflow-hidden border border-line bg-white shadow-[0_1px_2px_rgba(var(--ink-rgb),0.04),0_8px_24px_-16px_rgba(var(--ink-rgb),0.12)]'>
       <header className='flex flex-wrap items-center justify-between gap-4 border-b border-line px-4 py-5 sm:px-6'>
         <div className='flex items-center gap-4'>
           <span className='grid size-11 place-items-center bg-clay/10 text-clay'>

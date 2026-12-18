@@ -45,7 +45,7 @@ const LabelPreview = ({ form }) => {
     <aside aria-hidden='true' className='hidden bg-ivory p-7 @3xl:block'>
       <div className='sticky top-28'>
         <p className='text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-soft'>Delivery label</p>
-        <div className='mt-4 border border-dashed border-ink/30 bg-white p-5 shadow-[0_16px_32px_-24px_rgba(23,22,20,0.5)]'>
+        <div className='mt-4 border border-dashed border-ink/30 bg-white p-5 shadow-[0_16px_32px_-24px_rgba(var(--ink-rgb),0.5)]'>
           <span className='inline-block bg-ink px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ivory'>{form.label}</span>
           <p className='mt-4 break-words text-base font-semibold'>{form.fullName || 'Full name'}</p>
           <p className='mt-2 break-words text-sm leading-6 text-ink-soft'>
@@ -105,7 +105,7 @@ const AddressForm = ({ address, onDone, onCancel }) => {
 
   return (
     <div className='@container'>
-      <div className='grid overflow-hidden border border-line bg-white shadow-[0_24px_60px_-40px_rgba(23,22,20,0.35)] @3xl:grid-cols-[minmax(0,1fr)_300px]'>
+      <div className='grid overflow-hidden border border-line bg-white shadow-[0_24px_60px_-40px_rgba(var(--ink-rgb),0.35)] @3xl:grid-cols-[minmax(0,1fr)_300px]'>
         <form onSubmit={handleSubmit} className='@container grid min-w-0 content-start gap-7 p-5 sm:p-8'>
           <div className='flex items-start justify-between gap-4'>
             <div>

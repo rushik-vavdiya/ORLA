@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Input from '../common/Input.jsx'
 import { createNewsletterSignup } from '@shared/api/newsletter.api.js'
+import { useSiteBranding } from '@shared/providers/SiteBrandingContext.js'
 import { onEnterViewport } from '../../utils/viewport.js'
 
 const shopLinks = [
@@ -28,28 +29,13 @@ const companyLinks = [
   { label: 'Contact', to: '/contact' }
 ]
 
-// Prefer VITE_SOCIAL_* env URLs; only fall back to the matching platform root.
-// Never reuse another network's URL as a placeholder.
-const socialLinks = [
-  {
-    label: 'Instagram',
-    href:
-      import.meta.env.VITE_SOCIAL_INSTAGRAM?.trim() ||
-      'https://www.instagram.com/'
-  },
-  {
-    label: 'YouTube',
-    href:
-      import.meta.env.VITE_SOCIAL_YOUTUBE?.trim() || 'https://www.youtube.com/'
-  },
-  {
-    label: 'Whatsapp',
-    href: import.meta.env.VITE_SOCIAL_WHATSAPP?.trim() || ''
-  },
-  {
-    label: 'Facebook',
-    href: import.meta.env.VITE_SOCIAL_FACEBOOK?.trim() || ''
-  }
+const SOCIAL_PLATFORMS = [
+  { key: 'instagram', label: 'Instagram' },
+  { key: 'youtube', label: 'YouTube' },
+  { key: 'whatsapp', label: 'WhatsApp' },
+  { key: 'facebook', label: 'Facebook' },
+  { key: 'x', label: 'X' },
+  { key: 'tiktok', label: 'TikTok' }
 ]
 
 const ArrowUpRight = ({ className = 'h-[18px] w-[18px]' }) => (
@@ -66,12 +52,18 @@ const ArrowUpRight = ({ className = 'h-[18px] w-[18px]' }) => (
 )
 
 const Footer = () => {
+  const { footer = {} } = useSiteBranding()
   const wordmarkRef = useRef(null)
   const [wordmarkVisible, setWordmarkVisible] = useState(false)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterMessage, setNewsletterMessage] = useState('')
   const [newsletterMessageType, setNewsletterMessageType] = useState('')
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false)
+  const socialLinks = SOCIAL_PLATFORMS.map(platform => ({
+    ...platform,
+    href: footer.socials?.[platform.key] || ''
+  })).filter(link => link.href)
+  const phoneHref = footer.contactPhone?.replace(/[^\d+]/g, '') || ''
 
   useEffect(() => {
     const wordmark = wordmarkRef.current
@@ -185,21 +177,37 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className='grid grid-cols-[1.5fr_repeat(4,minmax(0,1fr))] gap-[clamp(20px,3vw,56px)] py-[clamp(24px,4vh,48px)] max-[1100px]:grid-cols-3 max-[1100px]:[&>*:first-child]:col-span-full max-[860px]:grid-cols-2'>
+        <div className='grid grid-cols-[1.5fr_repeat(5,minmax(0,1fr))] gap-[clamp(20px,3vw,56px)] py-[clamp(24px,4vh,48px)] max-[1100px]:grid-cols-3 max-[1100px]:[&>*:first-child]:col-span-full max-[860px]:grid-cols-2'>
           <section>
             <h3 className='mb-[18px] text-xs font-medium uppercase tracking-[.12em] text-white/50'>
               Customer care
             </h3>
-            <address className='mb-[14px] text-[17px] not-italic leading-[1.5]'>
-              Help with orders, returns
-              <br />
-              and sizing from every store.
-            </address>
-            <p className='mb-[18px] text-sm leading-[1.6] text-white/65'>
-              Mon – Fri&ensp;09:00 – 18:00
-              <br />
-              Sat&ensp;10:00 – 16:00
-            </p>
+            {footer.supportDescription && (
+              <p className='mb-[14px] text-[17px] leading-[1.5]'>
+                {footer.supportDescription}
+              </p>
+            )}
+            {footer.contactEmail && (
+              <a
+                href={`mailto:${footer.contactEmail}`}
+                className='mb-2 block break-words text-sm text-white/65 transition-colors hover:text-ivory'
+              >
+                {footer.contactEmail}
+              </a>
+            )}
+            {footer.contactPhone && phoneHref && (
+              <a
+                href={`tel:${phoneHref}`}
+                className='mb-2 block text-sm text-white/65 transition-colors hover:text-ivory'
+              >
+                {footer.contactPhone}
+              </a>
+            )}
+            {footer.businessHours && (
+              <p className='mb-[18px] whitespace-pre-line text-sm leading-[1.6] text-white/65'>
+                {footer.businessHours}
+              </p>
+            )}
             <Link
               to='/contact'
               className='inline-flex items-center gap-2 border-b border-white/40 pb-1 text-sm transition-colors hover:border-clay hover:text-clay'
@@ -207,6 +215,33 @@ const Footer = () => {
               Contact support
               <ArrowUpRight />
             </Link>
+          </section>
+
+          <section>
+            <h3 className='mb-[18px] text-xs font-medium uppercase tracking-[.12em] text-white/50'>
+              Visit
+            </h3>
+            {footer.locationName && (
+              <p className='mb-2 text-[17px] leading-[1.5]'>{footer.locationName}</p>
+            )}
+            {footer.address ? (
+              <address className='mb-3 whitespace-pre-line text-sm not-italic leading-[1.6] text-white/65'>
+                {footer.address}
+              </address>
+            ) : !footer.locationName && !footer.mapUrl ? (
+              <p className='mb-3 text-sm text-white/65'>Location details coming soon.</p>
+            ) : null}
+            {footer.mapUrl && (
+              <a
+                href={footer.mapUrl}
+                target='_blank'
+                rel='noopener noreferrer'
+                className={`${footerLinkClass} text-sm`}
+              >
+                Open map
+                <ArrowUpRight />
+              </a>
+            )}
           </section>
 
           <nav aria-label='Shop'>
@@ -261,28 +296,21 @@ const Footer = () => {
             <ul>
               {socialLinks.map(link => (
                 <li key={link.label}>
-                  {link.href ? (
-                    <a
-                      href={link.href}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      className={`${footerLinkClass} w-full justify-between`}
-                    >
-                      <span>{link.label}</span>
-                      <ArrowUpRight />
-                    </a>
-                  ) : (
-                    <span
-                      className='inline-flex w-full items-center justify-between gap-2 py-[5px] text-base text-white/45'
-                      title={`${link.label} link coming soon`}
-                    >
-                      <span>{link.label}</span>
-                      <ArrowUpRight className='h-[18px] w-[18px] opacity-40' />
-                    </span>
-                  )}
+                  <a
+                    href={link.href}
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    className={`${footerLinkClass} w-full justify-between`}
+                  >
+                    <span>{link.label}</span>
+                    <ArrowUpRight />
+                  </a>
                 </li>
               ))}
             </ul>
+            {socialLinks.length === 0 && (
+              <p className='text-sm text-white/50'>Social profiles coming soon.</p>
+            )}
           </nav>
         </div>
 
@@ -295,7 +323,7 @@ const Footer = () => {
             <span
               key={letter}
               style={{ transitionDelay: `${index * 90}ms` }}
-              className={`block cursor-default text-transparent [-webkit-text-stroke:1.5px_rgba(246,242,235,.38)] transition-[transform,color,-webkit-text-stroke-color] duration-[1200ms] ease-orla hover:text-clay hover:[-webkit-text-stroke-color:var(--clay)] motion-reduce:translate-y-0 motion-reduce:transition-none ${
+              className={`block cursor-default text-transparent [-webkit-text-stroke:1.5px_rgba(var(--ivory-rgb),.38)] transition-[transform,color,-webkit-text-stroke-color] duration-[1200ms] ease-orla hover:text-clay hover:[-webkit-text-stroke-color:var(--clay)] motion-reduce:translate-y-0 motion-reduce:transition-none ${
                 wordmarkVisible ? 'translate-y-0' : 'translate-y-[105%]'
               }`}
             >

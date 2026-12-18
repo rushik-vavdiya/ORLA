@@ -178,7 +178,7 @@ const SearchableSelect = ({
           {!open && (
             <OptionFlag
               option={selected}
-              className='h-3.5 w-5 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(23,22,20,0.08)]'
+              className='h-3.5 w-5 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(var(--ink-rgb),0.08)]'
             />
           )}
           <input
@@ -223,7 +223,7 @@ const SearchableSelect = ({
         </div>
 
         {open && !disabled && (
-          <div className='absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden border border-line bg-white shadow-[0_18px_40px_-24px_rgba(23,22,20,0.45)]'>
+          <div className='absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden border border-line bg-white shadow-[0_18px_40px_-24px_rgba(var(--ink-rgb),0.45)]'>
             <ul
               id={listId}
               role='listbox'
@@ -259,7 +259,7 @@ const SearchableSelect = ({
                       >
                         <OptionFlag
                           option={option}
-                          className='h-3.5 w-5 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(23,22,20,0.08)]'
+                          className='h-3.5 w-5 shrink-0 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(var(--ink-rgb),0.08)]'
                         />
                         <span className='min-w-0 flex-1 truncate'>{option.label}</span>
                       </button>

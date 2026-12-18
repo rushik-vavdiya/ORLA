@@ -157,7 +157,7 @@ const PartnerLanding = ({
           />
           <div
             aria-hidden='true'
-            className='absolute inset-0 -z-10 bg-[linear-gradient(105deg,rgba(23,22,20,0.9)_0%,rgba(23,22,20,0.64)_45%,rgba(23,22,20,0.28)_100%)] max-sm:bg-[linear-gradient(180deg,rgba(23,22,20,0.45)_0%,rgba(23,22,20,0.82)_58%,rgba(23,22,20,0.94)_100%)]'
+            className='absolute inset-0 -z-10 bg-[linear-gradient(105deg,rgba(var(--ink-rgb),0.9)_0%,rgba(var(--ink-rgb),0.64)_45%,rgba(var(--ink-rgb),0.28)_100%)] max-sm:bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0.45)_0%,rgba(var(--ink-rgb),0.82)_58%,rgba(var(--ink-rgb),0.94)_100%)]'
           />
 
           <Container className='relative flex min-h-[78svh] flex-col justify-end pb-10 pt-24 sm:min-h-[560px] sm:pb-14 sm:pt-28 lg:min-h-[640px] lg:pb-16'>

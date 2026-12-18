@@ -93,7 +93,7 @@ const CategoryTile = ({ category, layoutIndex }) => {
           className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.05] ${imagePosition}`}
         />
       )}
-      <span className='pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(23,22,20,0)_45%,rgba(23,22,20,.62)_100%)]' />
+      <span className='pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0)_45%,rgba(var(--ink-rgb),.62)_100%)]' />
       <span className='absolute bottom-[clamp(16px,1.6vw,22px)] left-[clamp(16px,1.6vw,24px)] right-[clamp(14px,1.4vw,20px)] z-[2] flex items-center justify-between gap-1 text-ivory max-[600px]:left-3 max-[600px]:right-[10px] max-[600px]:gap-2'>
         <span className='flex min-w-0 flex-1 flex-col items-start gap-[2px]'>
           <span

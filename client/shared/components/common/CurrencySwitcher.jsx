@@ -83,7 +83,7 @@ const CurrencySwitcher = () => {
       {/* Always on the page, so screen readers announce the message */}
       <div role='status' className='pointer-events-none absolute bottom-full left-0 mb-3 w-max max-w-[calc(100vw-32px)]'>
         {message && !open && (
-          <div className='flex items-center gap-3 rounded-2xl bg-ink py-3 pl-3 pr-5 text-ivory shadow-[0_18px_50px_rgba(23,22,20,.25)]'>
+          <div className='flex items-center gap-3 rounded-2xl bg-ink py-3 pl-3 pr-5 text-ivory shadow-[0_18px_50px_rgba(var(--ink-rgb),.25)]'>
             <span className='grid size-8 shrink-0 place-items-center rounded-full bg-clay text-white'>
               <FiCheck aria-hidden='true' className='size-4' />
             </span>
@@ -102,7 +102,7 @@ const CurrencySwitcher = () => {
       </div>
 
       {open && (
-        <div className='absolute bottom-full left-0 mb-3 w-72 max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-line bg-white p-2 shadow-[0_18px_50px_rgba(23,22,20,.18)]'>
+        <div className='absolute bottom-full left-0 mb-3 w-72 max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-line bg-white p-2 shadow-[0_18px_50px_rgba(var(--ink-rgb),.18)]'>
           <p className='px-3 pb-2 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
             Choose currency
           </p>
@@ -151,7 +151,7 @@ const CurrencySwitcher = () => {
         onClick={toggle}
         aria-expanded={open}
         aria-label={`Currency: ${currencyName(current)}. Change currency`}
-        className='flex h-12 items-center gap-2.5 rounded-full border border-line bg-white/95 p-1.5 sm:pr-4 text-sm font-semibold text-ink shadow-[0_10px_30px_rgba(23,22,20,.18)] backdrop-blur transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none'
+        className='flex h-12 items-center gap-2.5 rounded-full border border-line bg-white/95 p-1.5 sm:pr-4 text-sm font-semibold text-ink shadow-[0_10px_30px_rgba(var(--ink-rgb),.18)] backdrop-blur transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none'
       >
         <span className={`grid size-9 place-items-center rounded-full bg-ink text-ivory ${signSize(CURRENCY_SYMBOLS[current])}`}>
           {CURRENCY_SYMBOLS[current]}

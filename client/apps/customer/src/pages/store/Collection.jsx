@@ -9,6 +9,7 @@ import { getProductSellers } from '@shared/api/products.api.js'
 import { findCategory } from '@shared/utils/categoryLink.js'
 import Container from '../../components/common/Container.jsx'
 import { siteImages } from '@shared/assets/cloudImages.js'
+import PageSeo from '@shared/components/seo/PageSeo.jsx'
 
 const collectionCategoryBanner = siteImages['collection-category-banner']
 
@@ -54,9 +55,19 @@ const Collection = () => {
 
   const activeCategory = categoryQuery ? findCategory(categories, categoryQuery) : null
   const bannerTitle = activeCategory?.name || categoryQuery || 'All collections'
+  const collectionSeoData = {
+    title: bannerTitle,
+    categoryPath: activeCategory?.path || activeCategory?.slug || '',
+    description:
+      activeCategory?.description ||
+      'Explore considered pieces from independent labels, curated for women and men.',
+    image: activeCategory?.bannerImage || collectionCategoryBanner,
+    noIndex: Boolean(categoryError && categoryQuery)
+  }
 
   return (
     <>
+      <PageSeo pageId='collection' dynamic={collectionSeoData} />
       <AnnouncementBar />
       <Navbar />
       <main id='main'>

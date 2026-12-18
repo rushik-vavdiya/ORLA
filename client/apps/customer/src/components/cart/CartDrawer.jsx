@@ -53,7 +53,7 @@ const CartDrawer = ({ open, onClose }) => {
         role='dialog'
         aria-modal='true'
         aria-labelledby='cart-drawer-title'
-        className={`absolute inset-y-0 right-0 flex w-[min(480px,100vw)] flex-col bg-ivory shadow-[-30px_0_60px_-30px_rgba(23,22,20,0.45)] transition-transform duration-500 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none ${
+        className={`absolute inset-y-0 right-0 flex w-[min(480px,100vw)] flex-col bg-ivory shadow-[-30px_0_60px_-30px_rgba(var(--ink-rgb),0.45)] transition-transform duration-500 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
         onClick={event => event.stopPropagation()}
@@ -109,7 +109,7 @@ const CartDrawer = ({ open, onClose }) => {
             </p>
           ) : items.length === 0 ? (
             <div className='flex min-h-full flex-col items-center justify-center px-4 py-12 text-center'>
-              <div className='relative mb-8 grid size-32 place-items-center rounded-full border border-line bg-white shadow-[0_20px_40px_-24px_rgba(154,78,50,0.5)]'>
+              <div className='relative mb-8 grid size-32 place-items-center rounded-full border border-line bg-white shadow-[0_20px_40px_-24px_rgba(var(--clay-rgb),0.5)]'>
                 <span aria-hidden='true' className='soon-ping absolute inset-0 rounded-full border border-clay/40' />
                 <LuShoppingCart
                   className='soon-float size-[4.5rem] text-clay'

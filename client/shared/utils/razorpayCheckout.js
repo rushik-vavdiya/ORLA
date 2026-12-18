@@ -35,6 +35,9 @@ export const openRazorpayCheckout = async ({
   await loadRazorpayScript()
 
   return new Promise((resolve, reject) => {
+    const themeColor = getComputedStyle(document.documentElement)
+      .getPropertyValue('--clay')
+      .trim()
     const checkout = new window.Razorpay({
       key: keyId,
       amount: amountPaise,
@@ -46,7 +49,7 @@ export const openRazorpayCheckout = async ({
         name: customerName || '',
         email: customerEmail || ''
       },
-      theme: { color: '#9a4e32' },
+      theme: { color: themeColor },
       handler: response => {
         resolve({
           razorpayOrderId: response.razorpay_order_id,

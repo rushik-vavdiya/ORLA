@@ -2,12 +2,17 @@ import { Link } from 'react-router-dom'
 import Container from '../common/Container.jsx'
 import logo from '@shared/assets/images/logo.svg'
 import { siteImages } from '@shared/assets/cloudImages.js'
+import { useSiteBranding } from '@shared/providers/SiteBrandingContext.js'
 
 const desktopImage = siteImages['auth-editorial-desktop']
 const mobileImage = siteImages['auth-editorial-mobile']
 
-const AuthLayout = ({ children, page }) => (
-  <div className="flex min-h-screen flex-col bg-[var(--ivory)] font-[Inter,system-ui,sans-serif] text-[var(--ink)] antialiased">
+const AuthLayout = ({ children, page }) => {
+  const { logoUrl } = useSiteBranding()
+  const brandLogo = logoUrl || logo
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[var(--ivory)] font-[Inter,system-ui,sans-serif] text-[var(--ink)] antialiased">
     <div className="bg-[var(--ink)] text-[var(--ivory)]">
       <Container className="grid min-h-[42px] grid-cols-[1fr_auto_1fr] items-center gap-6 text-[11px] tracking-[.08em] max-[800px]:grid-cols-1">
         <span className="opacity-70 max-[800px]:hidden">Independent labels</span>
@@ -19,7 +24,7 @@ const AuthLayout = ({ children, page }) => (
     <header className="border-b border-[var(--line)] bg-[var(--ivory)]">
       <Container className="grid min-h-[76px] grid-cols-[1fr_auto_1fr] items-center gap-5 max-[640px]:min-h-16 max-[640px]:gap-2">
         <Link to="/" className="text-[11px] font-medium uppercase tracking-[.1em] transition-colors hover:text-[var(--clay)] max-[640px]:text-lg" aria-label="Back to ORLA home"><span className="max-[640px]:hidden">← &nbsp;Back to ORLA</span><span className="hidden max-[640px]:inline">←</span></Link>
-        <Link to="/" aria-label="ORLA home" className="justify-self-center"><img src={logo} alt="ORLA" className="w-[140px] max-[640px]:w-[112px]" /></Link>
+        <Link to="/" aria-label="ORLA home" className="justify-self-center"><img src={brandLogo} alt="ORLA" className="w-[140px] max-[640px]:w-[112px]" /></Link>
         <Link to="/" className="justify-self-end text-[11px] font-medium uppercase tracking-[.1em] transition-colors hover:text-[var(--clay)] max-[640px]:text-right max-[640px]:text-[9px]">Explore the collection&nbsp;↗</Link>
       </Container>
     </header>
@@ -30,7 +35,7 @@ const AuthLayout = ({ children, page }) => (
           <source media="(max-width: 640px)" srcSet={mobileImage} />
           <img src={desktopImage} alt="Two models wearing considered winter looks in a sunlit limestone arcade" className="absolute inset-0 h-full w-full object-cover object-[center_42%] max-[640px]:object-[center_35%]" />
         </picture>
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(23,22,20,.03)_30%,rgba(23,22,20,.68)_100%)] max-[640px]:bg-[linear-gradient(90deg,rgba(23,22,20,.62),rgba(23,22,20,.1))]" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(var(--ink-rgb),.03)_30%,rgba(var(--ink-rgb),.68)_100%)] max-[640px]:bg-[linear-gradient(90deg,rgba(var(--ink-rgb),.62),rgba(var(--ink-rgb),.1))]" />
         <div className="absolute bottom-[84px] left-[clamp(24px,4vw,58px)] right-[clamp(24px,4vw,58px)] max-[640px]:bottom-[30px] max-[640px]:left-5 max-[640px]:right-5">
           <p className="mb-[18px] text-[11px] font-semibold uppercase tracking-[.16em] text-white/80 max-[640px]:mb-2 max-[640px]:text-[9px]">A considered wardrobe</p>
           <h1 className="font-[Inter_Tight,Inter,sans-serif] text-[clamp(40px,5vw,66px)] font-semibold leading-[.98] tracking-[-.04em] max-[640px]:text-[34px]">Independent labels,<br /><em className="font-[Instrument_Serif,Georgia,serif] font-normal italic tracking-[-.01em] text-[var(--ivory)]">chosen well.</em></h1>
@@ -44,8 +49,9 @@ const AuthLayout = ({ children, page }) => (
       </section></Container>
 
    
-  </div>
-)
+    </div>
+  )
+}
 
 export default AuthLayout
 

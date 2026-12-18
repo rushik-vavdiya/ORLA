@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom'
 import orlaLogo from '@shared/assets/images/logo.svg'
+import { useSiteBranding } from '@shared/providers/SiteBrandingContext.js'
 
-const NotFound = () => (
-  <main className='flex min-h-svh flex-col overflow-hidden bg-ivory text-ink'>
+const NotFound = () => {
+  const { logoUrl } = useSiteBranding()
+
+  return (
+    <main className='flex min-h-svh flex-col overflow-hidden bg-ivory text-ink'>
     <header className='border-b border-line'>
       <div className='mx-auto flex min-h-[72px] w-full max-w-[1700px] items-center justify-between px-[clamp(20px,4vw,56px)]'>
         <Link
@@ -10,7 +14,7 @@ const NotFound = () => (
           aria-label='ORLA home'
           className='inline-flex items-center'
         >
-          <img loading='lazy' src={orlaLogo} alt='ORLA' className='h-8 w-auto' />
+          <img loading='lazy' src={logoUrl || orlaLogo} alt='ORLA' className='h-8 w-auto' />
         </Link>
         <span className='hidden text-[11px] font-medium uppercase tracking-[0.16em] text-ink-soft sm:block'>
           Independent fashion marketplace
@@ -92,7 +96,8 @@ const NotFound = () => (
         </Link>
       </div>
     </footer>
-  </main>
-)
+    </main>
+  )
+}
 
 export default NotFound

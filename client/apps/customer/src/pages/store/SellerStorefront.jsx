@@ -12,6 +12,7 @@ import { getAllProducts, getProductSellers } from '@shared/api/products.api.js'
 import { followSeller, getFollowedStores, unfollowSeller } from '@shared/api/seller.api.js'
 import { resizedImage } from '@shared/utils/image.js'
 import { getInitials } from '@shared/utils/format.js'
+import PageSeo from '@shared/components/seo/PageSeo.jsx'
 
 const SellerStorefront = () => {
   const { storeSlug = '' } = useParams()
@@ -166,6 +167,29 @@ const SellerStorefront = () => {
 
   return (
     <>
+      <PageSeo
+        pageId='seller'
+        dynamic={
+          seller
+            ? {
+                title: seller.storeName,
+                slug: seller.storeSlug,
+                description: seller.description,
+                image: seller.logo?.url || seller.profileImage?.url,
+                structuredData: {
+                  '@context': 'https://schema.org',
+                  '@type': 'Store',
+                  name: seller.storeName,
+                  description: seller.description,
+                  url: window.location.href.split(/[?#]/)[0],
+                  ...(seller.logo?.url || seller.profileImage?.url
+                    ? { image: seller.logo?.url || seller.profileImage?.url }
+                    : {})
+                }
+              }
+            : { noIndex: Boolean(error) }
+        }
+      />
       <AnnouncementBar />
       <Navbar />
       <main id='main'>

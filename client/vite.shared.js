@@ -19,6 +19,26 @@ const apiProxy = {
     target: 'http://localhost:5000',
     changeOrigin: true,
   },
+  '/robots.txt': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    rewrite: () => '/api/v1/seo/robots.txt'
+  },
+  '/sitemap.xml': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    rewrite: () => '/api/v1/seo/sitemap.xml'
+  },
+  '/sitemap-static.xml': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    rewrite: () => '/api/v1/seo/sitemap-static.xml'
+  },
+  '/sitemap-products-': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+    rewrite: path => `/api/v1/seo${path}`
+  },
   // Country flags from Express: /flags/in.svg
   '/flags': {
     target: 'http://localhost:5000',

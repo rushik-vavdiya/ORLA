@@ -3,6 +3,7 @@ import {
   FiBriefcase,
   FiCreditCard,
   FiGrid,
+  FiImage,
   FiLayout,
   FiMail,
   FiSend,
