@@ -45,28 +45,28 @@ const Following = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='border-b border-line pb-6'>
+      <header className='pb-1'>
         <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>
           Followed stores
         </h2>
         <p className='mt-2 text-sm text-ink-soft'>Stores you follow, all in one place.</p>
       </header>
 
-      {error && <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
+      {error && <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
 
       {loading ? (
         <p role='status' className='py-8 text-sm text-ink-soft'>Loading followed stores…</p>
       ) : stores.length === 0 ? (
-        <div className='border border-line bg-white p-8 text-center'>
+        <div className='rounded-2xl border border-line bg-white p-8 text-center'>
           <p className='text-sm text-ink-soft'>You are not following any stores yet.</p>
-          <Link to='/collection' className='mt-4 inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory hover:bg-clay'>
+          <Link to='/collection' className='mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory hover:bg-clay'>
             Explore stores
           </Link>
         </div>
       ) : (
         <ul className='grid gap-4 sm:grid-cols-2'>
           {stores.map(store => (
-            <li key={store._id} className='flex items-center gap-4 border border-line bg-white p-4'>
+            <li key={store._id} className='flex items-center gap-4 rounded-2xl border border-line bg-white p-4'>
               {store.logo?.url ? (
                 <img
                   src={resizedImage(store.logo.url, 120)}

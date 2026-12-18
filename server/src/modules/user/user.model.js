@@ -68,6 +68,19 @@ const userSchema = new mongoose.Schema(
       default: "active",
       required: true,
     },
+
+    // Short-lived OTP for forgot-password (cleared after use / expiry)
+    passwordResetOtp: {
+      type: String,
+      select: false,
+      default: null,
+    },
+
+    passwordResetExpires: {
+      type: Date,
+      select: false,
+      default: null,
+    },
   },
   {
     timestamps: true,

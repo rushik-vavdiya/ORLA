@@ -17,7 +17,7 @@ import { STATUS_STYLES, formatPrice } from './orderStatus.js'
 const StatCard = ({ icon: Icon, label, value, to, tone }) => (
   <Link
     to={to}
-    className='group relative flex items-center gap-4 overflow-hidden border border-line bg-white p-5 transition-colors hover:border-ink'
+    className='group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-line bg-white p-5 transition-colors hover:border-clay/40'
   >
     <span className={`grid size-12 shrink-0 place-items-center rounded-full ${tone}`}>
       <Icon aria-hidden='true' className='size-5' />
@@ -31,7 +31,7 @@ const StatCard = ({ icon: Icon, label, value, to, tone }) => (
 )
 
 const Panel = ({ title, action, children, className = '' }) => (
-  <section className={`flex flex-col border border-line bg-white ${className}`}>
+  <section className={`flex flex-col overflow-hidden rounded-2xl border border-line bg-white ${className}`}>
     <div className='flex items-center justify-between border-b border-line px-5 py-4'>
       <h3 className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>{title}</h3>
       {action}
@@ -80,23 +80,28 @@ const ProfileOverview = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6'>
-        <div className='flex min-w-0 items-center gap-3 sm:gap-5'>
-          <Avatar src={user?.avatar} name={user?.name} className='size-16 shrink-0 text-xl sm:size-20 sm:text-2xl' />
-          <div className='min-w-0'>
-            <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>
-              Hello, {firstName}<span className='text-clay'>.</span>
-            </h2>
-            <p className='mt-1.5 truncate text-sm text-ink-soft'>{user?.email}</p>
-            <ProfilePhotoControls />
+      <header className='relative overflow-hidden rounded-2xl bg-ink p-6 text-ivory sm:p-8'>
+        <span aria-hidden='true' className='absolute -right-16 -top-20 size-64 rounded-full bg-clay/25 blur-3xl' />
+        <div className='relative flex flex-wrap items-end justify-between gap-6'>
+          <div className='flex min-w-0 items-center gap-4 sm:gap-5'>
+            <Avatar src={user?.avatar} name={user?.name} className='size-16 shrink-0 text-xl ring-4 ring-white/10 !bg-clay !text-white sm:size-20 sm:text-2xl' />
+            <div className='min-w-0'>
+              <p className='text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/60'>Your account</p>
+              <h2 className='mt-1 font-display text-[clamp(26px,3vw,38px)] font-semibold leading-tight tracking-[-0.03em]'>
+                Hello, {firstName}<span className='text-clay'>.</span>
+              </h2>
+              <div className='text-ink'>
+                <ProfilePhotoControls />
+              </div>
+            </div>
           </div>
+          <Link
+            to='/collection'
+            className='inline-flex min-h-11 items-center rounded-full bg-ivory px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-clay hover:text-ivory'
+          >
+            Continue shopping
+          </Link>
         </div>
-        <Link
-          to='/collection'
-          className='inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
-        >
-          Continue shopping
-        </Link>
       </header>
 
       <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
@@ -117,7 +122,7 @@ const ProfileOverview = () => {
                 <p className='mt-3 text-sm text-ink-soft'>You have not placed any orders yet.</p>
                 <Link
                   to='/collection'
-                  className='mt-4 inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+                  className='mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
                 >
                   Start shopping
                 </Link>
@@ -197,7 +202,7 @@ const ProfileOverview = () => {
                   <p className='text-sm text-ink-soft'>You have not added a delivery address yet.</p>
                   <Link
                     to='/profile/addresses'
-                    className='mt-4 inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+                    className='mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
                   >
                     Add an address
                   </Link>

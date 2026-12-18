@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiChevronDown, FiGlobe, FiLogOut, FiMenu } from 'react-icons/fi'
+import { FiChevronDown, FiGlobe, FiLogOut, FiMenu, FiUser } from 'react-icons/fi'
 import { logoutThunk } from '../../redux/thunks/auth.thunk.js'
 import { storefrontUrl } from './storefrontUrl.js'
 import { getInitials } from '../../utils/format.js'
@@ -108,6 +108,15 @@ const PanelHeader = ({ onMenuClick, navItems, fallbackTitle, actions }) => {
                 <p className='truncate text-sm font-semibold'>{user?.name}</p>
                 <p className='truncate text-xs text-ink-soft'>{user?.email}</p>
               </div>
+              {/* The same profile customers use: details, addresses, orders and password */}
+              <a
+                href={`${storefrontUrl}profile`}
+                role='menuitem'
+                className='flex w-full items-center gap-3 px-4 py-3 text-sm text-ink-soft transition-colors hover:bg-ivory hover:text-ink'
+              >
+                <FiUser aria-hidden='true' className='size-4' />
+                My profile
+              </a>
               <button
                 type='button'
                 role='menuitem'

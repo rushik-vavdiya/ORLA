@@ -36,6 +36,14 @@ export const refreshSession = () => refreshAccessToken()
 
 export const logoutUser = () => Api.post('/auth/logout')
 
+export const forgotPassword = (email) =>
+  Api.post('/auth/forgot-password', { email })
+
+export const verifyResetOtp = ({ email, otp }) =>
+  Api.post('/auth/verify-reset-otp', { email, otp })
+
+export const resetPassword = ({ email, otp, password, confirmPassword }) =>
+  Api.post('/auth/reset-password', { email, otp, password, confirmPassword })
 
 export const changePassword = (passwords) =>
   Api.patch('/users/me/password', passwords)

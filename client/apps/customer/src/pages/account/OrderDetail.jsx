@@ -11,7 +11,7 @@ import { payOrderWithRazorpay } from '@shared/utils/payOrder.js'
 import { CANCELLABLE, STATUS_STYLES, TRACK_STEPS, formatPrice } from './orderStatus.js'
 
 const Card = ({ title, children }) => (
-  <section className='border border-line bg-white'>
+  <section className='overflow-hidden rounded-2xl border border-line bg-white'>
     <h3 className='border-b border-line px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>
       {title}
     </h3>
@@ -165,7 +165,7 @@ const OrderDetail = () => {
     return (
       <div className='grid gap-4'>
         {back}
-        <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
+        <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
           {error || 'Order not found'}
         </p>
       </div>
@@ -183,7 +183,7 @@ const OrderDetail = () => {
     <div className='grid gap-6'>
       {back}
 
-      <header className='flex flex-wrap items-start justify-between gap-5 border-b border-line pb-6'>
+      <header className='flex flex-wrap items-start justify-between gap-5 pb-1'>
         <div className='min-w-0'>
           <p className='text-[11px] font-semibold uppercase tracking-[0.16em] text-clay'>Order</p>
           <h2 className='mt-1 break-all font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>{order.orderNumber}</h2>
@@ -201,7 +201,7 @@ const OrderDetail = () => {
       </header>
 
       {message && (
-        <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{message}</p>
+        <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{message}</p>
       )}
 
       <Card title='Order tracking'>
@@ -259,7 +259,7 @@ const OrderDetail = () => {
                     type='button'
                     disabled={paying || loading}
                     onClick={handlePay}
-                    className='mt-2 min-h-11 w-full bg-ink text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
+                    className='mt-2 min-h-11 w-full rounded-full bg-ink text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay disabled:opacity-60'
                   >
                     {paying ? 'Opening Razorpay…' : 'Pay with Razorpay'}
                   </button>
@@ -297,7 +297,7 @@ const OrderDetail = () => {
       </div>
 
       {canCancel && (
-        <div className='flex flex-wrap items-center justify-between gap-4 border border-line bg-white p-5'>
+        <div className='flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5'>
           <p className='text-sm text-ink-soft'>
             Changed your mind? You can cancel until the order has shipped.
           </p>

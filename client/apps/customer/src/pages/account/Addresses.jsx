@@ -21,7 +21,7 @@ const AddButton = ({ onClick, disabled, title, children }) => (
     onClick={onClick}
     disabled={disabled}
     title={title}
-    className={'inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'}
+    className={'inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'}
   >
     <FiPlus aria-hidden='true' className='size-4' />
     {children}
@@ -29,7 +29,7 @@ const AddButton = ({ onClick, disabled, title, children }) => (
 )
 
 const AddressSkeleton = () => (
-  <div className='animate-pulse border border-line bg-white p-5' aria-hidden='true'>
+  <div className='animate-pulse rounded-2xl border border-line bg-white p-5' aria-hidden='true'>
     <div className='mb-5 flex items-center gap-3'>
       <div className='size-10 rounded-full bg-stone/60' />
       <div className='h-3 w-20 bg-stone/60' />
@@ -68,7 +68,7 @@ const Addresses = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='border-b border-line pb-6'>
+      <header className='pb-1'>
         <div className='flex flex-wrap items-end justify-between gap-4'>
           <div>
             <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>Delivery addresses</h2>
@@ -86,7 +86,7 @@ const Addresses = () => {
       </header>
 
       {error && !editing && (
-        <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
+        <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
           {error}
         </p>
       )}
@@ -107,7 +107,7 @@ const Addresses = () => {
       )}
 
       {!editing && !loading && items.length === 0 && !error && (
-        <div className='border border-dashed border-ink/25 bg-white px-6 py-14 text-center'>
+        <div className='rounded-2xl border border-dashed border-ink/25 bg-white px-6 py-14 text-center'>
           <span className='mx-auto grid size-14 place-items-center rounded-full bg-ivory'>
             <FiMapPin aria-hidden='true' className='size-6 text-clay' />
           </span>
@@ -130,7 +130,7 @@ const Addresses = () => {
             return (
               <li
                 key={address._id}
-                className={`flex flex-col border bg-white p-5 transition-colors ${
+                className={`flex flex-col rounded-2xl border bg-white p-5 transition-colors ${
                   address.isDefault ? 'border-ink ring-1 ring-ink' : 'border-line'
                 }`}
               >
@@ -213,7 +213,7 @@ const Addresses = () => {
               <button
                 type='button'
                 onClick={() => setEditing('new')}
-                className='group grid h-full min-h-48 w-full place-content-center justify-items-center gap-3 border border-dashed border-ink/25 p-6 text-sm font-semibold transition-colors hover:border-clay hover:bg-white hover:text-clay'
+                className='group grid h-full min-h-48 w-full place-content-center justify-items-center gap-3 rounded-2xl border border-dashed border-ink/25 p-6 text-sm font-semibold transition-colors hover:border-clay hover:bg-white hover:text-clay'
               >
                 <span className='grid size-12 place-items-center rounded-full border border-current transition-transform duration-300 group-hover:rotate-90 motion-reduce:transition-none'>
                   <FiPlus aria-hidden='true' className='size-5' />

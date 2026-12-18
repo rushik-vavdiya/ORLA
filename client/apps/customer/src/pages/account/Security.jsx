@@ -43,7 +43,7 @@ const PasswordField = ({ label, name, value, onChange, autoComplete, hint, hintT
           onChange={onChange}
           autoComplete={autoComplete}
           required
-          className='h-12 w-full border border-line bg-ivory pl-11 pr-12 text-sm outline-none transition focus:border-ink focus:bg-white focus:ring-2 focus:ring-ink/10'
+          className='h-12 w-full rounded-lg border border-line bg-ivory/60 pl-11 pr-12 text-sm outline-none transition focus:border-clay focus:bg-white focus:ring-2 focus:ring-clay/15'
         />
         <button
           type='button'
@@ -108,7 +108,7 @@ const Security = () => {
 
   if (done) {
     return (
-      <section role='status' className='grid place-items-center border border-line bg-white px-6 py-16 text-center'>
+      <section role='status' className='grid place-items-center rounded-2xl border border-line bg-white px-6 py-16 text-center'>
         <span className='grid size-16 place-items-center rounded-full bg-ok/10 text-ok'>
           <FiCheck aria-hidden='true' className='size-8' />
         </span>
@@ -122,7 +122,7 @@ const Security = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='border-b border-line pb-6'>
+      <header className='pb-1'>
         <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>Password</h2>
         <p className='mt-2 max-w-xl text-sm text-ink-soft'>
           Choose a strong password you do not use anywhere else. You will be signed out of all devices after changing it.
@@ -130,7 +130,7 @@ const Security = () => {
       </header>
 
       <div className='grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-start'>
-        <form onSubmit={handleSubmit} noValidate className='grid gap-6 border border-line bg-white p-5 sm:p-8'>
+        <form onSubmit={handleSubmit} noValidate className='grid gap-6 rounded-2xl border border-line bg-white p-5 sm:p-8'>
           <div>
             <h3 className='text-lg font-semibold tracking-[-0.02em]'>Change password</h3>
             <p className='mt-1 text-sm text-ink-soft'>Confirm your current password, then set a new one.</p>
@@ -177,14 +177,14 @@ const Security = () => {
           />
 
           {error && (
-            <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>
+            <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>
           )}
 
           <div className='flex flex-wrap items-center gap-4'>
             <button
               type='submit'
               disabled={saving || !form.currentPassword || !form.newPassword || !form.confirmPassword}
-              className='min-h-12 bg-ink px-8 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-40'
+              className='min-h-12 rounded-full bg-ink px-8 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-40'
             >
               {saving ? 'Updating…' : 'Update password'}
             </button>
@@ -199,7 +199,7 @@ const Security = () => {
         </form>
 
         <div className='grid gap-6'>
-          <section className='border border-line bg-white p-5 sm:p-6'>
+          <section className='rounded-2xl border border-line bg-white p-5 sm:p-6'>
             <h3 className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Password requirements</h3>
             <ul className='mt-4 grid gap-3'>
               {rules.map(([label], index) => (
@@ -213,7 +213,7 @@ const Security = () => {
             </ul>
           </section>
 
-          <section className='border border-line bg-white p-5 sm:p-6'>
+          <section className='rounded-2xl border border-line bg-white p-5 sm:p-6'>
             <h3 className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Your sign-in</h3>
             <div className='mt-4 flex items-center gap-3 text-sm'>
               <span className='grid size-10 shrink-0 place-items-center rounded-full bg-ivory'>

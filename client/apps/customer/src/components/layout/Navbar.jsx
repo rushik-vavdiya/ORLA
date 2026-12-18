@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { dashboardFor } from '../../utils/roleDashboard.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import Container from '../common/Container.jsx'
@@ -71,8 +72,9 @@ const Navbar = () => {
     }
   }, [menuOpen])
 
-  // Sellers and admins land on their own dashboard; everyone else sees the customer profile
-  const profilePath = user?.role === 'seller' ? '/seller' : user?.role === 'admin' ? '/admin' : '/profile'
+  // Every role has a store profile; sellers, admins and delivery partners also get their dashboard
+  const profilePath = '/profile'
+  const dashboard = dashboardFor(user?.role)
 
   // Photo of the category behind a link such as "/collection/women"
   const categoryImage = (to) => {
@@ -200,8 +202,16 @@ const Navbar = () => {
                       to={profilePath}
                       className="block px-3 py-2.5 transition-colors hover:bg-[var(--stone)]"
                     >
-                      {user.role === 'customer' ? 'My profile' : 'Dashboard'}
+                      My profile
                     </Link>
+                    {dashboard && (
+                      <a
+                        href={dashboard.to}
+                        className="block px-3 py-2.5 transition-colors hover:bg-[var(--stone)]"
+                      >
+                        {dashboard.label}
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={handleLogout}
@@ -258,7 +268,7 @@ const Navbar = () => {
                 {user ? `Hello, ${user.name?.split(' ')[0] || 'there'}` : 'Welcome to ORLA'}
               </span>
               <span className="mt-0.5 block text-xs opacity-70">
-                {!user ? 'Sign in or create account' : user.role === 'customer' ? 'View my account' : 'Go to dashboard'}
+                {user ? 'View my profile' : 'Sign in or create account'}
               </span>
             </span>
             <span aria-hidden="true" className="pr-1 transition-transform group-hover:translate-x-1">→</span>
@@ -323,7 +333,11 @@ const Navbar = () => {
           </p>
         )}
         <div className="flex gap-6 border-t border-[var(--line)] px-6 py-5 text-[11px] uppercase tracking-[.12em]">
-          <Link to="/seller" onClick={closeMenu}>Vendor dashboard</Link>
+          {dashboard ? (
+            <a href={dashboard.to} onClick={closeMenu}>{dashboard.label}</a>
+          ) : (
+            <Link to="/seller" onClick={closeMenu}>Vendor dashboard</Link>
+          )}
           {user && (
             <button
               type="button"

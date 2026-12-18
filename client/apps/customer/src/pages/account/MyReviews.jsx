@@ -15,9 +15,9 @@ const MAX_LENGTH = 1000
 const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent']
 
 const primaryButtonClass =
-  'min-h-11 bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
+  'min-h-11 rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-50'
 const secondaryButtonClass =
-  'inline-flex min-h-10 items-center gap-2 border border-line px-4 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink disabled:opacity-50'
+  'inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-4 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:border-ink disabled:opacity-50'
 
 const getErrorMessage = error =>
   error.response?.data?.message || error.message || 'Something went wrong. Please try again.'
@@ -92,14 +92,14 @@ const ReviewForm = ({ id, initial, submitLabel, onSubmit, onCancel }) => {
           rows='5'
           maxLength={MAX_LENGTH}
           placeholder='What did you like? How was your order and delivery?'
-          className='mt-2 min-h-32 w-full resize-y border border-line bg-ivory px-4 py-3 text-sm leading-6 outline-none transition focus:border-clay focus:bg-white focus:ring-2 focus:ring-clay/15'
+          className='mt-2 min-h-32 w-full resize-y rounded-lg border border-line bg-ivory/60 px-4 py-3 text-sm leading-6 outline-none transition focus:border-clay focus:bg-white focus:ring-2 focus:ring-clay/15'
         />
         <p className='mt-1 text-right text-xs tabular-nums text-ink-soft'>{message.length}/{MAX_LENGTH}</p>
       </div>
 
       <ReviewMediaPicker existing={initial?.media} value={media} onChange={setMedia} disabled={saving} />
 
-      {error && <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
+      {error && <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
 
       <div className='flex flex-wrap gap-3'>
         <button type='submit' disabled={saving} className={primaryButtonClass}>
@@ -182,7 +182,7 @@ const MyReviews = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6'>
+      <header className='flex flex-wrap items-end justify-between gap-4 pb-1'>
         <div>
           <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>Reviews</h2>
           <p className='mt-2 text-sm text-ink-soft'>Tell other shoppers about your experience with ORLA.</p>
@@ -195,10 +195,10 @@ const MyReviews = () => {
         )}
       </header>
 
-      {notice && <p role='status' className='border border-ok/30 bg-ok/5 px-4 py-3 text-sm text-ok'>{notice}</p>}
-      {error && <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
+      {notice && <p role='status' className='rounded-lg border border-ok/30 bg-ok/5 px-4 py-3 text-sm text-ok'>{notice}</p>}
+      {error && <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>}
 
-      <section aria-label='New review' className='border border-line bg-white p-5 sm:p-7'>
+      <section aria-label='New review' className='rounded-2xl border border-line bg-white p-5 sm:p-7'>
         <h3 className='mb-5 text-lg font-semibold tracking-[-0.02em]'>Write a review</h3>
         <ReviewForm id='new-review' submitLabel='Post review' onSubmit={handleCreate} />
       </section>
@@ -209,10 +209,10 @@ const MyReviews = () => {
           {status === 'ready' && <p className='text-sm text-ink-soft'>{reviews.length} total</p>}
         </header>
 
-        {status === 'loading' && <p role='status' className='border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Loading your reviews…</p>}
-        {status === 'error' && <p className='border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Your reviews could not be loaded. Refresh the page to try again.</p>}
+        {status === 'loading' && <p role='status' className='rounded-2xl border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Loading your reviews…</p>}
+        {status === 'error' && <p className='rounded-2xl border border-line bg-white px-5 py-12 text-center text-sm text-ink-soft'>Your reviews could not be loaded. Refresh the page to try again.</p>}
         {status === 'ready' && reviews.length === 0 && (
-          <div className='border border-dashed border-ink/25 bg-white px-5 py-12 text-center'>
+          <div className='rounded-2xl border border-dashed border-ink/25 bg-white px-5 py-12 text-center'>
             <span className='mx-auto grid size-12 place-items-center rounded-full bg-ivory'>
               <FiStar aria-hidden='true' className='size-5 text-clay' />
             </span>
@@ -222,7 +222,7 @@ const MyReviews = () => {
 
         <ul className='grid gap-4'>
           {reviews.map(review => (
-            <li key={review._id} className='border border-line bg-white p-5 sm:p-6'>
+            <li key={review._id} className='rounded-2xl border border-line bg-white p-5 sm:p-6'>
               {editingId === review._id ? (
                 <ReviewForm
                   id={`edit-${review._id}`}

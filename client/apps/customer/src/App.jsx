@@ -19,6 +19,7 @@ const ProfileDetails = lazyPage(() => import('./pages/account/ProfileDetails.jsx
 const ProfileOverview = lazyPage(() => import('./pages/account/ProfileOverview.jsx'))
 const MyReviews = lazyPage(() => import('./pages/account/MyReviews.jsx'))
 const LoginPage = lazyPage(() => import('./pages/account/Login.jsx'))
+const ForgotPasswordPage = lazyPage(() => import('./pages/account/ForgotPassword.jsx'))
 const NotFoundPage = lazyPage(() => import('./pages/store/NotFound.jsx'))
 const ProductPage = lazyPage(() => import('./pages/store/Product.jsx'))
 const Orders = lazyPage(() => import('./pages/account/Orders.jsx'))
@@ -97,6 +98,14 @@ const App = () => {
             element={
               <GuestRoute>
                 <LoginPage />
+              </GuestRoute>
+            }
+          />
+          <Route
+            path='/forgot-password'
+            element={
+              <GuestRoute>
+                <ForgotPasswordPage />
               </GuestRoute>
             }
           />

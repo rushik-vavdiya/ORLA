@@ -1,15 +1,27 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import mongoose from "mongoose";
 import User from "../user/user.model.js";
 import Session from "./session.model.js";
 import { ApiError } from "../../utils/ApiError.js";
 import verifyGoogleToken from "../../utils/googleAuth.js";
+import { deliverEmail } from "../newsletter/newsletter.service.js";
+import { renderEmail } from "../newsletter/email-template.render.js";
 import {
   generateAccessToken,
   generateRefreshToken,
   hashRefreshToken,
   getRefreshTokenExpiry,
 } from "./token.service.js";
+
+const PASSWORD_SALT_ROUNDS = 12;
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+/** 6-digit numeric OTP */
+const createOtp = () => String(crypto.randomInt(100000, 1000000));
+
+const hashOtp = (otp) =>
+  crypto.createHash("sha256").update(String(otp)).digest("hex");
 
 /**
  * Two browser tabs can refresh the same cookie within this window
@@ -313,4 +325,110 @@ export const logoutUser = async (refreshToken) => {
     { refreshTokenHash: tokenHash, revokedAt: null },
     { $set: { revokedAt: new Date() } }
   );
+};
+
+/**
+ * Loads a user that can reset a password, or throws a clear error.
+ */
+const findPasswordResetUser = async (email) => {
+  const user = await User.findByEmail(email).select(
+    "+password +passwordResetOtp +passwordResetExpires"
+  );
+
+  if (!user) {
+    throw new ApiError(404, "This email is not registered with ORLA");
+  }
+
+  if (user.status !== "active") {
+    throw new ApiError(403, "Your account is not active");
+  }
+
+  if (!user.password) {
+    throw new ApiError(
+      400,
+      "This account signs in with Google and has no password to reset"
+    );
+  }
+
+  return user;
+};
+
+/**
+ * Checks stored OTP hash + expiry. Throws when invalid or expired.
+ */
+const assertValidResetOtp = (user, otp) => {
+  if (!user.passwordResetOtp || !user.passwordResetExpires) {
+    throw new ApiError(400, "No password reset OTP was requested");
+  }
+
+  if (user.passwordResetExpires.getTime() < Date.now()) {
+    throw new ApiError(400, "OTP has expired. Please request a new one");
+  }
+
+  if (user.passwordResetOtp !== hashOtp(otp)) {
+    throw new ApiError(400, "Invalid OTP");
+  }
+};
+
+/**
+ * Step 1 — email exists in ORLA → send a 6-digit OTP.
+ * Gets: { email }
+ */
+export const requestPasswordReset = async ({ email }) => {
+  const user = await findPasswordResetUser(email);
+  const otp = createOtp();
+
+  user.passwordResetOtp = hashOtp(otp);
+  user.passwordResetExpires = new Date(Date.now() + OTP_TTL_MS);
+  await user.save({ validateModifiedOnly: true });
+
+  const subject = "Your ORLA password reset code";
+  const content = renderEmail({
+    subject,
+    heading: "Reset your password",
+    message:
+      "Use this one-time code to reset the password on your ORLA account. It expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email — your password will stay the same.",
+    code: otp,
+    footer:
+      "You received this because a password reset was requested for your ORLA account.",
+  });
+
+  const result = await deliverEmail([user.email], {
+    subject,
+    ...content,
+  });
+
+  if (result.failed) {
+    throw new ApiError(502, "Could not send the OTP email. Please try again");
+  }
+
+  return { email: user.email };
+};
+
+/**
+ * Step 2 — confirm OTP before showing the new-password form.
+ * Gets: { email, otp }
+ */
+export const verifyPasswordResetOtp = async ({ email, otp }) => {
+  const user = await findPasswordResetUser(email);
+  assertValidResetOtp(user, otp);
+  return { email: user.email, verified: true };
+};
+
+/**
+ * Step 3 — OTP matches → set new password and clear OTP + sessions.
+ * Gets: { email, otp, password }
+ */
+export const resetPasswordWithOtp = async ({ email, otp, password }) => {
+  const user = await findPasswordResetUser(email);
+  assertValidResetOtp(user, otp);
+
+  user.password = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
+  user.passwordResetOtp = null;
+  user.passwordResetExpires = null;
+  await user.save({ validateModifiedOnly: true });
+
+  await revokeAllActiveSessionsForUser(user._id);
+
+  return { email: user.email };
 };

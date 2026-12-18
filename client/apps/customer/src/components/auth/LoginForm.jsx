@@ -87,6 +87,15 @@ const LoginForm = () => {
           required
         />
 
+        <p className="text-right text-[12px]">
+          <Link
+            className="font-medium text-[var(--ink-soft)] underline decoration-[var(--line)] underline-offset-4 hover:text-[var(--clay)]"
+            to="/forgot-password"
+          >
+            Forgot password?
+          </Link>
+        </p>
+
         {error && (
           <p className="border border-[var(--status-danger)]/25 bg-[var(--status-danger)]/10 px-4 py-3 text-[13px] text-[var(--status-danger)]" role="alert">
             {error}

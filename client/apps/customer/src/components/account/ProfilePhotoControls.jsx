@@ -33,7 +33,7 @@ const ProfilePhotoControls = () => {
   }
 
   const buttonClass =
-    'inline-flex min-h-9 items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em]'
+    'inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-[11px] font-semibold uppercase tracking-[0.12em]'
 
   return (
     <div className='mt-3 flex flex-wrap items-center gap-2'>
@@ -42,7 +42,7 @@ const ProfilePhotoControls = () => {
         disabled={busy}
         onFiles={handleFile}
         label={hasPhoto ? 'Change photo' : 'Add photo'}
-        className='border-dashed bg-white'
+        className='rounded-full border-dashed bg-white'
       >
         <span className={buttonClass}>
           <FiCamera aria-hidden='true' className='size-4' />

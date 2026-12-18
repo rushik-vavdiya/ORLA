@@ -52,7 +52,7 @@ const Payments = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6'>
+      <header className='flex flex-wrap items-end justify-between gap-4 pb-1'>
         <div>
           <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>
             Payment history
@@ -70,7 +70,7 @@ const Payments = () => {
       </header>
 
       {error && (
-        <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
+        <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
           {error}
         </p>
       )}
@@ -78,7 +78,7 @@ const Payments = () => {
       {loading && (
         <div className='grid gap-3' role='status' aria-label='Loading payments'>
           {[1, 2, 3].map(n => (
-            <div key={n} className='h-20 animate-pulse border border-line bg-white' />
+            <div key={n} className='h-20 animate-pulse rounded-2xl border border-line bg-white' />
           ))}
         </div>
       )}
@@ -91,7 +91,7 @@ const Payments = () => {
           <p className='mt-4 text-sm text-ink-soft'>No payments yet.</p>
           <Link
             to='/collection'
-            className='mt-5 inline-flex min-h-11 items-center border border-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] hover:bg-ink hover:text-ivory'
+            className='mt-5 inline-flex min-h-11 items-center rounded-full border border-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] hover:bg-ink hover:text-ivory'
           >
             Shop the edit
           </Link>
@@ -99,7 +99,7 @@ const Payments = () => {
       )}
 
       {!loading && payments.length > 0 && (
-        <ul className='divide-y divide-line border border-line bg-white'>
+        <ul className='divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white'>
           {payments.map(payment => {
             const style = STATUS[payment.status] || STATUS.created
 
@@ -138,7 +138,7 @@ const Payments = () => {
       )}
 
       {!loading && pagination && pagination.total > 0 && (
-        <div className='overflow-hidden border border-line bg-white'>
+        <div className='overflow-hidden rounded-2xl border border-line bg-white'>
           <Pagination
             firstRow={(pagination.currentPage - 1) * pagination.limit + 1}
             lastRow={

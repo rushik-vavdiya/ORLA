@@ -52,10 +52,35 @@ const button = (text, url) =>
   `<a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:1px;text-decoration:none;">${escapeHtml(text)}</a>` +
   `</td></tr></table>`
 
-export const renderEmail = ({ subject, heading, message, images = [], buttonText, buttonUrl }) => {
+/** Large one-time code block (password reset, etc.) */
+const codeBlock = code =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">` +
+  `<tr><td align="center" bgcolor="#f6f3ee" style="background:#f6f3ee;padding:22px 16px;border:1px solid #e5e0d8;">` +
+  `<p style="margin:0 0 8px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8a857d;">Your code</p>` +
+  `<p style="margin:0;font-size:32px;line-height:1.2;letter-spacing:8px;font-weight:bold;color:#171614;">${escapeHtml(code)}</p>` +
+  `</td></tr></table>`
+
+const DEFAULT_FOOTER =
+  'You are receiving this because you signed up for the ORLA newsletter.'
+
+export const renderEmail = ({
+  subject,
+  heading,
+  message,
+  images = [],
+  buttonText,
+  buttonUrl,
+  code,
+  footer = DEFAULT_FOOTER
+}) => {
   const [cover, ...rest] = images
   // Inboxes show this next to the subject
-  const preview = String(message || '').replace(/\s+/g, ' ').trim().slice(0, 110)
+  const preview = [code ? `Your code is ${code}.` : '', String(message || '')]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110)
 
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -83,10 +108,11 @@ ${cover ? `<tr><td>${imageTag(cover, 600)}</td></tr>` : ''}
 <tr><td class="pad" style="padding:28px 28px 12px;">
 ${heading ? `<h1 class="title" style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#171614;">${escapeHtml(heading)}</h1>` : ''}
 ${paragraphs(message)}
+${code ? codeBlock(code) : ''}
 ${buttonText && buttonUrl ? button(buttonText, buttonUrl) : ''}
 </td></tr>
 ${gallery(rest)}
-<tr><td class="pad" style="padding:20px 28px;border-top:1px solid #e5e0d8;font-size:12px;line-height:1.6;color:#8a857d;">You are receiving this because you signed up for the ORLA newsletter.</td></tr>
+<tr><td class="pad" style="padding:20px 28px;border-top:1px solid #e5e0d8;font-size:12px;line-height:1.6;color:#8a857d;">${escapeHtml(footer)}</td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
@@ -95,7 +121,12 @@ ${gallery(rest)}
 </html>`
 
   // For email programs that show plain text only
-  const text = [heading, message, buttonText && buttonUrl ? `${buttonText}: ${buttonUrl}` : '']
+  const text = [
+    heading,
+    message,
+    code ? `Your code: ${code}` : '',
+    buttonText && buttonUrl ? `${buttonText}: ${buttonUrl}` : ''
+  ]
     .filter(Boolean)
     .join('\n\n')
 

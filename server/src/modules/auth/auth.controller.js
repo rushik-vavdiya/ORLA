@@ -6,6 +6,9 @@ import {
   googleLoginUser,
   refreshUserSession,
   logoutUser,
+  requestPasswordReset,
+  verifyPasswordResetOtp,
+  resetPasswordWithOtp,
 } from "./auth.service.js";
 import {
   clearRefreshTokenCookie,
@@ -73,4 +76,28 @@ export const logout = asyncHandler(async (req, res) => {
   setNoStoreCache(res);
   clearRefreshTokenCookie(res);
   sendResponse(req, res, 200, "Logout successful");
+});
+
+/**
+ * POST /auth/forgot-password — check email is registered, then email an OTP.
+ */
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await requestPasswordReset(req.validated.body);
+  sendResponse(req, res, 200, "OTP sent to your email", result);
+});
+
+/**
+ * POST /auth/verify-reset-otp — confirm OTP before allowing password change.
+ */
+export const verifyResetOtp = asyncHandler(async (req, res) => {
+  const result = await verifyPasswordResetOtp(req.validated.body);
+  sendResponse(req, res, 200, "OTP verified", result);
+});
+
+/**
+ * POST /auth/reset-password — OTP + new password → update password.
+ */
+export const resetPassword = asyncHandler(async (req, res) => {
+  const result = await resetPasswordWithOtp(req.validated.body);
+  sendResponse(req, res, 200, "Password updated successfully", result);
 });

@@ -37,7 +37,7 @@ const Orders = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6'>
+      <header className='flex flex-wrap items-end justify-between gap-4 pb-1'>
         <div>
           <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>My orders</h2>
           <p className='mt-2 text-sm text-ink-soft'>Open an order to see its items and track where it is.</p>
@@ -69,17 +69,17 @@ const Orders = () => {
       </div>
 
       {error && (
-        <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>
+        <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>{error}</p>
       )}
 
       {!loaded && (
         <div className='grid gap-3' role='status' aria-label='Loading your orders'>
-          {[1, 2, 3].map(n => <div key={n} className='h-24 animate-pulse border border-line bg-white' />)}
+          {[1, 2, 3].map(n => <div key={n} className='h-24 animate-pulse rounded-2xl border border-line bg-white' />)}
         </div>
       )}
 
       {loaded && !error && orders.length === 0 && (
-        <div className='grid place-items-center gap-3 border border-dashed border-ink/25 bg-white p-12 text-center'>
+        <div className='grid place-items-center gap-3 rounded-2xl border border-dashed border-ink/25 bg-white p-12 text-center'>
           <span className='grid size-14 place-items-center rounded-full bg-ivory'>
             <FiPackage aria-hidden='true' className='size-6 text-clay' />
           </span>
@@ -89,7 +89,7 @@ const Orders = () => {
           {!allOrders.length && (
             <Link
               to='/collection'
-              className='inline-flex min-h-11 items-center bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+              className='inline-flex min-h-11 items-center rounded-full bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
             >
               Start shopping
             </Link>
@@ -107,7 +107,7 @@ const Orders = () => {
               <li key={order._id}>
                 <Link
                   to={`/profile/orders/${order._id}`}
-                  className='group grid gap-4 border border-line bg-white p-5 transition-colors hover:border-ink sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-6'
+                  className='group grid gap-4 rounded-2xl border border-line bg-white p-5 transition-colors hover:border-clay/40 hover:shadow-[0_12px_30px_-24px_rgba(23,22,20,0.4)] sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-6'
                 >
                   <span className='hidden size-12 place-items-center bg-ivory sm:grid'>
                     <FiPackage aria-hidden='true' className='size-5' />
@@ -143,7 +143,7 @@ const Orders = () => {
       )}
 
       {loaded && pagination && pagination.totalOrders > 0 && (
-        <div className='overflow-hidden border border-line bg-white'>
+        <div className='overflow-hidden rounded-2xl border border-line bg-white'>
           <Pagination
             firstRow={firstRow}
             lastRow={lastRow}

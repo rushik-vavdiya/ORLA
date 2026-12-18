@@ -4,7 +4,7 @@ import { FiCheck, FiMail, FiUser } from 'react-icons/fi'
 import { updateProfileDetailsThunk } from '@shared/redux/thunks/auth.thunk.js'
 
 const fieldClass =
-  'h-12 w-full border border-line bg-ivory px-4 text-sm outline-none transition focus:border-ink focus:bg-white focus:ring-2 focus:ring-ink/10'
+  'h-12 w-full rounded-lg border border-line bg-ivory/60 px-4 text-sm outline-none transition focus:border-clay focus:bg-white focus:ring-2 focus:ring-clay/15'
 
 const ProfileDetails = () => {
   const dispatch = useDispatch()
@@ -47,7 +47,7 @@ const ProfileDetails = () => {
 
   return (
     <div className='grid gap-6'>
-      <header className='border-b border-line pb-6'>
+      <header className='pb-1'>
         <h2 className='font-display text-[clamp(24px,2.8vw,34px)] font-semibold leading-tight tracking-[-0.03em]'>
           Personal details
         </h2>
@@ -56,7 +56,7 @@ const ProfileDetails = () => {
         </p>
       </header>
 
-      <form onSubmit={handleSubmit} className='grid gap-6 border border-line bg-white p-5 sm:p-8'>
+      <form onSubmit={handleSubmit} className='grid gap-6 rounded-2xl border border-line bg-white p-5 sm:p-8'>
         <div>
           <h3 className='text-lg font-semibold tracking-[-0.02em]'>Your information</h3>
           <p className='mt-1 text-sm text-ink-soft'>Changes are saved to your account immediately.</p>
@@ -102,7 +102,7 @@ const ProfileDetails = () => {
         </div>
 
         {error && (
-          <p role='alert' className='border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
+          <p role='alert' className='rounded-lg border border-bad/30 bg-bad/5 px-4 py-3 text-sm text-bad'>
             {error}
           </p>
         )}
@@ -117,7 +117,7 @@ const ProfileDetails = () => {
           <button
             type='submit'
             disabled={saving || !changed}
-            className='min-h-12 bg-ink px-8 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-40'
+            className='min-h-12 rounded-full bg-ink px-8 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay disabled:cursor-not-allowed disabled:opacity-40'
           >
             {saving ? 'Saving…' : 'Save changes'}
           </button>
