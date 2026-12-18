@@ -1,14 +1,9 @@
+import { generateSlug } from '../../utils/slug.js'
+
 const INDIA_PIN_API = 'https://aniket-thapa.github.io/india-pincode-api'
 
 const areaCache = new Map()
 const districtCache = new Map()
-
-const slugify = value =>
-  String(value || '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 
 const cleanAreaName = name =>
   String(name || '')
@@ -37,7 +32,7 @@ const fetchJson = async url => {
 
 const matchCityDistricts = (cityName, districts) => {
   const city = String(cityName || '').trim().toLowerCase()
-  const citySlug = slugify(cityName)
+  const citySlug = generateSlug(cityName)
   if (!citySlug || !districts.length) return []
 
   const scored = districts
@@ -62,7 +57,7 @@ const matchCityDistricts = (cityName, districts) => {
 }
 
 const loadStateDistricts = async stateName => {
-  const stateSlug = slugify(stateName)
+  const stateSlug = generateSlug(stateName)
   if (!stateSlug) return []
   if (districtCache.has(stateSlug)) return districtCache.get(stateSlug)
   const payload = await fetchJson(`${INDIA_PIN_API}/states/${stateSlug}.json`)
@@ -94,7 +89,7 @@ export const listCityAreas = async ({ city = '', state = '', country = 'India' }
     return []
   }
 
-  const stateSlug = slugify(stateName)
+  const stateSlug = generateSlug(stateName)
   const payloads = await Promise.all(
     matched.map(district =>
       fetchJson(
@@ -127,7 +122,7 @@ export const listCityAreas = async ({ city = '', state = '', country = 'India' }
     if (seen.has(key)) continue
     seen.add(key)
     list.push({
-      id: `in-${postalCode}-${slugify(name)}`,
+      id: `in-${postalCode}-${generateSlug(name)}`,
       name,
       label: postalCode ? `${name} · PIN ${postalCode}` : name,
       city: titleCaseWords(office.districtName || office.district || cityName),

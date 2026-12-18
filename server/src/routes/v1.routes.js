@@ -22,25 +22,30 @@ import locationRoutes from "../modules/location/location.routes.js";
 
 const router = Router();
 
-// Mount each module under /api/v1/...
-router.use("/locations", locationRoutes);
+router.use("/admin", adminRoutes);
 router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
 router.use("/sellers", sellerRoutes);
 router.use("/delivery", deliveryRoutes);
-router.use("/seller-reviews", sellerReviewRoutes);
+
 router.use("/products", productRoutes);
-router.use("/product-reviews", productReviewRoutes);
 router.use("/categories", categoryRoutes);
-router.use("/cart", cartRoutes);
-router.use("/orders", orderRoutes);
-router.use("/reviews", reviewRoutes);
-router.use("/wishlist", wishlistRoutes);
 router.use("/variants", variantRoutes);
-router.use("/addresses", addressRoutes);
-router.use("/admin", adminRoutes);
-router.use("/contacts", contactRoutes);
-router.use("/newsletter", newsletterRoutes);
+
+
+router.use("/wishlist", wishlistRoutes);
+router.use("/cart", cartRoutes);
+
+router.use("/orders", orderRoutes);
 router.use("/payments", paymentRoutes);
+
+router.use("/addresses", addressRoutes);
+router.use("/locations", locationRoutes);
+router.use("/newsletter", newsletterRoutes);
+router.use("/contacts", contactRoutes);
+
+router.use("/product-reviews", productReviewRoutes);
+router.use("/seller-reviews", sellerReviewRoutes);
+router.use("/reviews", reviewRoutes);
 
 export default router;

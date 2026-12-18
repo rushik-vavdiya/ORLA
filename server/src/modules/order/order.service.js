@@ -1,15 +1,3 @@
-/**
- * Order business logic.
- *
- * RISK — do not casually rewrite these parts (behavior must stay identical):
- * - createOrder / stock reduce+restore inside Mongo transactions
- * - per-seller item status rollup → overall orderStatus
- * - delivery scan advance (shipped → out_for_delivery → delivered)
- * - seller cancel + assignment sync
- * - admin overview aggregations
- *
- * Prefer clear comments and small helpers; leave pipeline/transaction math as-is.
- */
 import { randomBytes } from 'node:crypto'
 import mongoose from 'mongoose'
 import Cart from '../cart/cart.model.js'

@@ -15,11 +15,15 @@ const storeAddressSchema = z
 export const applyForSellerSchema = z
   .object({
     storeName: z.string().trim().min(2).max(100),
-    storeSlug: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    storeSlug: z.preprocess(
+      value => (value === '' || value == null ? undefined : value),
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+        .optional()
+    ),
     sellerType: z.enum(["individual", "boutique", "brand"]).optional(),
     contactName: z.string().trim().min(2).max(80),
     contactPhone: z

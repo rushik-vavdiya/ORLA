@@ -8,7 +8,7 @@ import {
   updateAddress,
 } from "./address.service.js";
 
-/** POST /addresses */
+
 export const createAddressController = asyncHandler(async (req, res) => {
   const address = await createAddress({
     userId: req.auth.userId,
@@ -18,7 +18,7 @@ export const createAddressController = asyncHandler(async (req, res) => {
   return sendResponse(req, res, 201, "Address created successfully", address);
 });
 
-/** GET /addresses */
+
 export const getAddressesController = asyncHandler(async (req, res) => {
   const addresses = await getAddresses(req.auth.userId);
 
@@ -31,7 +31,7 @@ export const getAddressesController = asyncHandler(async (req, res) => {
   );
 });
 
-/** GET /addresses/:addressId */
+
 export const getAddressByIdController = asyncHandler(async (req, res) => {
   const address = await getAddressById({
     addressId: req.validated.params.addressId,
@@ -41,7 +41,7 @@ export const getAddressByIdController = asyncHandler(async (req, res) => {
   return sendResponse(req, res, 200, "Address fetched successfully", address);
 });
 
-/** PATCH /addresses/:addressId */
+
 export const updateAddressController = asyncHandler(async (req, res) => {
   const address = await updateAddress({
     addressId: req.validated.params.addressId,
@@ -52,7 +52,7 @@ export const updateAddressController = asyncHandler(async (req, res) => {
   return sendResponse(req, res, 200, "Address updated successfully", address);
 });
 
-/** DELETE /addresses/:addressId */
+
 export const deleteAddressController = asyncHandler(async (req, res) => {
   const address = await deleteAddress({
     addressId: req.validated.params.addressId,

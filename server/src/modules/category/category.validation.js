@@ -8,10 +8,15 @@ const objectIdSchema = z.string().regex(
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2).max(80),
 
-  slug: z.string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: z.preprocess(
+    value => (value === '' || value == null ? undefined : value),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .optional()
+  ),
 
   description: z.string().trim().max(500).optional(),
 

@@ -1,98 +1,178 @@
-# 01 — Auth module
+# 01 — Auth module (beginner guide)
 
-## 1. Aa module shu kaam kare che?
+Aa file **navi shuruat** thi samjavani che.
+Pehla idea, pachi files, pachi har function — **shu lakhyu, kem lakhyu, kevi rite use**.
 
-Aa module user ne website par **login** ane **logout** karava madad kare che.
-Email + password thi login, Google thi login, ane access token **refresh** thatu kaam ahiya che.
-Signup (navo account) `users` module ma che — `POST /api/v1/users/register`.
+---
 
-**Forgot / reset password** pan ahiya che:
-1. Email moklo → ORLA DB ma register che ke nathi check.
-2. Register hoy to 6-digit **OTP** email (nodemailer / `deliverEmail` + `renderEmail`).
-3. OTP verify → navo password set → badha sessions revoke.
+## 0. Beginner mate pehla 5 words
 
-## 2. Real life example
+| Word | Simple meaning |
+|------|----------------|
+| **Route** | URL + HTTP method (POST /login). Browser ahiya hit kare. |
+| **Controller** | Request sambhale → service call → JSON / cookie mokle. |
+| **Service** | Asli kaam (DB check, password, OTP, tokens). |
+| **Validation (Zod)** | Body galat shape hoy to pehla j error — DB sudhi nathi jatu. |
+| **Token / Session** | Login pachi “ID card”. Access = short; refresh = cookie ma long. |
 
-Ramesh website par aave che ane email + password lakhe che.
-Server pehla database ma email shodhe che.
-Password sacho hoy to server ek short **accessToken** (JWT) ane ek long **refreshToken** banave che.
-Access token browser ne API call mate aape che.
-Refresh token httpOnly **cookie** ma save thay che — JavaScript thi seedhu nathi vadhai shaktu.
-Jyare access token expire thay, frontend `/auth/refresh` call kare che ane navo access token made che.
+**Ek line flow (hamesha same):**
 
-Biju: Ramesh password bhuli gayo.
-`/forgot-password` par email lakhe → server check kare ke email ORLA ma register che.
-Na hoy to error; hoy to OTP email mokle.
-OTP sacho hoy to navo password set kari shake, pachi farithi login.
+```text
+Browser → Route → (limiter + Zod) → Controller → Service → MongoDB / Email
+                                                      ↓
+                                              Controller → JSON (+ cookie)
+```
 
-## 3. Files list
+**Aa module shu kare?**
+- Login (email+password / Google)
+- Token refresh + logout
+- Forgot password: email → OTP → navo password
 
-| File | Job |
-|------|-----|
-| `auth.routes.js` | URLs: login, google, refresh, logout, forgot/verify/reset password |
-| `auth.controller.js` | Request vaghe, service call kare, cookie set/clear kare, response mokle |
-| `auth.service.js` | Business logic: password check, Google, session rotate, OTP reset |
-| `auth.validation.js` | Zod schemas — body ma shu allow che |
-| `auth.cookie.js` | Refresh cookie name ane options (httpOnly, path, sameSite) |
-| `token.service.js` | JWT access token, random refresh token, SHA-256 hash, expiry |
-| `session.model.js` | MongoDB Session schema — refresh token hash store thay |
+**Aa module shu nathi kare?**
+- Navo account banavu → `POST /users/register` (`03-user-and-address.md`)
+- Login pachi password badlavu → `PATCH /users/me/password` (users module)
 
-OTP email layout: `newsletter/email-template.render.js` (`renderEmail`) + `newsletter.service.js` (`deliverEmail`).
+---
 
-## 4. Full process step by step
+## 1. Real life example (Ramesh)
 
-### Email + password login
-1. Client `POST /api/v1/auth/login` mokle `{ email, password }` sathe.
-2. `authLimiter` check kare — ghana failed attempts pachi block.
-3. Zod validate kare — email/password shape sacho hoy.
-4. Service user ne email thi shodhe (password field select `+password`).
-5. User na male / password galat / Google-only account → `401 Invalid email or password`.
-6. Status `active` na hoy → `403 Your account is not active`.
-7. bcrypt password compare kare.
-8. Navi Session banave, access + refresh token aape.
-9. Controller refreshToken cookie ma mukhe, body ma `accessToken` + `user` mokle.
+### Login
+1. Ramesh email + password lakhe.
+2. Server DB ma user shodhe, password check kare.
+3. Sacho hoy to `accessToken` (JSON ma) + `refreshToken` (httpOnly cookie) aape.
+4. Aagal APIs mate header: `Authorization: Bearer <accessToken>`.
 
-### Google login
-1. Client Google thi male lo ID token (`credential`) mokle.
-2. `verifyGoogleToken` Google sathe verify kare.
-3. `googleId` thi user shodhe; na male to navo user create (email pehla thi hoy to 409).
-4. Pachi same — session + tokens + cookie.
+### Password bhuli gayo
+1. “Forgot password?” → email lakhe.
+2. Email ORLA ma **nathi** → error: `This email is not registered with ORLA`.
+3. Email **che** → 6-digit OTP email ma.
+4. OTP sacho → navo password form.
+5. Password save → badha devices logout → farithi login.
 
-### Refresh
-1. Browser cookie ma `refreshToken` mokle (`path=/api/v1/auth`).
-2. Origin frontend sathe match thay (`requireFrontendOrigin`).
-3. Server hash banavi Session shodhe.
-4. Token rotate thay — juni session revoke, navi session.
-5. Be tabs ek sathe refresh kare to 30 second grace window — theft gani ne badha devices logout na thai jay.
+---
 
-### Logout
-1. Cookie hoy to te session revoke thay.
-2. Cookie clear thay.
-3. Cookie na hoy to pan `200 Logout successful` (idempotent).
+## 2. Files — kon shu lakhe?
 
-### Forgot password — OTP send
-1. Client `POST /api/v1/auth/forgot-password` `{ email }`.
-2. `authLimiter` + Zod email check.
-3. Service `User.findByEmail` — na male → `404 This email is not registered with ORLA`.
-4. Status active na hoy → `403`; Google-only (password nathi) → `400`.
-5. 6-digit OTP banave (`crypto.randomInt`), SHA-256 hash User par save (`passwordResetOtp` + `passwordResetExpires`, 10 min).
-6. `renderEmail` thi branded HTML (heading + code box + footer) → `deliverEmail([email], …)`.
-7. SMTP fail → `502 Could not send the OTP email…`.
-8. Success → `{ email }`.
+Folder: `server/src/modules/auth/`
 
-### Verify OTP
-1. Client `POST /api/v1/auth/verify-reset-otp` `{ email, otp }` (otp = 6 digits).
-2. Same user checks; stored hash + expiry check.
-3. Galat OTP → `400 Invalid OTP`; expire → `400 OTP has expired…`.
-4. Match → `{ email, verified: true }` — password form UI mate.
+| File | Beginner meaning | Tame ahiya shu lakho |
+|------|------------------|----------------------|
+| `auth.routes.js` | URL list | `router.post('/login', …)` |
+| `auth.validation.js` | Body rules (Zod) | `z.object({ email, password })` |
+| `auth.controller.js` | HTTP layer | `req` → service → `sendResponse` / cookie |
+| `auth.service.js` | Business logic | DB, bcrypt, OTP, sessions |
+| `auth.cookie.js` | Cookie set/clear | refreshToken cookie options |
+| `token.service.js` | Token helpers | JWT + random refresh + hash |
+| `session.model.js` | Mongo schema | Session rows |
+| `../../utils/Otp.js` | OTP helpers | `generateOtp`, `hashOtp` |
 
-### Reset password
-1. Client `POST /api/v1/auth/reset-password` `{ email, otp, password, confirmPassword }`.
-2. Zod: password min 8; confirm match.
-3. OTP farithi verify; navo password bcrypt hash (salt 12).
-4. `passwordResetOtp` / `passwordResetExpires` clear.
-5. Badha active sessions revoke — farithi login joie.
-6. Success → `{ email }`.
+Email OTP mate bijja modules:
+- `newsletter/email-template.render.js` → `renderEmail(...)` HTML banave
+- `newsletter/newsletter.service.js` → `deliverEmail([...], content)` SMTP thi mokle
+
+Mount: `v1.routes.js` ma `router.use('/auth', authRoutes)`  
+Full URL base: `/api/v1/auth/...`
+
+---
+
+## 3. Kevi rite navi API “lakhi” (pattern)
+
+Address module jevu — 4 step:
+
+### Step A — Validation (`auth.validation.js`)
+
+```javascript
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().email().max(254)
+  })
+  .strict()
+```
+
+- `.strict()` = body ma extra field allow nathi.
+- Email galat → Zod error → frontend ne `Validation failed`.
+
+### Step B — Service function (`auth.service.js`)
+
+```javascript
+export const requestPasswordReset = async ({ email }) => {
+  // 1) DB check
+  // 2) OTP banavo + save
+  // 3) email moklo
+  // 4) return { email }
+}
+```
+
+- Service **`req` / `res` nathi** — only data.
+- Error mate `throw new ApiError(statusCode, 'message')`.
+
+### Step C — Controller (`auth.controller.js`)
+
+```javascript
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await requestPasswordReset(req.validated.body)
+  sendResponse(req, res, 200, 'OTP sent to your email', result)
+})
+```
+
+- `req.validated.body` = Zod pachi clean data (middleware `validate` set kare).
+- `asyncHandler` = async error catch → error middleware.
+- `sendResponse` = success JSON shape project-wide.
+
+### Step D — Route (`auth.routes.js`)
+
+```javascript
+router.post(
+  '/forgot-password',
+  authLimiter,
+  validate(forgotPasswordSchema),
+  forgotPassword
+)
+```
+
+Order important:
+1. `authLimiter` — spam / brute force slow
+2. `validate(schema)` — body check
+3. controller
+
+---
+
+## 4. Full process (har flow)
+
+### 4.1 Email + password login
+
+1. `POST /api/v1/auth/login` body `{ email, password }`
+2. `authLimiter` + `loginSchema`
+3. Controller `login` → `loginUser(...)`
+4. Service: user find → status → password compare → session + tokens
+5. Controller: refresh cookie set, body ma `accessToken` + `user`
+
+### 4.2 Google login
+
+1. `POST /api/v1/auth/google` `{ credential }` (Google ID token)
+2. `verifyGoogleToken` → profile
+3. `googleId` thi user; na male to create (email pehla hoy to 409)
+4. Same tokens + cookie
+
+### 4.3 Refresh
+
+1. `POST /api/v1/auth/refresh` — cookie + frontend Origin
+2. Juni session rotate → navi access + refresh
+3. Be tabs race: 30s grace
+
+### 4.4 Logout
+
+1. Cookie hoy to session revoke
+2. Cookie clear
+3. Cookie na hoy to pan 200 (safe)
+
+### 4.5 Forgot → OTP → reset
+
+1. `POST /forgot-password` `{ email }` → OTP email
+2. `POST /verify-reset-otp` `{ email, otp }` → UI next step
+3. `POST /reset-password` `{ email, otp, password, confirmPassword }` → password update + sessions kill
+
+---
 
 ## 5. Flow diagram
 
@@ -115,144 +195,529 @@ sequenceDiagram
   Browser->>Route: POST /auth/forgot-password
   Route->>Ctrl: forgotPassword()
   Ctrl->>Svc: requestPasswordReset(email)
-  Svc->>DB: find user + save OTP hash
-  Svc->>Mail: renderEmail + send OTP
-  Svc-->>Ctrl: { email }
-  Ctrl-->>Browser: OTP sent
+  Svc->>DB: save OTP hash
+  Svc->>Mail: renderEmail + send
+  Svc-->>Browser: OTP sent
 
   Browser->>Route: POST /auth/verify-reset-otp
-  Route->>Svc: verify OTP
   Svc-->>Browser: verified
 
   Browser->>Route: POST /auth/reset-password
-  Route->>Svc: resetPasswordWithOtp
-  Svc->>DB: new password hash + clear OTP + revoke sessions
+  Svc->>DB: new password + clear OTP + revoke sessions
   Svc-->>Browser: Password updated
 ```
 
-## 6. API list
+---
 
-| Method | URL | Kon use kari shake | Shu kare che | Body / Query | Response example |
-|--------|-----|--------------------|--------------|--------------|------------------|
-| POST | `/api/v1/auth/login` | Public | Email/password login | `{ email, password }` | `{ success, data: { accessToken, user } }` + cookie |
-| POST | `/api/v1/auth/google` | Public | Google login / auto-register | `{ credential }` | Same as login |
-| POST | `/api/v1/auth/refresh` | Browser with cookie + frontend Origin | Navo accessToken | Cookie `refreshToken` | `{ accessToken, user }` + new cookie |
-| POST | `/api/v1/auth/logout` | Browser with frontend Origin | Session bandh | Cookie optional | `{ message: "Logout successful" }` |
-| POST | `/api/v1/auth/forgot-password` | Public | Email check + OTP send | `{ email }` | `{ email }` + “OTP sent…” |
-| POST | `/api/v1/auth/verify-reset-otp` | Public | OTP match check | `{ email, otp }` | `{ email, verified: true }` |
-| POST | `/api/v1/auth/reset-password` | Public | Navo password set | `{ email, otp, password, confirmPassword }` | `{ email }` |
+## 6. API list (kevi rite call)
 
-**Note:** Signup `POST /api/v1/users/register` — `03-user-and-address.md` ma.  
-Logged-in password change (`PATCH /users/me/password`) pan users module ma — aa forgot flow alag che.
+Base: `http://localhost:5000/api/v1/auth`  
+Header (login pachi): `Authorization: Bearer <accessToken>`  
+Cookie: browser automatic (same site / credentials)
 
-**Frontend:** login par “Forgot password?” → `/forgot-password` (email → OTP → new password).
+| Method | URL | Body | Success idea |
+|--------|-----|------|--------------|
+| POST | `/login` | `{ "email", "password" }` | `data.accessToken`, `data.user` + cookie |
+| POST | `/google` | `{ "credential" }` | same |
+| POST | `/refresh` | — (cookie) | navo accessToken |
+| POST | `/logout` | — | cookie clear |
+| POST | `/forgot-password` | `{ "email" }` | OTP email |
+| POST | `/verify-reset-otp` | `{ "email", "otp" }` | `{ verified: true }` |
+| POST | `/reset-password` | `{ "email", "otp", "password", "confirmPassword" }` | password updated |
 
-## 7. Code explanation
-
-### `loginUser` — password check
+### Frontend use (customer app)
 
 ```javascript
-const user = await User.findByEmail(email).select("+password");
-if (!user) {
-  throw new ApiError(401, "Invalid email or password");
-}
-const passwordMatches = await bcrypt.compare(password, user.password);
-if (!passwordMatches) {
-  throw new ApiError(401, "Invalid email or password");
-}
-return completeLoginForUser(user);
+// 1) OTP magvo
+await Api.post('/auth/forgot-password', { email })
+
+// 2) OTP check
+await Api.post('/auth/verify-reset-otp', { email, otp })
+
+// 3) Navo password
+await Api.post('/auth/reset-password', {
+  email,
+  otp,
+  password,
+  confirmPassword
+})
 ```
 
-- Pehli line: email thi user shodhe, password field pan lade.
-- User na male to same error — attacker ne khabar na pade ke email exists ke nathi (login mate).
-- Forgot-password flow ma **alag** — unregistered email ne clear `404` aape (product requirement).
-- `bcrypt.compare` hash sathe password check kare.
-- Match thay to tokens issue thay.
+UI page: `/forgot-password` (Login par “Forgot password?” link).
 
-### Controller cookie set
+### Postman / curl example
 
-```javascript
-const { refreshToken, ...result } = await loginUser(req.validated.body);
-setRefreshTokenCookie(res, refreshToken);
-sendResponse(req, res, 200, "Login successful", result);
+```bash
+# Login
+curl -X POST http://localhost:5000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"you@example.com\",\"password\":\"secret123\"}" \
+  -c cookies.txt
+
+# Forgot password
+curl -X POST http://localhost:5000/api/v1/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"you@example.com\"}"
 ```
 
-- Service `{ accessToken, refreshToken, user }` aape che.
-- Controller `refreshToken` alag kadhi httpOnly cookie ma mukhe.
-- JSON body ma only `accessToken` + `user` jai (`result`).
+---
 
-### `requestPasswordReset` — OTP
+## 7. Code explanation — har function (beginner)
+
+Niche: **shu input, shu output, line-by-line matlab, kevi rite call**.
+
+---
+
+### 7.1 Constants (`auth.service.js` top)
 
 ```javascript
-user.passwordResetOtp = hashOtp(otp);
-user.passwordResetExpires = new Date(Date.now() + OTP_TTL_MS);
-await user.save({ validateModifiedOnly: true });
+const PASSWORD_SALT_ROUNDS = 12
+const OTP_TTL_MS = 10 * 60 * 1000
+const REFRESH_REUSE_GRACE_MS = 30_000
+```
+
+| Constant | Matlab |
+|----------|--------|
+| `PASSWORD_SALT_ROUNDS` | bcrypt ketli “hardness” — reset password hash mate |
+| `OTP_TTL_MS` | OTP 10 minute valid (ms) |
+| `REFRESH_REUSE_GRACE_MS` | Be tabs refresh race — 30 second soft window |
+
+---
+
+### 7.2 `createSession(userId)` — private helper
+
+**Shu kare:** ek navi login session DB ma banave.
+
+**Input:** `userId` (Mongo ObjectId)  
+**Output:** `{ refreshToken, sessionId }`
+
+```javascript
+const createSession = async userId => {
+  const refreshToken = generateRefreshToken() // lambo random string
+
+  const session = await Session.create({
+    user: userId,
+    refreshTokenHash: hashRefreshToken(refreshToken), // DB ma hash only
+    expiresAt: getRefreshTokenExpiry()
+  })
+
+  return { refreshToken, sessionId: session._id }
+}
+```
+
+**Kem hash?** Raw refresh token DB leak thai jaye to pan attacker ne direct use hard.
+**Kon call kare?** `completeLoginForUser`, `issueTokensForUser` — tame seedhu bahar thi nathi call karta (export nathi).
+
+---
+
+### 7.3 `formatUserForClient(user)` — private
+
+**Shu kare:** password vagairu safe user object frontend mate.
+
+**Output shape:**
+
+```javascript
+{ id, name, email, role, avatar }
+```
+
+`avatar` = `user.profileImage.url` hoy to te, nahi to `null`.
+
+---
+
+### 7.4 `issueTokensForUser(userId)` — private
+
+**Shu kare:** user load → access JWT + navi session.
+
+**Use:** refresh rotate / grace refresh — “aa user mate farithi tokens aapo”.
+
+**Fail:** user missing / blocked → `401 User account is unavailable`.
+
+---
+
+### 7.5 `toLoginOrRefreshPayload(tokenBundle)` — private
+
+**Shu kare:** response mathi `sessionId` kadhi nakhe (internal field client ne nathi joiye).
+
+```javascript
+// input ma sessionId hoy to pan output ma nathi
+{ accessToken, refreshToken, user }
+```
+
+---
+
+### 7.6 `isWithinReuseGrace(revokedAt)` + `tryGracePeriodRefresh(session)` — private
+
+**Problem:** be browser tabs ek sathe `/refresh` kare — pehli tab juni cookie rotate kari nakhe, biji tab juni cookie mokle.
+
+**Solution:** 30s andar biji tab ne pan navi tokens aapo.  
+30s bahar → theft gani → **badha** sessions revoke → farithi login.
+
+---
+
+### 7.7 `revokeAllActiveSessionsForUser(userId)` — private
+
+**Shu kare:** aa user ni badhi active sessions bandh (`revokedAt = now`).
+
+**Use:**
+- refresh token theft / reuse
+- password reset success (badha devices logout)
+
+---
+
+### 7.8 `completeLoginForUser(user)` — private
+
+**Shu kare:** login success pachi tokens pack.
+
+```javascript
+return {
+  accessToken: generateAccessToken(user),
+  refreshToken: session.refreshToken,
+  user: formatUserForClient(user)
+}
+```
+
+`loginUser` ane `googleLoginUser` aa helper use kare — duplicate code nathi.
+
+---
+
+### 7.9 `loginUser({ email, password })` — **export** (main login)
+
+**Kevi rite call (controller):**
+
+```javascript
+await loginUser(req.validated.body)
+// body pehla Zod: { email, password }
+```
+
+**Step by step:**
+
+1. `User.findByEmail(email).select('+password')`  
+   - password field default hide (`select: false`) — `+password` thi joiye.
+2. User na male → `401 Invalid email or password`  
+   (attacker ne “email exists?” na kahie — login mate).
+3. `status !== 'active'` → `403`
+4. `!user.password` (Google-only) → same `401` (generic)
+5. `bcrypt.compare(password, user.password)` → galat to `401`
+6. `completeLoginForUser(user)` → tokens
+
+**Return:** `{ accessToken, refreshToken, user }`
+
+---
+
+### 7.10 `createGoogleUser(googleProfile)` — private
+
+**Shu kare:** pehli var Google login → navo User.
+
+- Email pehla password account hoy → `409` (auto-link nathi)
+- Duplicate race (`11000`) → `googleId` thi farithi find
+
+---
+
+### 7.11 `googleLoginUser({ credential })` — **export**
+
+1. `verifyGoogleToken(credential)` → `{ email, name, googleId }`
+2. Find by `googleId` else `createGoogleUser`
+3. Active check → `completeLoginForUser`
+
+**Controller use:** same cookie pattern as email login.
+
+---
+
+### 7.12 `refreshUserSession(refreshToken)` — **export**
+
+**Input:** cookie mathi raw refresh string (controller kadhe).
+
+1. Hash → Session find
+2. Already revoked → grace try / else logout everywhere
+3. Expired → 401
+4. Atomic claim (`findOneAndUpdate` revoke) — be request ek sathe na jite
+5. Navi tokens → juni session par `replacedBy` link
+
+**Return:** `{ accessToken, refreshToken, user }` (no sessionId)
+
+---
+
+### 7.13 `logoutUser(refreshToken)` — **export**
+
+Hash thi active session find → `revokedAt` set.  
+Cookie clear **controller** kare (`clearRefreshTokenCookie`).
+
+---
+
+### 7.14 Forgot-password helpers
+
+#### `findPasswordResetUser(email)` — private
+
+Same user load with:
+
+```javascript
+.select('+password +passwordResetOtp +passwordResetExpires')
+```
+
+| Case | Error |
+|------|-------|
+| Email DB ma nathi | `404 This email is not registered with ORLA` |
+| Blocked | `403 Your account is not active` |
+| Google-only (no password) | `400 ... has no password to reset` |
+
+**Note:** Login ma “email exists” hide; forgot ma product requirement = clear error.
+
+#### `assertValidResetOtp(user, otp)` — private
+
+1. OTP request j nathi → `400 No password reset OTP was requested`
+2. Time > expires → `400 OTP has expired...`
+3. `hashOtp(otp) !== user.passwordResetOtp` → `400 Invalid OTP`
+
+OTP DB ma **hash** — plain code email ma j.
+
+---
+
+### 7.15 `requestPasswordReset({ email })` — **export** (step 1)
+
+**Kevi rite use:**
+
+```javascript
+// Controller
+await requestPasswordReset(req.validated.body) // { email }
+```
+
+**Andar:**
+
+```javascript
+const otp = generateOtp()                    // "482913"
+user.passwordResetOtp = hashOtp(otp)         // SHA-256 string
+user.passwordResetExpires = new Date(Date.now() + OTP_TTL_MS)
+await user.save({ validateModifiedOnly: true })
 
 const content = renderEmail({
-  subject,
-  heading: "Reset your password",
-  message: "...",
-  code: otp,
-  footer: "You received this because a password reset was requested...",
-});
-await deliverEmail([user.email], { subject, ...content });
+  subject: 'Your ORLA password reset code',
+  heading: 'Reset your password',
+  message: '...',
+  code: otp,                                 // email ma big box
+  footer: 'You received this because a password reset...'
+})
+
+await deliverEmail([user.email], { subject, ...content })
 ```
 
-- OTP DB ma **hash** thi store — plain OTP nathi.
-- Email layout newsletter templates jevo (`renderEmail` + optional `code` box).
+**Mail fail:** `result.failed` → `502 Could not send the OTP email...`  
+**Mail env missing:** `deliverEmail` → `503 Email delivery is not configured`
 
-## 8. Database model (Session)
+**Return:** `{ email }`
 
-| Field | Meaning |
-|-------|---------|
-| `user` | Koni session che (User ObjectId) |
-| `refreshTokenHash` | Refresh token no SHA-256 hash (raw token DB ma nathi) |
-| `expiresAt` | Aa session ketla divas sudhi valid |
-| `revokedAt` | Logout / rotate pachi time; null = active |
-| `replacedBy` | Rotate pachi navi Session id (grace refresh mate) |
-| `createdAt` / `updatedAt` | timestamps |
+**OTP utils (`utils/Otp.js`):**
 
-Password-reset fields User model par che (`03-user-and-address.md`): `passwordResetOtp`, `passwordResetExpires` (`select: false`).
+```javascript
+generateOtp()  // 6 digit string
+hashOtp(otp)   // sha256 hex — DB mate
+```
 
-## 9. Important rules / edge cases
+---
 
-- Google account par password nathi — email login same generic 401 aape; forgot-password → clear Google-only error.
-- Email pehla thi password account hoy ane Google thi aviye → `409` — auto-link nathi.
-- Refresh cookie path only `/api/v1/auth` — bijji APIs ne cookie automatically nathi jati.
-- Reuse grace: 30 seconds. Pachi reuse = badha sessions revoke + login farithi.
-- Access token Bearer header ma jai; refresh cookie ma.
-- OTP **10 minutes** valid; use / success pachi fields clear.
-- Reset pachi **badha** devices logout (sessions revoke) — logged-in `changePassword` jevu.
-- Mail env missing → `503 Email delivery is not configured` (`deliverEmail`).
+### 7.16 `verifyPasswordResetOtp({ email, otp })` — **export** (step 2)
 
-## 10. Common errors and their meaning
+Frontend “OTP sacho?” check — password form pehla.
 
-| Error message | Kem aave che | Kevi rite fix |
-|---------------|--------------|---------------|
-| `Invalid email or password` | Galat email/password ke Google-only account | Sacho password / Google thi login |
-| `Your account is not active` | User `blocked` che | Admin unblock kare |
-| `Validation failed` | Body ma email/password/otp missing/galat | Zod fields sacha moklo |
-| `Refresh token is required` | Cookie nathi | Pehla login karo |
-| `Invalid refresh token` | Cookie galat / session delete | Farithi login |
-| `Refresh token reuse detected...` | Juni cookie reuse (grace bahar) | Farithi login |
-| `Request origin is not allowed` | Origin FRONTEND_URL sathe match nathi | Same frontend URL thi call |
-| `Google login is not configured` | `GOOGLE_CLIENT_ID` missing | .env ma set karo |
-| `Invalid Google token` | Credential galat/expire | Google button farithi try |
-| `This email is not registered with ORLA` | Forgot — email DB ma nathi | Register / sachi email |
-| `This account signs in with Google and has no password to reset` | Google-only forgot | Google thi login |
-| `No password reset OTP was requested` | Verify/reset pehla forgot nathi | Pehla Send OTP |
-| `OTP has expired. Please request a new one` | 10 min viti gayu | Farithi forgot-password |
-| `Invalid OTP` | Galat code | Email ma sacho code |
-| `Password and confirm password do not match` | Zod refine | Be password same |
-| `Could not send the OTP email. Please try again` | SMTP fail | Mail env / SMTP check |
-| `Email delivery is not configured` | MAIL_* missing | `.env` SMTP set |
-| `Too many login attempts. Try again later.` | authLimiter | Thodu wait |
+```javascript
+assertValidResetOtp(user, otp)
+return { email: user.email, verified: true }
+```
 
-## 11. Yaad rakhva jevi vaato
+Password ahiya **nathi** badlato — only check.
 
-- Auth = login / Google / refresh / logout / **forgot + verify OTP + reset**.
-- Signup users module ma; logged-in password change pan users module ma.
-- Access JWT short-lived; refresh cookie long-lived.
-- Session DB ma hash store thay, raw token nathi.
-- OTP pan hash store thay; email branded `renderEmail` layout use kare.
-- Error messages ane cookie name **badalshu nahi** — frontend depend kare che.
+---
+
+### 7.17 `resetPasswordWithOtp({ email, otp, password })` — **export** (step 3)
+
+```javascript
+assertValidResetOtp(user, otp)
+user.password = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS)
+user.passwordResetOtp = null
+user.passwordResetExpires = null
+await user.save({ validateModifiedOnly: true })
+await revokeAllActiveSessionsForUser(user._id)
+return { email: user.email }
+```
+
+`confirmPassword` Zod validation ma already match — service ne only `password` joiye.
+
+Pachi user ne **farithi login** karvu pade (sessions dead).
+
+---
+
+## 8. Controller functions — kevi rite lakha / use
+
+Pattern hamesha:
+
+```javascript
+export const someName = asyncHandler(async (req, res) => {
+  const result = await someService(req.validated.body)
+  sendResponse(req, res, 200, 'Message', result)
+})
+```
+
+### Login / Google — cookie alag
+
+```javascript
+export const login = asyncHandler(async (req, res) => {
+  const { refreshToken, ...result } = await loginUser(req.validated.body)
+
+  setNoStoreCache(res)                    // browser/CDN token cache na kare
+  setRefreshTokenCookie(res, refreshToken)
+  sendResponse(req, res, 200, 'Login successful', result)
+  // result = { accessToken, user } — refreshToken body ma nathi
+})
+```
+
+`const { refreshToken, ...result }` = destructuring:
+- `refreshToken` cookie mate
+- baaki JSON mate
+
+### Refresh — cookie mathi padho
+
+```javascript
+const refreshToken = req.cookies?.[refreshTokenCookieName]
+if (!refreshToken) throw new ApiError(401, 'Refresh token is required')
+```
+
+### Forgot / verify / reset — simple
+
+```javascript
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await requestPasswordReset(req.validated.body)
+  sendResponse(req, res, 200, 'OTP sent to your email', result)
+})
+```
+
+Koi cookie nathi — public flow.
+
+---
+
+## 9. Cookie helpers (`auth.cookie.js`)
+
+```javascript
+setRefreshTokenCookie(res, refreshToken)
+clearRefreshTokenCookie(res)
+```
+
+Options (important):
+- `httpOnly: true` — JS thi `document.cookie` thi nathi vadhai
+- `path: '/api/v1/auth'` — only auth routes ne cookie jai
+- `sameSite` / `secure` — `.env` (`COOKIE_SAME_SITE`, production)
+
+Name: `refreshToken` — **rename nathi** (frontend + docs depend).
+
+---
+
+## 10. Token helpers (`token.service.js`)
+
+| Function | Shu |
+|----------|-----|
+| `generateAccessToken(user)` | JWT — `sub` = user id, `role` payload |
+| `generateRefreshToken()` | 64 random bytes → hex |
+| `hashRefreshToken(raw)` | SHA-256 — Session DB mate |
+| `getRefreshTokenExpiry()` | aaje + `REFRESH_TOKEN_EXPIRES_DAYS` |
+
+Beginner tip: **access** API auth mate; **refresh** only `/auth/refresh` + logout.
+
+---
+
+## 11. Database
+
+### Session (`session.model.js`)
+
+| Field | Matlab |
+|-------|--------|
+| `user` | Koni login |
+| `refreshTokenHash` | hash (raw nathi) |
+| `expiresAt` | TTL — expire pachi Mongo delete |
+| `revokedAt` | null = active; Date = bandh |
+| `replacedBy` | rotate pachi navi session id |
+
+### User (password reset fields) — `user.model.js`
+
+| Field | Matlab |
+|-------|--------|
+| `passwordResetOtp` | OTP hash, `select: false` |
+| `passwordResetExpires` | expiry Date, `select: false` |
+
+Success / clear pachi be `null`.
+
+---
+
+## 12. Validation schemas — kevi rite “lakho”
+
+```javascript
+export const resetPasswordSchema = z
+  .object({
+    email: emailField,
+    otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+    password: z.string().min(8).max(128),
+    confirmPassword: z.string().min(1).max(128)
+  })
+  .strict()
+  .refine(data => data.password === data.confirmPassword, {
+    message: 'Password and confirm password do not match',
+    path: ['confirmPassword']
+  })
+```
+
+- `.regex(/^\d{6}$/)` = exactly 6 digits
+- `.refine` = be password same
+- Route: `validate(resetPasswordSchema)` → fail to controller sudhi nathi jatu
+
+---
+
+## 13. Important rules / edge cases
+
+- Google-only: email login generic 401; forgot = clear Google message.
+- Email+password account par Google auto-link **nathi** → 409.
+- OTP 10 min; plain OTP email, hash DB.
+- Reset / password change → badha sessions revoke.
+- Mail `.env` (`MAIL_HOST`, `MAIL_PORT`, `MAIL_PASSWORD`, `MAIL_FROM_EMAIL`) joie OTP mate.
+- Error **messages** ane cookie **name** badalshe to frontend tootey — carefully.
+
+---
+
+## 14. Common errors
+
+| Message | Kem | Fix |
+|---------|-----|-----|
+| `Invalid email or password` | Galat login / Google-only | Sachu password / Google |
+| `Your account is not active` | Blocked | Admin unblock |
+| `Validation failed` | Body shape | Zod fields |
+| `Refresh token is required` | Cookie nathi | Login |
+| `Invalid refresh token` | Galat/missing session | Farithi login |
+| `Refresh token reuse detected...` | Juni cookie grace bahar | Farithi login |
+| `Request origin is not allowed` | Origin match nathi | `FRONTEND_URL` |
+| `This email is not registered with ORLA` | Forgot — no user | Register / sachi email |
+| `...no password to reset` | Google-only forgot | Google login |
+| `No password reset OTP was requested` | Seedhu verify/reset | Pehla forgot |
+| `OTP has expired...` | 10 min viti | Farithi OTP |
+| `Invalid OTP` | Galat code | Email check |
+| `Password and confirm password do not match` | Be alag | Same lakho |
+| `Could not send the OTP email...` | SMTP fail | Mail config |
+| `Email delivery is not configured` | MAIL_* missing | `.env` |
+| `Too many login attempts...` | Rate limit | Wait |
+
+---
+
+## 15. Practice checklist (beginner)
+
+1. Server chalu: `cd server && npm run dev`
+2. Register user (`POST /users/register`)
+3. Login → response ma `accessToken` jovo; cookie jar ma `refreshToken`
+4. `Authorization: Bearer ...` sathe `GET /users/me`
+5. Forgot-password → inbox ma OTP (mail env set hoy)
+6. Verify OTP → reset password → junu access fail → farithi login
+7. Code vagho: route → controller → `requestPasswordReset` line by line
+
+---
+
+## 16. Yaad rakhva jevi vaato
+
+- **Route** URL jode; **controller** HTTP; **service** logic.
+- Navi feature: validation → service → controller → route (address jevu).
+- Auth exports: `loginUser`, `googleLoginUser`, `refreshUserSession`, `logoutUser`, `requestPasswordReset`, `verifyPasswordResetOtp`, `resetPasswordWithOtp`.
+- Private helpers (`createSession`, `assertValidResetOtp`, …) seedhu route thi nathi — service andar j.
+- Docs + API messages sync rakhva — beginner mate aa file j source of truth.

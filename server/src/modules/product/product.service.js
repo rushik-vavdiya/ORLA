@@ -10,6 +10,11 @@ import ProductReview from '../product-reviews/product-review.model.js'
 import SellerReview from '../seller-reviews/seller-review.model.js'
 import { getSellerReviewSummary } from '../seller-reviews/seller-review.service.js'
 import { ApiError } from '../../utils/ApiError.js'
+import {
+  ensureUniqueSlug,
+  generateSlug,
+  lastSlugFromPath
+} from '../../utils/slug.js'
 
 /**
  * Product catalogue + seller product CRUD.
@@ -179,12 +184,22 @@ const pickProductCardImages = (images = []) => {
   return [firstImage]
 }
 
-// Creates a draft product for the seller after category validation.
 export const createProduct = async ({ sellerId, productData }) => {
   await checkActiveCategories(productData.categories)
 
+  const slug = await ensureUniqueSlug({
+    base: productData.slug || productData.title,
+    exists: async candidate =>
+      Boolean(await Product.exists({ seller: sellerId, slug: candidate }))
+  })
+
+  if (!slug) {
+    throw new ApiError(400, 'Could not generate a product slug')
+  }
+
   const product = await Product.create({
     ...productData,
+    slug,
     seller: sellerId,
     status: 'draft'
   })
@@ -329,7 +344,6 @@ export const getPublicProductBySlug = async slug => {
   return productsWithVariants[0]
 }
 
-// Updates seller product fields; blocks stock updates when variants exist.
 export const updateProduct = async ({ productId, sellerId, updateData }) => {
   if (updateData.categories) {
     await checkActiveCategories(updateData.categories)
@@ -345,6 +359,24 @@ export const updateProduct = async ({ productId, sellerId, updateData }) => {
 
     if (hasVariants) {
       throw new ApiError(400, 'Update stock on the individual product variants')
+    }
+  }
+
+  if (updateData.slug) {
+    updateData.slug = generateSlug(updateData.slug)
+
+    if (!updateData.slug) {
+      throw new ApiError(400, 'Could not generate a product slug')
+    }
+
+    const slugTaken = await Product.exists({
+      seller: sellerId,
+      slug: updateData.slug,
+      _id: mongoose.trusted({ $ne: product._id })
+    })
+
+    if (slugTaken) {
+      throw new ApiError(400, 'Product with this slug already exists')
     }
   }
 
@@ -829,7 +861,7 @@ const expandCategoryIdsWithDescendants = async categoryIds => {
 // Resolves a category slug, path, or name into a Mongo filter including subcategories.
 const resolveCategoryFilter = async categoryQuery => {
   const path = categoryQuery.toLowerCase()
-  const slug = path.split('/').pop()
+  const slug = lastSlugFromPath(path)
 
   const searchActiveCategories = async where =>
     Category.find({ status: 'active', ...where }).select('_id').lean()

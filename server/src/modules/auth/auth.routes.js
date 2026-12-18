@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router } from 'express'
 import {
   login,
   googleLogin,
@@ -6,51 +6,48 @@ import {
   logout,
   forgotPassword,
   verifyResetOtp,
-  resetPassword,
-} from "./auth.controller.js";
+  resetPassword
+} from './auth.controller.js'
 import {
   loginSchema,
   googleLoginSchema,
   forgotPasswordSchema,
   verifyResetOtpSchema,
-  resetPasswordSchema,
-} from "./auth.validation.js";
-import { validate } from "../../middlewares/validate.middleware.js";
-import { authLimiter } from "../../config/security.js";
-import { requireFrontendOrigin } from "../../middlewares/requireFrontendOrigin.middleware.js";
+  resetPasswordSchema
+} from './auth.validation.js'
+import { validate } from '../../middlewares/validate.middleware.js'
+import { authLimiter } from '../../config/security.js'
+import { requireFrontendOrigin } from '../../middlewares/requireFrontendOrigin.middleware.js'
 
-const router = Router();
+const router = Router()
 
-// Email + password login
-router.post("/login", authLimiter, validate(loginSchema), login);
+router.post('/login', authLimiter, validate(loginSchema), login)
 
-// Google ID token login (creates user if new)
-router.post("/google", authLimiter, validate(googleLoginSchema), googleLogin);
+router.post('/google', authLimiter, validate(googleLoginSchema), googleLogin)
 
-// Rotate access token using httpOnly refresh cookie
-router.post("/refresh", authLimiter, requireFrontendOrigin, refresh);
+router.post('/refresh', authLimiter, requireFrontendOrigin, refresh)
 
-// End session and clear refresh cookie
-router.post("/logout", requireFrontendOrigin, logout);
+router.post('/logout', requireFrontendOrigin, logout)
 
-// Forgot password: email → OTP → new password
 router.post(
-  "/forgot-password",
+  '/forgot-password',
   authLimiter,
   validate(forgotPasswordSchema),
   forgotPassword
-);
+)
+
 router.post(
-  "/verify-reset-otp",
+  '/verify-reset-otp',
   authLimiter,
   validate(verifyResetOtpSchema),
   verifyResetOtp
-);
+)
+
 router.post(
-  "/reset-password",
+  '/reset-password',
   authLimiter,
   validate(resetPasswordSchema),
   resetPassword
-);
+)
 
-export default router;
+export default router

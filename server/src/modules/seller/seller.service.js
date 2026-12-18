@@ -22,6 +22,7 @@ import {
   deleteFromCloudinary,
   uploadToCloudinary
 } from '../upload/upload.service.js'
+import { ensureUniqueSlug } from '../../utils/slug.js'
 
 // ----- Shared constants -----
 
@@ -62,7 +63,6 @@ const buildSellerLineStatusExpression = () => {
   }
 }
 
-// A customer asks to become a seller
 export const applyForSeller = async ({
   userId,
   storeName,
@@ -89,14 +89,30 @@ export const applyForSeller = async ({
   }
 
   const existingSeller = await Seller.findOne({ user: userId })
+  const existingSellerId = existingSeller?._id
 
-  // A rejected applicant may correct the details and apply again. The last
-  // rejection reason is kept, so the admin can check that it was addressed.
+  const uniqueStoreSlug = await ensureUniqueSlug({
+    base: storeSlug || storeName,
+    exists: async candidate =>
+      Boolean(
+        await Seller.exists({
+          storeSlug: candidate,
+          ...(existingSellerId
+            ? { _id: mongoose.trusted({ $ne: existingSellerId }) }
+            : {})
+        })
+      )
+  })
+
+  if (!uniqueStoreSlug) {
+    throw new ApiError(400, 'Could not generate a store slug')
+  }
+
   if (existingSeller?.approvalStatus === 'rejected') {
     existingSeller.set({
       storeName,
       description,
-      storeSlug,
+      storeSlug: uniqueStoreSlug,
       sellerType,
       contactName,
       contactPhone,
@@ -118,7 +134,7 @@ export const applyForSeller = async ({
     user: userId,
     storeName,
     description,
-    storeSlug,
+    storeSlug: uniqueStoreSlug,
     sellerType,
     contactName,
     contactPhone,

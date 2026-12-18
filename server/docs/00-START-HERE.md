@@ -103,7 +103,7 @@ API base: `http://localhost:5000/api/v1`
 
 | File | Topic |
 |------|--------|
-| `01-auth.md` | Login, Google, refresh, logout, forgot/reset password (OTP) |
+| `01-auth.md` | Auth beginner guide: login, Google, refresh, logout, OTP reset + har function kevi rite lakho/use |
 | `02-token-and-security.md` | JWT, cookies, middleware, Helmet, CORS, rate limit |
 | `03-user-and-address.md` | Register, profile, addresses |
 | `04-seller.md` | Seller apply/approve/dashboard |

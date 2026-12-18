@@ -18,10 +18,15 @@ const categoriesQuerySchema = z.preprocess(
 export const createProductSchema = z.object({
   title: z.string().trim().min(2).max(200),
 
-  slug: z.string()
-    .trim()
-    .toLowerCase()
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: z.preprocess(
+    value => (value === '' || value == null ? undefined : value),
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .optional()
+  ),
 
   description: z.string().trim().min(1).max(10000),
 
