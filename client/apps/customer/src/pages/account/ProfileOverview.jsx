@@ -50,7 +50,7 @@ const quickActions = [
   { to: '/profile/orders', label: 'Track an order', icon: FiPackage },
   { to: '/profile/addresses', label: 'Manage addresses', icon: FiMapPin },
   { to: '/profile/reviews', label: 'Write a review', icon: FiStar },
-  { to: '/become-a-delivery-partner', label: 'Deliver with ORLA', icon: FiPackage },
+  { to: '/deliver-with-orla#apply', label: 'Deliver with ORLA', icon: FiPackage },
   { to: '/profile/security', label: 'Change password', icon: FiLock }
 ]
 

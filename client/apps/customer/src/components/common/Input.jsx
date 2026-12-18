@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { FiEye, FiEyeOff } from 'react-icons/fi'
 
 const inputVariants = {
-  auth: 'min-h-12 w-full border border-[var(--line)] bg-[var(--ivory)] px-[13px] py-3 text-[13px] outline-none transition focus:border-[var(--clay)] focus:ring-1 focus:ring-[var(--clay)]',
-  authPassword: 'min-h-12 w-full border border-[var(--line)] bg-[var(--ivory)] py-3 pl-[13px] pr-12 text-[13px] outline-none transition focus:border-[var(--clay)] focus:ring-1 focus:ring-[var(--clay)]',
+  auth: 'box-border h-12 w-full border border-[var(--line)] bg-[var(--ivory)] px-[13px] text-[13px] outline-none transition focus:border-[var(--clay)] focus:ring-1 focus:ring-[var(--clay)]',
+  authPassword: 'box-border h-12 w-full border border-[var(--line)] bg-[var(--ivory)] pl-[13px] pr-12 text-[13px] outline-none transition focus:border-[var(--clay)] focus:ring-1 focus:ring-[var(--clay)]',
   footer: 'w-full min-w-0 bg-transparent py-3 text-[clamp(18px,1.8vw,26px)] tracking-[-.02em] text-[var(--ivory)] outline-none placeholder:text-white/40'
 }
 
@@ -14,8 +14,9 @@ const Input = ({
   value,
   defaultValue,
   onChange,
+  required = false,
   labelClassName = 'text-[11px] font-medium uppercase tracking-[.07em]',
-  wrapperClassName = 'grid gap-2',
+  wrapperClassName = 'grid gap-2 content-start',
   variant = 'auth',
   className = '',
   ...inputProps
@@ -34,12 +35,19 @@ const Input = ({
       {label && (
         <label htmlFor={id} className={labelClassName}>
           {label}
+          {required && (
+            <span className='text-bad' aria-hidden='true'>
+              {' '}
+              *
+            </span>
+          )}
         </label>
       )}
       <div className={isPassword ? 'relative' : undefined}>
         <input
           {...inputProps}
           id={id}
+          required={required}
           value={value}
           defaultValue={defaultValue}
           onChange={event => {

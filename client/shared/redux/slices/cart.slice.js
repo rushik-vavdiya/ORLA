@@ -120,18 +120,19 @@ const cartSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addMatcher(
-        isAnyOf(loginThunk.fulfilled, googleLoginThunk.fulfilled),
-        state => {
-          resetCart(state)
-        }
-      )
       .addCase(logoutThunk.fulfilled, state => {
         resetCart(state)
       })
       .addCase(refreshThunk.rejected, (state, action) => {
         if (action.payload?.reason === 'unauthenticated') resetCart(state)
       })
+      // addMatcher must come after every addCase
+      .addMatcher(
+        isAnyOf(loginThunk.fulfilled, googleLoginThunk.fulfilled),
+        state => {
+          resetCart(state)
+        }
+      )
   }
 })
 

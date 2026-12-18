@@ -1,7 +1,7 @@
 import Loader from '@shared/components/common/Loader.jsx'
 import { Suspense } from 'react'
 import { lazyPage } from '@shared/utils/lazyPage.js'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import CurrencySwitcher from '@shared/components/common/CurrencySwitcher.jsx'
 import useCurrency from '@shared/utils/useCurrency.js'
 import LeaveApp from '@shared/components/common/LeaveApp.jsx'
@@ -28,8 +28,6 @@ const Security = lazyPage(() => import('./pages/account/Security.jsx'))
 const Following = lazyPage(() => import('./pages/account/Following.jsx'))
 const ProfilePage = lazyPage(() => import('./pages/account/Profile.jsx'))
 const RegisterPage = lazyPage(() => import('./pages/account/Register.jsx'))
-const SellerApplyPage = lazyPage(() => import('./pages/account/SellerApply.jsx'))
-const DeliveryApplyPage = lazyPage(() => import('./pages/account/DeliveryApply.jsx'))
 const DeliverWithOrla = lazyPage(() => import('./pages/info/DeliverWithOrla.jsx'))
 const SellOnOrla = lazyPage(() => import('./pages/info/SellOnOrla.jsx'))
 const PlaceOrder = lazyPage(() => import('./pages/account/PlaceOrder.jsx'))
@@ -65,21 +63,10 @@ const App = () => {
           <Route path='/privacy' element={<Policy pageKey='privacy' />} />
           <Route path='/terms' element={<Policy pageKey='terms' />} />
           <Route path='/order' element={<PlaceOrder />} />
-          <Route
-            path='/become-a-seller'
-            element={
-              <ProtectedRoute>
-                <SellerApplyPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path='/become-a-seller' element={<Navigate to='/sell-on-orla#apply' replace />} />
           <Route
             path='/become-a-delivery-partner'
-            element={
-              <ProtectedRoute>
-                <DeliveryApplyPage />
-              </ProtectedRoute>
-            }
+            element={<Navigate to='/deliver-with-orla#apply' replace />}
           />
           <Route path='/admin/*' element={<LeaveApp />} />
           <Route path='/seller/*' element={<LeaveApp />} />

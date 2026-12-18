@@ -18,10 +18,12 @@ import adminRoutes from "../modules/admin/admin.routes.js";
 import contactRoutes from "../modules/contact/contact.routes.js";
 import newsletterRoutes from "../modules/newsletter/newsletter.routes.js";
 import paymentRoutes from "../modules/payment/payment.routes.js";
+import locationRoutes from "../modules/location/location.routes.js";
 
 const router = Router();
 
 // Mount each module under /api/v1/...
+router.use("/locations", locationRoutes);
 router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
 router.use("/sellers", sellerRoutes);

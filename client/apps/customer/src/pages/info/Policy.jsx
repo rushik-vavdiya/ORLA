@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { FiCalendar, FiList } from 'react-icons/fi'
 import InfoPage from '../../layouts/InfoPage.jsx'
 import Container from '../../components/common/Container.jsx'
+import { HelpFooter, HelpNav } from '../../components/info/HelpPages.jsx'
 
 const UPDATED = 'December 2026'
 
@@ -52,41 +54,104 @@ const policies = {
 
 const Policy = ({ pageKey }) => {
   const policy = policies[pageKey]
+  const [active, setActive] = useState(1)
+
+  // Highlights the section being read: the last one whose heading has passed the top
+  // of the screen, or the last section once the page is scrolled to the end
+  useEffect(() => {
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      let current = 1
+      policy.sections.forEach((_, index) => {
+        const target = document.getElementById(`section-${index + 1}`)
+        if (target && target.getBoundingClientRect().top <= 200) current = index + 1
+      })
+      setActive(atEnd ? policy.sections.length : current)
+    }
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [policy])
 
   return (
     <InfoPage eyebrow={policy.eyebrow || 'Legal'} crumb={policy.title} title={policy.title} intro={policy.intro}>
-      <Container className='grid grid-cols-1 gap-10 py-14 sm:py-24 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-20'>
-        <aside className='h-fit lg:sticky lg:top-32'>
-          <p className='text-[10px] font-semibold uppercase tracking-[0.18em] text-clay'>On this page</p>
-          <nav aria-label='Sections' className='mt-4 flex gap-2 overflow-x-auto pb-2 lg:grid lg:gap-0 lg:overflow-visible lg:border-l lg:border-line lg:pb-0'>
-            {policy.sections.map((section, index) => (
-              <a key={section.heading} href={`#section-${index + 1}`} className='flex shrink-0 items-center gap-3 border border-line px-4 py-2 text-sm text-ink-soft transition-colors hover:border-clay hover:text-clay lg:border-0 lg:px-5 lg:py-2.5'>
-                <span className='font-editorial text-base italic text-clay/70'>{String(index + 1).padStart(2, '0')}</span>
-                {section.heading}
-              </a>
-            ))}
-          </nav>
-        </aside>
-        <article className='min-w-0 border border-line bg-white p-6 sm:p-10'>
-          <p className='text-xs text-ink-soft'>Last updated: {UPDATED}</p>
-          <div className='mt-6 grid gap-10'>
-            {policy.sections.map((section, index) => (
-              <section key={section.heading} id={`section-${index + 1}`} className='scroll-mt-32 border-t border-ink/80 pt-6'>
-                <h2 className='flex items-baseline gap-4 font-display text-2xl font-semibold tracking-[-0.03em]'>
-                  <span className='font-editorial text-3xl italic text-clay/70'>{String(index + 1).padStart(2, '0')}</span>
-                  {section.heading}
-                </h2>
-                {section.body.map(text => (
-                  <p key={text} className='mt-3 max-w-[70ch] text-[15px] leading-7 text-ink-soft'>{text}</p>
-                ))}
-              </section>
-            ))}
-          </div>
-          <p className='mt-10 border-t border-line pt-6 text-sm text-ink-soft'>
-            Questions? <Link to='/contact' className='font-semibold text-ink underline underline-offset-4 hover:text-clay'>Contact us</Link>.
-          </p>
-        </article>
-      </Container>
+      <HelpNav />
+
+      <section className='bg-ivory'>
+        <Container className='grid grid-cols-1 gap-8 py-12 sm:py-16 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-12 xl:gap-16'>
+          {/* On this page */}
+          <aside className='h-fit lg:sticky lg:top-40'>
+            <div className='overflow-hidden rounded-2xl border border-line bg-white'>
+              <p className='flex items-center gap-2 border-b border-line px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-soft'>
+                <FiList aria-hidden='true' className='size-3.5 text-clay' />
+                On this page
+              </p>
+              <nav aria-label='Sections' className='flex gap-1 overflow-x-auto p-2 lg:grid lg:overflow-visible'>
+                {policy.sections.map((section, index) => {
+                  const isActive = active === index + 1
+                  return (
+                    <a
+                      key={section.heading}
+                      href={`#section-${index + 1}`}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                        isActive ? 'bg-clay/[0.08] font-medium text-ink' : 'text-ink-soft hover:bg-ivory hover:text-ink'
+                      }`}
+                    >
+                      <span
+                        className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums ${
+                          isActive ? 'bg-clay text-ivory' : 'bg-ivory text-ink-soft'
+                        }`}
+                      >
+                        {index + 1}
+                      </span>
+                      {section.heading}
+                    </a>
+                  )
+                })}
+              </nav>
+            </div>
+          </aside>
+
+          {/* The policy */}
+          <article className='min-w-0 overflow-hidden rounded-2xl border border-line bg-white'>
+            <header className='flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-5 sm:px-10'>
+              <h2 className='font-display text-2xl font-semibold tracking-[-0.03em]'>{policy.title}</h2>
+              <p className='inline-flex items-center gap-2 rounded-full bg-ivory px-3 py-1.5 text-xs text-ink-soft'>
+                <FiCalendar aria-hidden='true' className='size-3.5 text-clay' />
+                Last updated {UPDATED}
+              </p>
+            </header>
+
+            <ol className='divide-y divide-line'>
+              {policy.sections.map((section, index) => (
+                <li key={section.heading} id={`section-${index + 1}`} className='scroll-mt-40 px-6 py-8 sm:px-10 sm:py-9'>
+                  <div className='grid gap-4 sm:grid-cols-[44px_minmax(0,1fr)] sm:gap-5'>
+                    <span aria-hidden='true' className='grid size-11 place-items-center rounded-full border border-clay/30 font-editorial text-xl italic text-clay'>
+                      {index + 1}
+                    </span>
+                    <div className='min-w-0'>
+                      <h3 className='font-display text-xl font-semibold tracking-[-0.025em] sm:text-[22px]'>{section.heading}</h3>
+                      {section.body.map(text => (
+                        <p key={text} className='mt-3 max-w-[68ch] text-[15px] leading-7 text-ink-soft'>{text}</p>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </article>
+        </Container>
+      </section>
+
+      <HelpFooter current={`/${pageKey}`} />
     </InfoPage>
   )
 }

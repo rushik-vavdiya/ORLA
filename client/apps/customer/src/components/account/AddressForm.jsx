@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { FiBriefcase, FiCheck, FiHome, FiMapPin, FiX } from 'react-icons/fi'
 import { useDispatch } from 'react-redux'
 import Input from '../common/Input.jsx'
+import PhoneField from '@shared/components/forms/PhoneField.jsx'
+import LocationFields from '@shared/components/forms/LocationFields.jsx'
 import { createAddressThunk, updateAddressThunk } from '@shared/redux/thunks/address.thunk.js'
 
 const emptyForm = {
@@ -108,7 +110,7 @@ const AddressForm = ({ address, onDone, onCancel }) => {
           <div className='flex items-start justify-between gap-4'>
             <div>
               <h3 className='font-display text-2xl font-semibold tracking-[-0.03em]'>{address ? 'Edit address' : 'Add a new address'}</h3>
-              <p className='mt-1 text-sm text-ink-soft'>Everything is required except address line 2.</p>
+              <p className='mt-1 text-sm text-ink-soft'>Pick an area to auto-fill PIN. Address line 1 is typed manually.</p>
             </div>
             <button
               type='button'
@@ -142,21 +144,34 @@ const AddressForm = ({ address, onDone, onCancel }) => {
           </Section>
 
           <Section number='2' title='Contact'>
-            <div className='grid gap-4 @md:grid-cols-2'>
+            <div className='grid items-start gap-4 @md:grid-cols-2'>
               <Input id='addr-name' label='Full name' name='fullName' value={form.fullName} onChange={handleChange} required maxLength={100} autoComplete='name' />
-              <Input id='addr-phone' label='Phone' name='phone' type='tel' value={form.phone} onChange={handleChange} required autoComplete='tel' />
+              <PhoneField
+                id='addr-phone'
+                label='Phone'
+                name='phone'
+                value={form.phone}
+                required
+                onChange={phone => setForm(current => ({ ...current, phone }))}
+              />
             </div>
           </Section>
 
           <Section number='3' title='Delivery address'>
-            <Input id='addr-line1' label='Address line 1' name='addressLine1' value={form.addressLine1} onChange={handleChange} required maxLength={200} autoComplete='address-line1' placeholder='House number and street' />
-            <Input id='addr-line2' label='Address line 2 (optional)' name='addressLine2' value={form.addressLine2} onChange={handleChange} maxLength={200} autoComplete='address-line2' placeholder='Area or landmark' />
-            <div className='grid gap-4 @md:grid-cols-2'>
-              <Input id='addr-city' label='City' name='city' value={form.city} onChange={handleChange} required autoComplete='address-level2' />
-              <Input id='addr-state' label='State' name='state' value={form.state} onChange={handleChange} required autoComplete='address-level1' />
-              <Input id='addr-postal' label='Postal code' name='postalCode' value={form.postalCode} onChange={handleChange} required minLength={3} maxLength={12} autoComplete='postal-code' />
-              <Input id='addr-country' label='Country' name='country' value={form.country} onChange={handleChange} required autoComplete='country-name' />
-            </div>
+            <LocationFields
+              idPrefix='addr'
+              country={form.country}
+              state={form.state}
+              city={form.city}
+              area={form.addressLine2}
+              society={form.addressLine1}
+              postalCode={form.postalCode}
+              required
+              postalRequired
+              postalMinLength={3}
+              postalMaxLength={12}
+              onChange={patch => setForm(current => ({ ...current, ...patch }))}
+            />
           </Section>
 
           {address?.isDefault ? (

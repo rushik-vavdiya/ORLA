@@ -19,6 +19,11 @@ const apiProxy = {
     target: 'http://localhost:5000',
     changeOrigin: true,
   },
+  // Country flags from Express: /flags/in.svg
+  '/flags': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
   // Live updates (Socket.IO) use a web socket on the same backend
   '/socket.io': {
     target: 'http://localhost:5000',

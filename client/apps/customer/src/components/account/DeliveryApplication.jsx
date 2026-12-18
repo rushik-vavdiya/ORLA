@@ -8,11 +8,19 @@ import {
   FiXCircle
 } from 'react-icons/fi'
 import {
+  ApplyMetaGrid,
+  ApplyStatusCard,
   ApplyWizard,
+  ChoiceGroup,
   FieldLabel,
+  ReviewCard,
   StepHeading,
-  applyFieldClass
+  applyFieldClass,
+  applyHintClass,
+  applyTextareaClass
 } from './ApplyWizard.jsx'
+import PhoneField from '@shared/components/forms/PhoneField.jsx'
+import LocationFields from '@shared/components/forms/LocationFields.jsx'
 import {
   applyForDeliveryThunk,
   getMyDeliveryProfileThunk
@@ -21,17 +29,37 @@ import { getAddressesThunk } from '@shared/redux/thunks/address.thunk.js'
 import { formatDate } from '@shared/utils/format.js'
 
 const STEPS = [
-  { label: 'Contact', title: 'Your contact', text: 'Filled from your login — edit if needed.' },
-  { label: 'Vehicle', title: 'Your vehicle', text: 'What you use for pickups and drop-offs.' },
-  { label: 'Address', title: 'Your address', text: 'Where you are based for assignment matching.' },
-  { label: 'Review', title: 'Review & submit', text: 'Check everything, then send your application.' }
+  {
+    label: 'Contact',
+    short: 'Who you are',
+    title: 'Your contact',
+    text: 'We prefilled this from your login — edit anything that needs updating.'
+  },
+  {
+    label: 'Vehicle',
+    short: 'How you deliver',
+    title: 'Your vehicle',
+    text: 'What you use for pickups and drop-offs around your service area.'
+  },
+  {
+    label: 'Address',
+    short: 'Base area',
+    title: 'Your address',
+    text: 'Where you are based — used to match nearby delivery assignments.'
+  },
+  {
+    label: 'Review',
+    short: 'Submit',
+    title: 'Review & submit',
+    text: 'Check everything once, then send your application to our team.'
+  }
 ]
 
 const VEHICLE_TYPES = [
-  { value: 'bike', label: 'Bike' },
-  { value: 'scooter', label: 'Scooter' },
-  { value: 'car', label: 'Car' },
-  { value: 'van', label: 'Van' }
+  { value: 'bike', label: 'Bike', hint: 'Two-wheeler, agile routes' },
+  { value: 'scooter', label: 'Scooter', hint: 'City-friendly runs' },
+  { value: 'car', label: 'Car', hint: 'Larger parcel loads' },
+  { value: 'van', label: 'Van', hint: 'Bulk / multi-stop' }
 ]
 
 const emptyForm = {
@@ -217,15 +245,26 @@ const DeliveryApplication = () => {
 
   if (!checked) {
     return (
-      <div className='h-64 animate-pulse rounded-xl border border-line bg-white' aria-hidden='true' />
+      <div className='animate-pulse border border-line bg-white p-8' aria-hidden='true'>
+        <div className='h-3 w-28 bg-stone/70' />
+        <div className='mt-5 h-8 w-2/3 bg-stone/60' />
+        <div className='mt-4 h-3 w-1/2 bg-stone/50' />
+        <div className='mt-10 grid gap-3 sm:grid-cols-2'>
+          <div className='h-20 bg-stone/40' />
+          <div className='h-20 bg-stone/40' />
+        </div>
+      </div>
     )
   }
 
   if (user?.role && user.role !== 'customer' && !profile) {
     return (
-      <div className='rounded-xl border border-line bg-white p-6 text-sm text-ink-soft'>
-        Your account type cannot apply to become a delivery partner.
-      </div>
+      <ApplyStatusCard
+        icon={FiSlash}
+        toneClass='bg-stone text-ink-soft'
+        title='Not available'
+        text='Your account type cannot apply to become a delivery partner.'
+      />
     )
   }
 
@@ -234,70 +273,56 @@ const DeliveryApplication = () => {
     const Icon = info.icon
 
     return (
-      <section className='rounded-xl border border-line bg-white p-6 sm:p-8'>
-        <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold ${info.color}`}>
-          <Icon aria-hidden='true' className='size-4' />
-          {profile.approvalStatus}
-        </span>
-        <h2 className='mt-4 font-display text-2xl font-semibold tracking-[-0.02em]'>{info.title}</h2>
-        <p className='mt-2 max-w-[60ch] text-sm leading-relaxed text-ink-soft'>{info.text}</p>
-
+      <ApplyStatusCard
+        icon={Icon}
+        toneClass={info.color}
+        title={info.title}
+        text={info.text}
+        actions={
+          <>
+            {profile.approvalStatus === 'approved' && (
+              <Link
+                to='/delivery'
+                className='inline-flex min-h-12 items-center bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+              >
+                Open delivery panel
+              </Link>
+            )}
+            {profile.approvalStatus === 'rejected' && (
+              <button
+                type='button'
+                onClick={startReapply}
+                className='inline-flex min-h-12 items-center border border-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors hover:bg-ink hover:text-ivory'
+              >
+                Edit and apply again
+              </button>
+            )}
+          </>
+        }
+      >
         {profile.rejectionReason && (
-          <p className='mt-4 border border-bad/20 bg-bad/5 px-4 py-3 text-sm text-bad'>
-            Reason: {profile.rejectionReason}
-          </p>
+          <div className='mb-6 border border-bad/30 bg-bad/5 px-4 py-4 text-sm text-bad'>
+            <p className={smallLabelClass}>Reason</p>
+            <p className='mt-2 whitespace-pre-line'>{profile.rejectionReason}</p>
+          </div>
         )}
 
-        <dl className='mt-6 grid gap-3 text-sm sm:grid-cols-2'>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>Name</dt>
-            <dd className='mt-1 font-medium'>{profile.fullName}</dd>
-          </div>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>Phone</dt>
-            <dd className='mt-1 font-medium'>{profile.phone}</dd>
-          </div>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>Email</dt>
-            <dd className='mt-1 font-medium'>{profile.email || '—'}</dd>
-          </div>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>City</dt>
-            <dd className='mt-1 font-medium'>{profile.city}</dd>
-          </div>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>Vehicle</dt>
-            <dd className='mt-1 font-medium capitalize'>
-              {profile.vehicleType}
-              {profile.vehicleNumber ? ` · ${profile.vehicleNumber}` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt className='text-xs uppercase tracking-[0.12em] text-ink-soft'>Submitted</dt>
-            <dd className='mt-1 font-medium'>{formatDate(profile.createdAt)}</dd>
-          </div>
-        </dl>
-
-        <div className='mt-6 flex flex-wrap gap-3'>
-          {profile.approvalStatus === 'approved' && (
-            <Link
-              to='/delivery'
-              className='inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'
-            >
-              Open delivery panel
-            </Link>
-          )}
-          {profile.approvalStatus === 'rejected' && (
-            <button
-              type='button'
-              onClick={startReapply}
-              className='inline-flex min-h-11 items-center border border-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ink hover:text-ivory'
-            >
-              Edit and apply again
-            </button>
-          )}
-        </div>
-      </section>
+        <ApplyMetaGrid
+          items={[
+            { label: 'Name', value: profile.fullName },
+            { label: 'Phone', value: profile.phone },
+            { label: 'Email', value: profile.email },
+            { label: 'City', value: profile.city },
+            {
+              label: 'Vehicle',
+              value: `${profile.vehicleType}${
+                profile.vehicleNumber ? ` · ${profile.vehicleNumber}` : ''
+              }`
+            },
+            { label: 'Submitted', value: formatDate(profile.createdAt) }
+          ]}
+        />
+      </ApplyStatusCard>
     )
   }
 
@@ -317,9 +342,9 @@ const DeliveryApplication = () => {
   return (
     <>
       {reapplying && (
-        <div className='mb-4 flex flex-wrap items-start justify-between gap-4 rounded-xl border border-bad/30 bg-bad/5 p-4 sm:p-5'>
+        <div className='mb-5 flex flex-wrap items-start justify-between gap-4 border border-bad/30 bg-bad/5 px-4 py-4 sm:px-5'>
           <div className='min-w-0'>
-            <h2 className={smallLabelClass}>Please fix this before sending again</h2>
+            <h2 className={smallLabelClass}>Fix these before sending again</h2>
             <p className='mt-2 whitespace-pre-line break-words text-sm leading-relaxed'>
               {profile?.rejectionReason || 'Update your details and submit again.'}
             </p>
@@ -345,8 +370,8 @@ const DeliveryApplication = () => {
         <StepHeading stepNumber={step + 1} title={current.title} text={current.text} />
 
         {step === 0 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
-            <div>
+          <div className='grid gap-5 md:grid-cols-2'>
+            <div className='min-w-0'>
               <FieldLabel htmlFor='delivery-fullName' required>
                 Full name
               </FieldLabel>
@@ -358,28 +383,12 @@ const DeliveryApplication = () => {
                 required
                 minLength={2}
                 maxLength={80}
+                autoComplete='name'
                 className={applyFieldClass}
               />
             </div>
-            <div>
-              <FieldLabel htmlFor='delivery-phone' required>
-                Mobile number
-              </FieldLabel>
-              <input
-                id='delivery-phone'
-                name='phone'
-                type='tel'
-                value={form.phone}
-                onChange={handleChange}
-                required
-                minLength={8}
-                maxLength={20}
-                pattern='[0-9+\-\s()]{8,20}'
-                title='Enter a valid phone number'
-                className={applyFieldClass}
-              />
-            </div>
-            <div className='sm:col-span-2 lg:col-span-1'>
+
+            <div className='min-w-0'>
               <FieldLabel htmlFor='delivery-email' required>
                 Email
               </FieldLabel>
@@ -391,35 +400,39 @@ const DeliveryApplication = () => {
                 readOnly
                 required
                 maxLength={254}
-                className={`${applyFieldClass} cursor-default bg-stone/40 text-ink-soft`}
+                autoComplete='email'
+                className={`${applyFieldClass} cursor-default bg-stone/50 text-ink-soft`}
                 title='Email comes from your login and cannot be changed here'
+              />
+              <p className={applyHintClass}>Locked to your ORLA login.</p>
+            </div>
+
+            <div className='min-w-0 md:col-span-2'>
+              <PhoneField
+                id='delivery-phone'
+                label='Mobile number'
+                name='phone'
+                value={form.phone}
+                required
+                variant='apply'
+                onChange={phone => setForm(current => ({ ...current, phone }))}
               />
             </div>
           </div>
         )}
 
         {step === 1 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
-            <div>
-              <FieldLabel htmlFor='delivery-vehicleType' required>
-                Vehicle type
-              </FieldLabel>
-              <select
-                id='delivery-vehicleType'
-                name='vehicleType'
-                value={form.vehicleType}
-                onChange={handleChange}
-                required
-                className={applyFieldClass}
-              >
-                {VEHICLE_TYPES.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
+          <div className='grid gap-6'>
+            <ChoiceGroup
+              name='vehicleType'
+              label='Vehicle type'
+              required
+              value={form.vehicleType}
+              options={VEHICLE_TYPES}
+              onChange={handleChange}
+            />
+
+            <div className='max-w-md'>
               <FieldLabel htmlFor='delivery-vehicleNumber' required>
                 Vehicle number
               </FieldLabel>
@@ -430,167 +443,61 @@ const DeliveryApplication = () => {
                 onChange={handleChange}
                 required
                 maxLength={32}
+                placeholder='e.g. MH 12 AB 1234'
                 className={applyFieldClass}
               />
-            </div>
-            <div className='sm:col-span-2 lg:col-span-1'>
-              <FieldLabel htmlFor='delivery-city' required>
-                City
-              </FieldLabel>
-              <input
-                id='delivery-city'
-                name='city'
-                value={form.city}
-                onChange={handleChange}
-                required
-                maxLength={100}
-                className={applyFieldClass}
-              />
+              <p className={applyHintClass}>
+                Pick your service city on the next step — we use it to match nearby orders.
+              </p>
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
-            <div className='sm:col-span-2'>
-              <FieldLabel htmlFor='delivery-addressLine1' required>
-                Street address
-              </FieldLabel>
-              <input
-                id='delivery-addressLine1'
-                name='addressLine1'
-                value={form.addressLine1}
-                onChange={handleChange}
-                required
-                maxLength={200}
-                className={applyFieldClass}
-              />
-            </div>
-            <div className='sm:col-span-2'>
-              <FieldLabel htmlFor='delivery-addressLine2'>Address line 2</FieldLabel>
-              <input
-                id='delivery-addressLine2'
-                name='addressLine2'
-                value={form.addressLine2}
-                onChange={handleChange}
-                maxLength={200}
-                placeholder='optional'
-                className={applyFieldClass}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor='delivery-country' required>
-                Country
-              </FieldLabel>
-              <input
-                id='delivery-country'
-                name='country'
-                value={form.country}
-                onChange={handleChange}
-                required
-                minLength={2}
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor='delivery-state' required>
-                State / region
-              </FieldLabel>
-              <input
-                id='delivery-state'
-                name='state'
-                value={form.state}
-                onChange={handleChange}
-                required
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor='delivery-postalCode' required>
-                Postal code
-              </FieldLabel>
-              <input
-                id='delivery-postalCode'
-                name='postalCode'
-                value={form.postalCode}
-                onChange={handleChange}
-                required
-                maxLength={20}
-                className={applyFieldClass}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor='delivery-city-address' required>
-                City
-              </FieldLabel>
-              <input
-                id='delivery-city-address'
-                name='city'
-                value={form.city}
-                onChange={handleChange}
-                required
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-          </div>
+          <LocationFields
+            idPrefix='delivery'
+            variant='apply'
+            country={form.country}
+            state={form.state}
+            city={form.city}
+            area={form.addressLine2}
+            society={form.addressLine1}
+            postalCode={form.postalCode}
+            required
+            postalRequired
+            postalMinLength={3}
+            postalMaxLength={20}
+            onChange={patch => setForm(current => ({ ...current, ...patch }))}
+          />
         )}
 
         {step === 3 && (
-          <>
-            <dl className='grid gap-3 text-sm sm:grid-cols-2'>
-              {[
-                {
-                  title: 'Contact',
-                  target: 0,
-                  lines: (
-                    <>
-                      <b className='block text-base font-semibold'>{form.fullName}</b>
-                      <span className='mt-1 block text-ink-soft'>{form.phone}</span>
-                      <span className='mt-1 block break-all text-ink-soft'>{form.email}</span>
-                    </>
-                  )
-                },
-                {
-                  title: 'Vehicle',
-                  target: 1,
-                  lines: (
-                    <span className='block capitalize leading-relaxed'>
-                      {form.vehicleType}
-                      {form.vehicleNumber ? ` · ${form.vehicleNumber}` : ''}
-                      {form.city ? ` · ${form.city}` : ''}
-                    </span>
-                  )
-                },
-                {
-                  title: 'Address',
-                  target: 2,
-                  lines: <span className='block leading-relaxed'>{addressText}</span>
-                }
-              ].map(card => (
-                <div
-                  key={card.title}
-                  className={`border border-line bg-ivory/60 p-5 ${card.title === 'Address' ? 'sm:col-span-2' : ''}`}
-                >
-                  <dt className='mb-3 flex items-center justify-between gap-3 border-b border-line pb-3'>
-                    <span className={smallLabelClass}>{card.title}</span>
-                    <button
-                      type='button'
-                      onClick={() => goToStep(card.target)}
-                      className='text-xs font-semibold underline underline-offset-4 hover:text-clay'
-                    >
-                      Edit
-                    </button>
-                  </dt>
-                  <dd className='min-w-0'>{card.lines}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className='grid gap-5'>
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <ReviewCard title='Contact' onEdit={() => goToStep(0)}>
+                <p className='text-base font-semibold'>{form.fullName}</p>
+                <p className='mt-1 text-ink-soft'>{form.phone}</p>
+                <p className='mt-1 break-all text-ink-soft'>{form.email}</p>
+              </ReviewCard>
+
+              <ReviewCard title='Vehicle' onEdit={() => goToStep(1)}>
+                <p className='capitalize leading-relaxed'>
+                  {form.vehicleType}
+                  {form.vehicleNumber ? ` · ${form.vehicleNumber}` : ''}
+                </p>
+              </ReviewCard>
+
+              <ReviewCard
+                title='Address'
+                onEdit={() => goToStep(2)}
+                className='sm:col-span-2'
+              >
+                <p className='leading-relaxed'>{addressText}</p>
+              </ReviewCard>
+            </div>
 
             <div>
-              <FieldLabel htmlFor='delivery-notes'>Notes</FieldLabel>
+              <FieldLabel htmlFor='delivery-notes'>Notes (optional)</FieldLabel>
               <textarea
                 id='delivery-notes'
                 name='notes'
@@ -598,12 +505,12 @@ const DeliveryApplication = () => {
                 value={form.notes}
                 onChange={handleChange}
                 maxLength={1000}
-                placeholder='optional'
-                className={`${applyFieldClass} min-h-[96px] resize-y`}
+                placeholder='Availability, preferred zones, anything we should know…'
+                className={applyTextareaClass}
               />
             </div>
 
-            <label className='flex cursor-pointer items-start gap-3 rounded-lg border border-line p-4 text-sm leading-relaxed has-[:checked]:border-clay has-[:checked]:bg-clay/5'>
+            <label className='flex cursor-pointer items-start gap-3 border border-line bg-ivory/40 p-4 text-sm leading-relaxed has-[:checked]:border-clay has-[:checked]:bg-clay/5'>
               <input
                 type='checkbox'
                 checked={confirmed}
@@ -613,13 +520,17 @@ const DeliveryApplication = () => {
               />
               <span>
                 I confirm these details are correct and I have read the{' '}
-                <Link to='/terms' target='_blank' className='font-semibold underline underline-offset-4 hover:text-clay'>
+                <Link
+                  to='/terms'
+                  target='_blank'
+                  className='font-semibold underline underline-offset-4 hover:text-clay'
+                >
                   Terms of service
                 </Link>
                 .
               </span>
             </label>
-          </>
+          </div>
         )}
       </ApplyWizard>
     </>

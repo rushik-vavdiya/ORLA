@@ -1,4 +1,6 @@
 import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
 import { requestLogger } from "./config/logger.js";
 import { apiLimiter, corsMiddleware, helmetMiddleware } from "./config/security.js";
@@ -9,6 +11,11 @@ import { errorMiddleware } from "./middlewares/error.middleware.js";
 import v1Router from "./routes/v1.routes.js";
 
 const app = express();
+const serverDir = path.dirname(fileURLToPath(import.meta.url));
+const flagIconsDir = path.resolve(
+  serverDir,
+  "../node_modules/flag-icons/flags/4x3"
+);
 
 // 1. Log every request and attach requestId
 app.use(requestLogger);
@@ -35,6 +42,16 @@ app.use(corsMiddleware);
 app.use(apiLimiter);
 app.use(compressMiddleware);
 app.use(clearCacheOnWrite);
+
+// Country flag SVGs: /flags/in.svg → flag-icons 4x3
+app.use(
+  "/flags",
+  express.static(flagIconsDir, {
+    maxAge: "30d",
+    immutable: true,
+    fallthrough: true,
+  })
+);
 
 // 4. Health check (no /api prefix)
 app.get("/health", (req, res) => {

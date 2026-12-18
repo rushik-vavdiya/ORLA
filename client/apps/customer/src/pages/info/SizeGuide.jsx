@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { FiInfo } from 'react-icons/fi'
 import InfoPage, { Accent, Eyebrow } from '../../layouts/InfoPage.jsx'
 import Container from '../../components/common/Container.jsx'
 import Reveal from '../../components/common/Reveal.jsx'
+import { HelpFooter, HelpNav } from '../../components/info/HelpPages.jsx'
 
 // General body measurements in centimetres, as [from, to]. Inches are worked out from these.
 const charts = {
@@ -51,10 +52,24 @@ const formatRange = ([from, to], unit) => {
   return `${convert(from)}–${convert(to)}`
 }
 
-const toggleClass = active =>
-  `min-h-11 shrink-0 border px-5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
-    active ? 'border-ink bg-ink text-ivory' : 'border-line bg-white text-ink-soft hover:border-clay hover:text-clay'
-  }`
+// A row of pill buttons where one is picked
+const Segmented = ({ label, options, value, onChange }) => (
+  <div role='group' aria-label={label} className='inline-flex rounded-full border border-line bg-ivory/60 p-1'>
+    {options.map(option => (
+      <button
+        key={option}
+        type='button'
+        aria-pressed={value === option}
+        onClick={() => onChange(option)}
+        className={`min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors sm:px-4 ${
+          value === option ? 'bg-ink text-ivory shadow-sm' : 'text-ink-soft hover:text-ink'
+        }`}
+      >
+        {option}
+      </button>
+    ))}
+  </div>
+)
 
 const SizeGuide = () => {
   const [category, setCategory] = useState('Women')
@@ -68,82 +83,99 @@ const SizeGuide = () => {
       title='Size guide'
       intro='Sizing can differ between independent labels. Use each product page as the best guide for that piece.'
     >
-      <Container className='py-14 sm:py-24'>
-        <Reveal as='section'>
-          <Eyebrow>Size chart</Eyebrow>
-          <h2 className='font-display text-[clamp(30px,4.2vw,52px)] font-semibold leading-[1.02] tracking-[-0.045em]'>
-            Find your <Accent>size.</Accent>
-          </h2>
+      <HelpNav />
 
-          <div className='mt-8 flex flex-wrap items-center justify-between gap-4'>
-            <div className='flex flex-wrap gap-2' role='group' aria-label='Choose a size chart'>
-              {Object.keys(charts).map(name => (
-                <button key={name} type='button' aria-pressed={category === name} onClick={() => setCategory(name)} className={toggleClass(category === name)}>
-                  {name}
-                </button>
-              ))}
+      <section className='bg-ivory'>
+        <Container className='py-12 sm:py-16'>
+          <Reveal as='div'>
+            <div className='flex flex-wrap items-end justify-between gap-4'>
+              <div>
+                <Eyebrow>Size chart</Eyebrow>
+                <h2 className='font-display text-[clamp(30px,4vw,48px)] font-semibold leading-[1.04] tracking-[-0.045em]'>
+                  Find your <Accent>size.</Accent>
+                </h2>
+              </div>
+              <p className='max-w-[40ch] text-sm leading-7 text-ink-soft'>
+                Body measurements, not garment measurements. Pick a chart and a unit.
+              </p>
             </div>
-            <div className='flex' role='group' aria-label='Choose a unit'>
-              {['cm', 'in'].map(name => (
-                <button key={name} type='button' aria-pressed={unit === name} onClick={() => setUnit(name)} className={toggleClass(unit === name)}>
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          <div className='table-wrap mt-6 overflow-x-auto border border-line bg-white'>
-            <table className='stack-table w-full min-w-[520px] border-collapse text-center text-sm tabular-nums'>
-              <caption className='sr-only'>{category} size chart, body measurements in {unit === 'cm' ? 'centimetres' : 'inches'}</caption>
-              <thead className='bg-ink text-ivory'>
-                <tr>
-                  {chart.columns.map(column => (
-                    <th key={column} scope='col' className='px-4 py-4 text-[10px] font-semibold uppercase tracking-[0.16em]'>{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {chart.rows.map(([size, ...values]) => (
-                  <tr key={size} className='border-t border-line transition-colors even:bg-ivory/60 hover:bg-stone/60'>
-                    <th scope='row' className='px-4 py-4 font-display text-lg font-semibold'>{size}</th>
-                    {values.map((value, index) => (
-                      <td key={chart.columns[index + 1]} data-label={chart.columns[index + 1]} className='whitespace-nowrap px-4 py-4 text-ink-soft'>
-                        {Array.isArray(value) ? formatRange(value, unit) : value}
-                      </td>
+            <div className='mt-8 overflow-hidden rounded-2xl border border-line bg-white'>
+              <div className='flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6'>
+                <Segmented label='Choose a size chart' options={Object.keys(charts)} value={category} onChange={setCategory} />
+                <Segmented label='Choose a unit' options={['cm', 'in']} value={unit} onChange={setUnit} />
+              </div>
+
+              <div className='table-wrap overflow-x-auto'>
+                <table className='stack-table w-full min-w-[520px] border-collapse text-center text-sm tabular-nums'>
+                  <caption className='sr-only'>{category} size chart, body measurements in {unit === 'cm' ? 'centimetres' : 'inches'}</caption>
+                  <thead className='bg-ivory/70'>
+                    <tr>
+                      {chart.columns.map((column, index) => (
+                        <th
+                          key={column}
+                          scope='col'
+                          className={`px-4 py-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft ${index === 0 ? 'text-left sm:pl-6' : ''}`}
+                        >
+                          {column}
+                          {index > 0 && Array.isArray(chart.rows[0][index]) && (
+                            <span className='ml-1 font-normal normal-case tracking-normal text-ink-soft/70'>({unit})</span>
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chart.rows.map(([size, ...values]) => (
+                      <tr key={size} className='border-t border-line transition-colors hover:bg-clay/[0.04]'>
+                        <th scope='row' className='px-4 py-4 text-left sm:pl-6'>
+                          <span className='inline-grid min-w-10 place-items-center rounded-full bg-ink px-2.5 py-1 font-display text-sm font-semibold text-ivory'>
+                            {size}
+                          </span>
+                        </th>
+                        {values.map((value, index) => (
+                          <td key={chart.columns[index + 1]} data-label={chart.columns[index + 1]} className='whitespace-nowrap px-4 py-4 text-ink'>
+                            {Array.isArray(value) ? formatRange(value, unit) : value}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className='mt-4 text-[13px] leading-6 text-ink-soft'>
-            This is a general guide to body measurements. Each label cuts differently, so check the fit notes on the product page.
-          </p>
-        </Reveal>
+                  </tbody>
+                </table>
+              </div>
 
-        <section className='mt-16 sm:mt-24'>
+              <p className='flex items-start gap-2.5 border-t border-line bg-ivory/40 px-4 py-3.5 text-[13px] leading-6 text-ink-soft sm:px-6'>
+                <FiInfo aria-hidden='true' className='mt-1 size-4 shrink-0 text-clay' />
+                This is a general guide to body measurements. Each label cuts differently, so check the fit notes on the product page.
+              </p>
+            </div>
+          </Reveal>
+        </Container>
+      </section>
+
+      <section aria-labelledby='measure-heading' className='border-t border-line bg-ivory'>
+        <Container className='py-12 sm:py-16'>
           <Reveal>
             <Eyebrow>How to measure</Eyebrow>
-            <h2 className='font-display text-[clamp(26px,3.4vw,40px)] font-semibold tracking-[-0.04em]'>
+            <h2 id='measure-heading' className='font-display text-[clamp(26px,3.4vw,40px)] font-semibold tracking-[-0.04em]'>
               Use a soft tape, <Accent>kept level.</Accent>
             </h2>
           </Reveal>
           <ol className='mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             {measurements.map((item, index) => (
-              <Reveal as='li' key={item.title} delay={index * 100} className='border border-line bg-white p-6'>
-                <span className='font-editorial text-4xl italic leading-none text-clay'>{String(index + 1).padStart(2, '0')}</span>
+              <Reveal as='li' key={item.title} delay={index * 100} className='rounded-2xl border border-line bg-white p-6'>
+                <span className='grid size-11 place-items-center rounded-full bg-clay/10 font-editorial text-xl italic text-clay'>
+                  {index + 1}
+                </span>
                 <h3 className='mt-5 font-display text-xl font-semibold tracking-[-0.02em]'>{item.title}</h3>
                 <p className='mt-2 text-sm leading-6 text-ink-soft'>{item.text}</p>
               </Reveal>
             ))}
           </ol>
-        </section>
+        </Container>
+      </section>
 
-        <Reveal className='mt-12 flex flex-wrap gap-4'>
-          <Link to='/faq' className='inline-flex min-h-12 items-center border border-ink px-7 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors hover:bg-ink hover:text-ivory'>Read the FAQs →</Link>
-          <Link to='/contact' className='inline-flex min-h-12 items-center bg-ink px-7 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:bg-clay'>Contact ORLA →</Link>
-        </Reveal>
-      </Container>
+      <HelpFooter current='/size-guide' />
     </InfoPage>
   )
 }

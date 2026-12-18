@@ -8,12 +8,19 @@ import {
   FiXCircle
 } from 'react-icons/fi'
 import {
+  ApplyMetaGrid,
+  ApplyStatusCard,
   ApplyWizard,
+  ChoiceGroup,
   FieldLabel,
+  ReviewCard,
   StepHeading,
   applyFieldClass,
-  applyHintClass
+  applyHintClass,
+  applyTextareaClass
 } from './ApplyWizard.jsx'
+import PhoneField from '@shared/components/forms/PhoneField.jsx'
+import LocationFields from '@shared/components/forms/LocationFields.jsx'
 import {
   applyForSellerThunk,
   getMySellerProfileThunk
@@ -22,16 +29,36 @@ import { getAddressesThunk } from '@shared/redux/thunks/address.thunk.js'
 import { formatDate } from '@shared/utils/format.js'
 
 const STEPS = [
-  { label: 'Contact', title: 'Your contact', text: 'Filled from your login — edit if needed.' },
-  { label: 'Store', title: 'Your store', text: 'The name customers will see on ORLA.' },
-  { label: 'Address', title: 'Store address', text: 'Where you work from or ship from.' },
-  { label: 'Review', title: 'Review & submit', text: 'Check everything, then send your application.' }
+  {
+    label: 'Contact',
+    short: 'Who you are',
+    title: 'Your contact',
+    text: 'We prefilled this from your login — edit anything that needs updating.'
+  },
+  {
+    label: 'Store',
+    short: 'Brand details',
+    title: 'Your store',
+    text: 'The name, link, and story customers will see on ORLA.'
+  },
+  {
+    label: 'Address',
+    short: 'Ship from',
+    title: 'Store address',
+    text: 'Where you work from or ship from — used for fulfilment context.'
+  },
+  {
+    label: 'Review',
+    short: 'Submit',
+    title: 'Review & submit',
+    text: 'Check everything once, then send your application to our team.'
+  }
 ]
 
 const SELLER_TYPES = [
-  { value: 'individual', label: 'Individual' },
-  { value: 'boutique', label: 'Boutique' },
-  { value: 'brand', label: 'Brand' }
+  { value: 'individual', label: 'Individual', hint: 'Selling as yourself' },
+  { value: 'boutique', label: 'Boutique', hint: 'Small curated shop' },
+  { value: 'brand', label: 'Brand', hint: 'Established label' }
 ]
 
 const emptyForm = {
@@ -234,10 +261,14 @@ const SellerApplication = () => {
 
   if (!checked) {
     return (
-      <div className='animate-pulse rounded-xl border border-line bg-white p-7' aria-hidden='true'>
-        <div className='h-4 w-1/3 bg-stone/60' />
-        <div className='mt-5 h-3 w-2/3 bg-stone/60' />
-        <div className='mt-3 h-3 w-1/2 bg-stone/60' />
+      <div className='animate-pulse border border-line bg-white p-8' aria-hidden='true'>
+        <div className='h-3 w-28 bg-stone/70' />
+        <div className='mt-5 h-8 w-2/3 bg-stone/60' />
+        <div className='mt-4 h-3 w-1/2 bg-stone/50' />
+        <div className='mt-10 grid gap-3 sm:grid-cols-2'>
+          <div className='h-20 bg-stone/40' />
+          <div className='h-20 bg-stone/40' />
+        </div>
       </div>
     )
   }
@@ -247,38 +278,40 @@ const SellerApplication = () => {
     const Icon = info.icon
 
     return (
-      <div className='rounded-xl border border-line bg-white p-5 sm:p-8'>
-        <div className='flex items-start gap-4'>
-          <span className={`grid size-12 shrink-0 place-items-center rounded-full ${info.color}`}>
-            <Icon aria-hidden='true' className='size-6' />
-          </span>
-          <div>
-            <h2 className='text-lg font-semibold'>{info.title}</h2>
-            <p className='mt-1 text-sm leading-relaxed text-ink-soft'>{info.text}</p>
-          </div>
-        </div>
-
+      <ApplyStatusCard
+        icon={Icon}
+        toneClass={info.color}
+        title={info.title}
+        text={info.text}
+        actions={
+          profile.approvalStatus === 'rejected' && user?.role === 'customer' ? (
+            <button
+              type='button'
+              onClick={startReapply}
+              className='inline-flex min-h-12 items-center bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
+            >
+              Edit and apply again
+            </button>
+          ) : null
+        }
+      >
         {profile.approvalStatus === 'rejected' && (
-          <div className='mt-6 border border-bad/30 bg-bad/5 p-4 sm:p-5'>
+          <div className='mb-6 border border-bad/30 bg-bad/5 px-4 py-4'>
             <h3 className={smallLabelClass}>Reason for rejection</h3>
             <p className='mt-2 whitespace-pre-line break-words text-sm leading-relaxed'>
               {profile.rejectionReason || 'No reason was recorded for this application.'}
             </p>
             {profile.reviewedAt && (
-              <p className='mt-3 text-xs text-ink-soft'>Reviewed on {formatDate(profile.reviewedAt)}</p>
-            )}
-            {user?.role === 'customer' && (
-              <button
-                type='button'
-                onClick={startReapply}
-                className='mt-4 min-h-12 bg-ink px-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-clay'
-              >
-                Edit and apply again
-              </button>
+              <p className='mt-3 text-xs text-ink-soft'>
+                Reviewed on {formatDate(profile.reviewedAt)}
+              </p>
             )}
             <p className='mt-4 border-t border-bad/20 pt-4 text-sm text-ink-soft'>
-              Questions about this decision?{' '}
-              <Link to='/contact' className='font-semibold text-ink underline underline-offset-4 hover:text-clay'>
+              Questions?{' '}
+              <Link
+                to='/contact'
+                className='font-semibold text-ink underline underline-offset-4 hover:text-clay'
+              >
                 Contact us
               </Link>
               .
@@ -286,45 +319,29 @@ const SellerApplication = () => {
           </div>
         )}
 
-        <dl className='mt-6 grid gap-5 border-t border-line pt-6 text-sm sm:grid-cols-2'>
-          <div>
-            <dt className={smallLabelClass}>Contact name</dt>
-            <dd className='mt-1 font-medium'>{profile.contactName || '—'}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Mobile</dt>
-            <dd className='mt-1 font-medium'>{profile.contactPhone || '—'}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Email</dt>
-            <dd className='mt-1 font-medium'>{profile.contactEmail || '—'}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Store name</dt>
-            <dd className='mt-1 font-medium'>{profile.storeName}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Store link</dt>
-            <dd className='mt-1 font-medium'>/{profile.storeSlug}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Seller type</dt>
-            <dd className='mt-1 font-medium capitalize'>{profile.sellerType || 'Seller'}</dd>
-          </div>
-          <div>
-            <dt className={smallLabelClass}>Applied on</dt>
-            <dd className='mt-1 font-medium'>{formatDate(profile.createdAt)}</dd>
-          </div>
-        </dl>
-      </div>
+        <ApplyMetaGrid
+          items={[
+            { label: 'Contact name', value: profile.contactName },
+            { label: 'Mobile', value: profile.contactPhone },
+            { label: 'Email', value: profile.contactEmail },
+            { label: 'Store name', value: profile.storeName },
+            { label: 'Store link', value: `/${profile.storeSlug}` },
+            { label: 'Seller type', value: profile.sellerType || 'Seller' },
+            { label: 'Applied on', value: formatDate(profile.createdAt) }
+          ]}
+        />
+      </ApplyStatusCard>
     )
   }
 
   if (user?.role !== 'customer') {
     return (
-      <p className='rounded-xl border border-line bg-white p-5 text-sm text-ink-soft sm:p-8'>
-        Your account type cannot apply to become a seller.
-      </p>
+      <ApplyStatusCard
+        icon={FiSlash}
+        toneClass='bg-stone text-ink-soft'
+        title='Not available'
+        text='Your account type cannot apply to become a seller.'
+      />
     )
   }
 
@@ -344,9 +361,9 @@ const SellerApplication = () => {
   return (
     <>
       {reapplying && (
-        <div className='mb-4 flex flex-wrap items-start justify-between gap-4 rounded-xl border border-bad/30 bg-bad/5 p-4 sm:p-5'>
+        <div className='mb-5 flex flex-wrap items-start justify-between gap-4 border border-bad/30 bg-bad/5 px-4 py-4 sm:px-5'>
           <div className='min-w-0'>
-            <h2 className={smallLabelClass}>Please fix this before sending again</h2>
+            <h2 className={smallLabelClass}>Fix these before sending again</h2>
             <p className='mt-2 whitespace-pre-line break-words text-sm leading-relaxed'>
               {profile.rejectionReason || 'No reason was recorded for this application.'}
             </p>
@@ -372,8 +389,8 @@ const SellerApplication = () => {
         <StepHeading stepNumber={step + 1} title={current.title} text={current.text} />
 
         {step === 0 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3'>
-            <div>
+          <div className='grid gap-5 md:grid-cols-2'>
+            <div className='min-w-0'>
               <FieldLabel htmlFor='seller-contact-name' required>
                 Full name
               </FieldLabel>
@@ -385,28 +402,12 @@ const SellerApplication = () => {
                 required
                 minLength={2}
                 maxLength={80}
+                autoComplete='name'
                 className={applyFieldClass}
               />
             </div>
-            <div>
-              <FieldLabel htmlFor='seller-contact-phone' required>
-                Mobile number
-              </FieldLabel>
-              <input
-                id='seller-contact-phone'
-                name='contactPhone'
-                type='tel'
-                value={form.contactPhone}
-                onChange={handleChange}
-                required
-                minLength={8}
-                maxLength={20}
-                pattern='[0-9+\-\s()]{8,20}'
-                title='Enter a valid phone number'
-                className={applyFieldClass}
-              />
-            </div>
-            <div className='sm:col-span-2 lg:col-span-1'>
+
+            <div className='min-w-0'>
               <FieldLabel htmlFor='seller-contact-email' required>
                 Email
               </FieldLabel>
@@ -418,73 +419,83 @@ const SellerApplication = () => {
                 readOnly
                 required
                 maxLength={254}
-                className={`${applyFieldClass} cursor-default bg-stone/40 text-ink-soft`}
+                autoComplete='email'
+                className={`${applyFieldClass} cursor-default bg-stone/50 text-ink-soft`}
                 title='Email comes from your login and cannot be changed here'
+              />
+              <p className={applyHintClass}>Locked to your ORLA login.</p>
+            </div>
+
+            <div className='min-w-0 md:col-span-2'>
+              <PhoneField
+                id='seller-contact-phone'
+                label='Mobile number'
+                name='contactPhone'
+                value={form.contactPhone}
+                required
+                variant='apply'
+                onChange={contactPhone =>
+                  setForm(current => ({ ...current, contactPhone }))
+                }
               />
             </div>
           </div>
         )}
 
         {step === 1 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
-            <div className='lg:col-span-2'>
-              <FieldLabel htmlFor='seller-name' required>
-                Store name
-              </FieldLabel>
-              <input
-                id='seller-name'
-                name='storeName'
-                value={form.storeName}
-                onChange={handleChange}
-                required
-                minLength={2}
-                maxLength={100}
-                className={applyFieldClass}
-              />
+          <div className='grid gap-6'>
+            <div className='grid gap-5 md:grid-cols-2'>
+              <div className='min-w-0'>
+                <FieldLabel htmlFor='seller-name' required>
+                  Store name
+                </FieldLabel>
+                <input
+                  id='seller-name'
+                  name='storeName'
+                  value={form.storeName}
+                  onChange={handleChange}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  className={applyFieldClass}
+                />
+              </div>
+
+              <div className='min-w-0'>
+                <FieldLabel htmlFor='seller-slug' required>
+                  Store link
+                </FieldLabel>
+                <input
+                  id='seller-slug'
+                  name='storeSlug'
+                  value={form.storeSlug}
+                  onChange={handleChange}
+                  required
+                  pattern='[a-z0-9]+(-[a-z0-9]+)*'
+                  title='Lowercase letters, numbers and hyphens only'
+                  aria-describedby='seller-slug-preview'
+                  className={applyFieldClass}
+                />
+                <p id='seller-slug-preview' className={`${applyHintClass} truncate`}>
+                  orla.app/sellers/
+                  <span className='font-semibold text-ink'>
+                    {form.storeSlug || 'your-store'}
+                  </span>
+                </p>
+              </div>
             </div>
+
+            <ChoiceGroup
+              name='sellerType'
+              label='Seller type'
+              required
+              value={form.sellerType}
+              options={SELLER_TYPES}
+              onChange={handleChange}
+            />
 
             <div>
-              <FieldLabel htmlFor='seller-slug' required>
-                Store link
-              </FieldLabel>
-              <input
-                id='seller-slug'
-                name='storeSlug'
-                value={form.storeSlug}
-                onChange={handleChange}
-                required
-                pattern='[a-z0-9]+(-[a-z0-9]+)*'
-                title='Lowercase letters, numbers and hyphens only'
-                aria-describedby='seller-slug-preview'
-                className={applyFieldClass}
-              />
-              <p id='seller-slug-preview' className={`${applyHintClass} truncate`}>
-                /sellers/<span className='font-semibold text-ink'>{form.storeSlug || 'your-store'}</span>
-              </p>
-            </div>
-
-            <div>
-              <FieldLabel htmlFor='seller-type' required>
-                Seller type
-              </FieldLabel>
-              <select
-                id='seller-type'
-                name='sellerType'
-                value={form.sellerType}
-                onChange={handleChange}
-                required
-                className={applyFieldClass}
-              >
-                {SELLER_TYPES.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className='sm:col-span-2 lg:col-span-4'>
-              <div className='mb-1.5 flex items-baseline justify-between gap-3'>
+              <div className='mb-2 flex items-baseline justify-between gap-3'>
                 <FieldLabel htmlFor='seller-description' required>
                   About your store
                 </FieldLabel>
@@ -500,164 +511,62 @@ const SellerApplication = () => {
                 required
                 minLength={10}
                 maxLength={1000}
-                rows={4}
+                rows={5}
                 placeholder='What do you sell, and what makes it yours?'
-                className={`${applyFieldClass} min-h-[120px] resize-y`}
+                className={applyTextareaClass}
               />
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-4'>
-            <div className='sm:col-span-2'>
-              <FieldLabel htmlFor='seller-line1' required>
-                Street address
-              </FieldLabel>
-              <input
-                id='seller-line1'
-                name='addressLine1'
-                value={form.addressLine1}
-                onChange={handleChange}
-                required
-                maxLength={200}
-                className={applyFieldClass}
-              />
-            </div>
-
-            <div className='sm:col-span-2'>
-              <FieldLabel htmlFor='seller-line2'>Address line 2</FieldLabel>
-              <input
-                id='seller-line2'
-                name='addressLine2'
-                value={form.addressLine2}
-                onChange={handleChange}
-                maxLength={200}
-                placeholder='optional'
-                className={applyFieldClass}
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor='seller-country' required>
-                Country
-              </FieldLabel>
-              <input
-                id='seller-country'
-                name='country'
-                value={form.country}
-                onChange={handleChange}
-                required
-                minLength={2}
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor='seller-state' required>
-                State / region
-              </FieldLabel>
-              <input
-                id='seller-state'
-                name='state'
-                value={form.state}
-                onChange={handleChange}
-                required
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor='seller-city' required>
-                City
-              </FieldLabel>
-              <input
-                id='seller-city'
-                name='city'
-                value={form.city}
-                onChange={handleChange}
-                required
-                maxLength={100}
-                className={applyFieldClass}
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor='seller-postal' required>
-                Postal code
-              </FieldLabel>
-              <input
-                id='seller-postal'
-                name='postalCode'
-                value={form.postalCode}
-                onChange={handleChange}
-                required
-                maxLength={20}
-                className={applyFieldClass}
-              />
-            </div>
-          </div>
+          <LocationFields
+            idPrefix='seller'
+            variant='apply'
+            country={form.country}
+            state={form.state}
+            city={form.city}
+            area={form.addressLine2}
+            society={form.addressLine1}
+            postalCode={form.postalCode}
+            required
+            postalRequired
+            postalMinLength={3}
+            postalMaxLength={20}
+            onChange={patch => setForm(current => ({ ...current, ...patch }))}
+          />
         )}
 
         {step === 3 && (
-          <>
-            <dl className='grid gap-3 text-sm sm:grid-cols-2'>
-              {[
-                {
-                  title: 'Contact',
-                  target: 0,
-                  lines: (
-                    <>
-                      <b className='block text-base font-semibold'>{form.contactName}</b>
-                      <span className='mt-1 block text-ink-soft'>{form.contactPhone}</span>
-                      <span className='mt-1 block break-all text-ink-soft'>{form.contactEmail}</span>
-                    </>
-                  )
-                },
-                {
-                  title: 'Store',
-                  target: 1,
-                  lines: (
-                    <>
-                      <b className='block text-base font-semibold'>{form.storeName}</b>
-                      <span className='mt-1 block break-all text-ink-soft'>/sellers/{form.storeSlug}</span>
-                      <span className='mt-2 inline-block border border-line bg-white px-2.5 py-1 text-xs font-medium capitalize'>
-                        {form.sellerType}
-                      </span>
-                      {form.description && (
-                        <span className='mt-3 block break-words text-ink-soft'>{form.description}</span>
-                      )}
-                    </>
-                  )
-                },
-                {
-                  title: 'Address',
-                  target: 2,
-                  lines: <span className='block leading-relaxed'>{addressText}</span>
-                }
-              ].map(card => (
-                <div
-                  key={card.title}
-                  className={`border border-line bg-ivory/60 p-5 ${card.title === 'Address' ? 'sm:col-span-2' : ''}`}
-                >
-                  <dt className='mb-3 flex items-center justify-between gap-3 border-b border-line pb-3'>
-                    <span className={smallLabelClass}>{card.title}</span>
-                    <button
-                      type='button'
-                      onClick={() => goToStep(card.target)}
-                      className='text-xs font-semibold underline underline-offset-4 hover:text-clay'
-                    >
-                      Edit
-                    </button>
-                  </dt>
-                  <dd className='min-w-0'>{card.lines}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className='grid gap-5'>
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <ReviewCard title='Contact' onEdit={() => goToStep(0)}>
+                <p className='text-base font-semibold'>{form.contactName}</p>
+                <p className='mt-1 text-ink-soft'>{form.contactPhone}</p>
+                <p className='mt-1 break-all text-ink-soft'>{form.contactEmail}</p>
+              </ReviewCard>
 
-            <label className='flex cursor-pointer items-start gap-3 rounded-lg border border-line p-4 text-sm leading-relaxed has-[:checked]:border-clay has-[:checked]:bg-clay/5'>
+              <ReviewCard title='Store' onEdit={() => goToStep(1)}>
+                <p className='text-base font-semibold'>{form.storeName}</p>
+                <p className='mt-1 break-all text-ink-soft'>/sellers/{form.storeSlug}</p>
+                <p className='mt-3 inline-block border border-line bg-white px-2.5 py-1 text-xs font-medium capitalize'>
+                  {form.sellerType}
+                </p>
+                {form.description && (
+                  <p className='mt-3 break-words text-ink-soft'>{form.description}</p>
+                )}
+              </ReviewCard>
+
+              <ReviewCard
+                title='Address'
+                onEdit={() => goToStep(2)}
+                className='sm:col-span-2'
+              >
+                <p className='leading-relaxed'>{addressText}</p>
+              </ReviewCard>
+            </div>
+
+            <label className='flex cursor-pointer items-start gap-3 border border-line bg-ivory/40 p-4 text-sm leading-relaxed has-[:checked]:border-clay has-[:checked]:bg-clay/5'>
               <input
                 type='checkbox'
                 checked={confirmed}
@@ -667,13 +576,17 @@ const SellerApplication = () => {
               />
               <span>
                 I confirm these store details are correct and I have read the{' '}
-                <Link to='/terms' target='_blank' className='font-semibold underline underline-offset-4 hover:text-clay'>
+                <Link
+                  to='/terms'
+                  target='_blank'
+                  className='font-semibold underline underline-offset-4 hover:text-clay'
+                >
                   Terms of service
                 </Link>
                 .
               </span>
             </label>
-          </>
+          </div>
         )}
       </ApplyWizard>
     </>

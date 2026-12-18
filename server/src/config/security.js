@@ -48,7 +48,7 @@ export const apiLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
 
-  skip: (req) => req.path === "/health",
+  skip: (req) => req.path === "/health" || req.path.startsWith("/flags"),
 
   handler: (req, res) => {
     req.log.warn(

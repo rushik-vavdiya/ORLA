@@ -116,7 +116,7 @@ const DeliveryRoute = ({ children }) => {
         <div className='mt-6 flex flex-wrap justify-center gap-3'>
           {(status === 'none' || status === 'rejected') && (
             <Link
-              to='/become-a-delivery-partner'
+              to='/deliver-with-orla#apply'
               className='inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'
             >
               {status === 'rejected' ? 'Apply again' : 'Apply now'}
@@ -124,7 +124,7 @@ const DeliveryRoute = ({ children }) => {
           )}
           {status === 'pending' && (
             <Link
-              to='/become-a-delivery-partner'
+              to='/deliver-with-orla#apply'
               className='inline-flex min-h-11 items-center bg-ink px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-clay'
             >
               View application

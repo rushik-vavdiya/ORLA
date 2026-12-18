@@ -1,11 +1,18 @@
 import { useSelector } from 'react-redux'
 import { FiBell, FiCamera, FiClock, FiList, FiMapPin, FiShield } from 'react-icons/fi'
+import { Bike, Clock3, MapPinned, Navigation, Phone, ScanLine, Smartphone } from 'lucide-react'
 import PartnerLanding from '../../components/info/PartnerLanding.jsx'
+import PartnerApplyGate from '../../components/info/PartnerApplyGate.jsx'
+import DeliveryApplication from '../../components/account/DeliveryApplication.jsx'
 import Button from '../../components/common/Button.jsx'
 import { Accent } from '../../layouts/InfoPage.jsx'
 import { siteImages } from '@shared/assets/cloudImages.js'
 
-const quickPoints = ['Jobs from stores in your own city', 'Take a job only when you are free', 'Scan the parcel label to start and finish']
+const quickPoints = [
+  { icon: MapPinned, text: 'Jobs from stores in your own city' },
+  { icon: Clock3, text: 'Take a job only when you are free' },
+  { icon: ScanLine, text: 'Scan the parcel label to start and finish' }
+]
 
 const benefits = [
   { icon: FiMapPin, title: 'Work close to home', text: 'You only see jobs from stores in your own city, state and country.' },
@@ -18,16 +25,17 @@ const benefits = [
 
 const steps = [
   { title: 'Apply', text: 'Fill in a short form with your contact, city and vehicle details.' },
-  { title: 'Get approved', text: 'Our team reviews your application and tells you the result.' },
+  { title: 'Get reviewed', text: 'Our team checks your details and readiness to deliver in your city.' },
+  { title: 'Approved by ORLA', text: 'Once approved, your delivery panel opens and live jobs become available.' },
   { title: 'Pick a job', text: 'Open your delivery panel and accept a job from your city.' },
   { title: 'Scan and deliver', text: 'Collect the parcel, scan its label and mark it delivered.' }
 ]
 
 const needs = [
-  'A bike, scooter, car or van to carry parcels',
-  'A smartphone with a camera, for scanning labels',
-  'A phone number that customers and sellers can reach',
-  'Good knowledge of the city where you deliver'
+  { icon: Bike, text: 'A bike, scooter, car or van to carry parcels' },
+  { icon: Smartphone, text: 'A smartphone with a camera, for scanning labels' },
+  { icon: Phone, text: 'A phone number that customers and sellers can reach' },
+  { icon: Navigation, text: 'Good knowledge of the city where you deliver' }
 ]
 
 const faqs = [
@@ -38,7 +46,6 @@ const faqs = [
   { question: 'Can I stop delivering?', answer: 'Yes. You only take the jobs you want, so you can pause whenever you like.' }
 ]
 
-// "Apply" for most people, a shortcut to the panel for approved partners
 const applyButton = type => <ApplyButton type={type} />
 
 const ApplyButton = ({ type }) => {
@@ -52,7 +59,7 @@ const ApplyButton = ({ type }) => {
     )
   }
 
-  return <Button link='/become-a-delivery-partner' label='Apply now' type={type} height='h-14' />
+  return <Button link='#apply' label='Apply now' type={type} height='h-14' />
 }
 
 const DeliverWithOrla = () => (
@@ -61,8 +68,11 @@ const DeliverWithOrla = () => (
     eyebrow='Delivery partners'
     title={<>Deliver with <Accent>ORLA.</Accent></>}
     intro='Collect parcels from independent labels in your city and bring them to customers, on your own time.'
-    image={siteImages['camel-blazer']}
-    imageAlt='A model in a camel blazer in a bright studio'
+    image={siteImages['orla-common-pages-banner']}
+    imageAlt='Models in contemporary fashion in a sunlit studio'
+    imagePosition='center top'
+    faqImage={siteImages['camel-blazer']}
+    faqImageAlt='A model in a camel blazer in a bright studio'
     quickPoints={quickPoints}
     benefits={benefits}
     steps={steps}
@@ -70,6 +80,16 @@ const DeliverWithOrla = () => (
     needs={needs}
     faqs={faqs}
     apply={applyButton}
+    applyTitle={<>Start your <Accent>application.</Accent></>}
+    applyIntro='A few short steps. Sign in if needed, then tell us how you deliver — we review every application.'
+    applyForm={
+      <PartnerApplyGate
+        title='Sign in to apply'
+        text='Create an account or sign in, then fill in the delivery partner application on this page.'
+      >
+        <DeliveryApplication />
+      </PartnerApplyGate>
+    }
     ctaTitle={<>Start delivering <Accent>this week.</Accent></>}
     ctaText='The application takes a few minutes. Sign in, fill in the form and our team does the rest.'
   />
