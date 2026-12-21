@@ -157,10 +157,6 @@ const Sellers = () => {
             </h2>
           </div>
           <div className="flex flex-col gap-5 lg:items-end">
-            <p className="max-w-[42ch] text-sm leading-relaxed text-ink-soft">
-              Visit a label’s store to see its latest pieces, and discover
-              independent style all in one place.
-            </p>
             <div className="flex gap-2">
               <button
                 id="seller-slider-prev"
