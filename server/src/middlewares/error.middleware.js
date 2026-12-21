@@ -44,11 +44,13 @@ export const errorMiddleware = (err, req, res, next) => {
   let statusCode = 500;
   let message = "Internal server error";
   let errors = [];
+  let code;
 
   // Step 1: map known error types to status + message
   if (err instanceof ApiError) {
     statusCode = err.statusCode;
     message = err.message;
+    code = err.code;
     errors = getCleanFieldErrors(err.errors);
   } else if (err.name === "MulterError") {
     statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
@@ -112,6 +114,7 @@ export const errorMiddleware = (err, req, res, next) => {
     success: false,
     statusCode,
     message,
+    ...(code ? { code } : {}),
     ...(errors.length > 0 ? { errors } : {}),
     requestId,
   });

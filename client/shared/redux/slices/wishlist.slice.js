@@ -8,8 +8,19 @@ import {
 import {
   loginThunk,
   logoutThunk,
-  refreshThunk
+  refreshThunk,
+  verifyEmailThunk
 } from '../thunks/auth.thunk.js'
+
+// A fresh login (password or email code) starts with an empty wishlist cache
+const resetOnLogin = state => {
+  state.items = []
+  state.error = null
+  state.allWishlists = []
+  state.allWishlistsPagination = null
+  state.allWishlistsLoading = false
+  state.allWishlistsError = null
+}
 
 const initialState = {
   items: [],
@@ -78,14 +89,8 @@ const wishlistSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
-      .addCase(loginThunk.fulfilled, state => {
-        state.items = []
-        state.error = null
-        state.allWishlists = []
-        state.allWishlistsPagination = null
-        state.allWishlistsLoading = false
-        state.allWishlistsError = null
-      })
+      .addCase(loginThunk.fulfilled, resetOnLogin)
+      .addCase(verifyEmailThunk.fulfilled, resetOnLogin)
       .addCase(logoutThunk.fulfilled, state => {
         state.items = []
         state.error = null

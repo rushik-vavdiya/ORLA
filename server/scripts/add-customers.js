@@ -49,6 +49,7 @@ try {
       password: passwordHash,
       role: 'customer',
       status: 'active',
+      isEmailVerified: true, // demo accounts can log in without an email code
       profileImage: { url: null, publicId: null },
       createdAt,
       updatedAt: createdAt,

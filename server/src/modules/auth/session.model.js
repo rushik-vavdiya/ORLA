@@ -1,51 +1,21 @@
-import mongoose from 'mongoose'
+import mongoose from "mongoose";
 
+// One row per logged-in device. Only a hash of the refresh token is stored,
+// so a database leak does not leak working tokens.
 const sessionSchema = new mongoose.Schema(
   {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true
-    },
-
-    refreshTokenHash: {
-      type: String,
-      required: true,
-      unique: true,
-      select: false
-    },
-
-    expiresAt: {
-      type: Date,
-      required: true
-    },
-
-    revokedAt: {
-      type: Date,
-      default: null
-    },
-
-    replacedBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Session',
-      default: null
-    }
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    tokenHash: { type: String, required: true, unique: true },
+    userAgent: { type: String, default: "" },
+    ip: { type: String, default: "" },
+    lastUsedAt: { type: Date, default: Date.now },
+    expiresAt: { type: Date, required: true },
   },
-  {
-    timestamps: true
-  }
-)
+  { timestamps: true }
+);
 
-sessionSchema.index(
-  { expiresAt: 1 },
-  { expireAfterSeconds: 0, name: 'ttl_session_expiry' }
-)
+// MongoDB deletes the session by itself once it expires
+sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-sessionSchema.index(
-  { user: 1, revokedAt: 1 },
-  { name: 'idx_user_active_sessions' }
-)
-
-const Session = mongoose.model('Session', sessionSchema)
-
-export default Session
+export const Session = mongoose.model("Session", sessionSchema);
+export default Session;

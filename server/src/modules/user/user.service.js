@@ -122,46 +122,17 @@ const removeStoredAvatar = async (publicId) => {
  * Optional mongooseSession keeps this inside a transaction (block flow).
  */
 const revokeActiveSessions = async (userId, mongooseSession = null) => {
-  const updateOptions = {};
+  const options = {};
 
   if (mongooseSession) {
-    updateOptions.session = mongooseSession;
+    options.session = mongooseSession;
   }
 
-  await Session.updateMany(
-    { user: userId, revokedAt: null },
-    { $set: { revokedAt: new Date() } },
-    updateOptions
-  );
+  // Auth starter sessions: one row per device, deleted on logout
+  await Session.deleteMany({ user: userId }, options);
 };
 
-/**
- * Creates a new customer with a hashed password.
- * Gets: { name, email, password }
- * Returns: User document
- */
-export const createCustomer = async ({ name, email, password }) => {
-  const normalizedEmail = email.trim().toLowerCase();
-
-  // Step 1: reject duplicate email
-  const existingUser = await User.findByEmail(normalizedEmail);
-
-  if (existingUser) {
-    throw new ApiError(409, "An account with this email already exists");
-  }
-
-  // Step 2: hash password and create
-  const hashedPassword = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
-
-  const user = await User.create({
-    name,
-    email: normalizedEmail,
-    password: hashedPassword,
-    role: "customer",
-  });
-
-  return user;
-};
+// Sign-up moved to POST /auth/register (Auth starter, with email verification)
 
 /** Returns a user by id without the password field. */
 export const getUserById = async (userId) => {
@@ -323,6 +294,7 @@ export const changePassword = async ({
   }
 
   user.password = await bcrypt.hash(newPassword, PASSWORD_SALT_ROUNDS);
+  user.passwordChangedAt = new Date(Date.now() - 1000); // old access tokens stop working
   await user.save();
   await revokeActiveSessions(userId);
 };

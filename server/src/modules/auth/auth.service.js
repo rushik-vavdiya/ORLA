@@ -1,344 +1,217 @@
-import bcrypt from 'bcryptjs'
-import mongoose from 'mongoose'
-import User from '../user/user.model.js'
-import Session from './session.model.js'
-import { ApiError } from '../../utils/ApiError.js'
-import verifyGoogleToken from '../../utils/googleAuth.js'
-import { generateOtp, hashOtp } from '../../utils/Otp.js'
-import { deliverEmail } from '../newsletter/newsletter.service.js'
-import { renderEmail } from '../newsletter/email-template.render.js'
+// Copied from the Auth starter (modules/auth/auth.service.js) and adapted to
+// ORLA's User model: `status` instead of isActive, `profileImage` instead of
+// avatar, and passwords hashed here (ORLA's User model has no pre-save hook).
+import bcrypt from "bcryptjs";
+import { ApiError } from "../../utils/ApiError.js";
+import { sendMail } from "../../config/mailer.js";
+import { uploadToCloudinary } from "../upload/upload.service.js";
+import User from "../user/user.model.js";
+import { Session } from "./session.model.js";
+import { OTP_PURPOSE } from "./otp.model.js";
+import { createOtp, verifyOtp } from "./otp.service.js";
+import { verifyEmailMail, resetPasswordMail } from "./auth.emails.js";
 import {
-  generateAccessToken,
-  generateRefreshToken,
-  hashRefreshToken,
-  getRefreshTokenExpiry
-} from './token.service.js'
+  signAccessToken,
+  createSession,
+  rotateSession,
+  deleteSession,
+  deleteAllSessions,
+  hashToken,
+} from "./token.service.js";
 
-const PASSWORD_SALT_ROUNDS = 12
-const OTP_TTL_MS = 10 * 60 * 1000
-const REFRESH_REUSE_GRACE_MS = 30_000
+const PASSWORD_SALT_ROUNDS = 12;
 
-const createSession = async userId => {
-  const refreshToken = generateRefreshToken()
+const hashPassword = (password) => bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
 
-  const session = await Session.create({
-    user: userId,
-    refreshTokenHash: hashRefreshToken(refreshToken),
-    expiresAt: getRefreshTokenExpiry()
-  })
+const checkPassword = (user, password) =>
+  Boolean(user.password) && bcrypt.compare(password, user.password);
 
-  return { refreshToken, sessionId: session._id }
-}
+// Saves a new password and marks the time, so older access tokens stop working
+const setPassword = async (user, password) => {
+  user.password = await hashPassword(password);
+  user.passwordChangedAt = new Date(Date.now() - 1000);
+};
 
-const formatUserForClient = user => {
-  let avatar = null
+// The user object every ORLA app expects ({ id, name, email, role, avatar, ... })
+export const toClientUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone || null,
+  role: user.role,
+  avatar: user.profileImage?.url || null,
+  isEmailVerified: Boolean(user.isEmailVerified),
+  createdAt: user.createdAt,
+  lastLoginAt: user.lastLoginAt || null,
+});
 
-  if (user.profileImage && user.profileImage.url) {
-    avatar = user.profileImage.url
+// Login result used by login, verify email and refresh
+const issueTokens = async (user, req) => ({
+  user: toClientUser(user),
+  accessToken: signAccessToken(user),
+  refreshToken: await createSession(user._id, req),
+});
+
+const sendVerificationCode = async (user) => {
+  const code = await createOtp(user._id, OTP_PURPOSE.VERIFY_EMAIL);
+  await sendMail({ to: user.email, ...verifyEmailMail(user.name, code) });
+};
+
+// ---------------- Register ----------------
+export const register = async (data, file) => {
+  const taken = await User.findOne({ $or: [{ email: data.email }, { phone: data.phone }] });
+  if (taken) {
+    const field = taken.email === data.email ? "email" : "phone";
+    throw new ApiError(409, `This ${field} is already registered`, {
+      errors: [{ field, message: `This ${field} is already registered` }],
+    });
   }
 
-  return {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    avatar
+  const profileImage = file ? await uploadToCloudinary(file.buffer, "markethub/users") : null;
+
+  const user = await User.create({
+    name: data.name,
+    email: data.email,
+    phone: data.phone,
+    role: data.role,
+    password: await hashPassword(data.password),
+    isEmailVerified: false,
+    ...(profileImage && {
+      profileImage: { url: profileImage.url, publicId: profileImage.publicId },
+    }),
+  });
+
+  await sendVerificationCode(user);
+  return { email: user.email };
+};
+
+// ---------------- Email verification ----------------
+export const resendVerification = async (email) => {
+  const user = await User.findOne({ email });
+  // Same answer whether or not the email exists, so emails cannot be guessed
+  if (!user || user.isEmailVerified) return;
+  await sendVerificationCode(user);
+};
+
+export const verifyEmail = async ({ email, otp }, req) => {
+  const user = await User.findOne({ email });
+  if (!user) throw new ApiError(400, "Code expired. Please request a new one.");
+  if (user.isEmailVerified) throw new ApiError(400, "Email is already verified. Please log in.");
+
+  await verifyOtp(user._id, OTP_PURPOSE.VERIFY_EMAIL, otp);
+
+  user.isEmailVerified = true;
+  user.lastLoginAt = new Date();
+  await user.save({ validateModifiedOnly: true });
+
+  return issueTokens(user, req); // logs the user in straight away
+};
+
+// ---------------- Login / refresh / logout ----------------
+export const login = async ({ email, password }, req) => {
+  const user = await User.findOne({ email }).select("+password");
+  if (!user || !(await checkPassword(user, password))) {
+    throw new ApiError(401, "Invalid email or password");
   }
-}
-
-const issueTokensForUser = async userId => {
-  const user = await User.findById(userId)
-
-  if (!user || user.status !== 'active') {
-    throw new ApiError(401, 'User account is unavailable')
+  if (user.status !== "active") {
+    throw new ApiError(403, "Your account is blocked. Please contact support.", {
+      code: "ACCOUNT_BLOCKED",
+    });
   }
-
-  const accessToken = generateAccessToken(user)
-  const newSession = await createSession(user._id)
-
-  return {
-    accessToken,
-    refreshToken: newSession.refreshToken,
-    user: formatUserForClient(user),
-    sessionId: newSession.sessionId
-  }
-}
-
-const toLoginOrRefreshPayload = tokenBundle => {
-  return {
-    accessToken: tokenBundle.accessToken,
-    refreshToken: tokenBundle.refreshToken,
-    user: tokenBundle.user
-  }
-}
-
-const isWithinReuseGrace = revokedAt => {
-  const millisecondsSinceRevoked = Date.now() - new Date(revokedAt).getTime()
-  return millisecondsSinceRevoked <= REFRESH_REUSE_GRACE_MS
-}
-
-const tryGracePeriodRefresh = async session => {
-  if (!session || !session.revokedAt || !session.replacedBy) {
-    return null
-  }
-
-  if (!isWithinReuseGrace(session.revokedAt)) {
-    return null
-  }
-
-  const tokenBundle = await issueTokensForUser(session.user)
-  return toLoginOrRefreshPayload(tokenBundle)
-}
-
-const revokeAllActiveSessionsForUser = async userId => {
-  await Session.updateMany(
-    { user: userId, revokedAt: null },
-    { $set: { revokedAt: new Date() } }
-  )
-}
-
-const completeLoginForUser = async user => {
-  const accessToken = generateAccessToken(user)
-  const session = await createSession(user._id)
-
-  return {
-    accessToken,
-    refreshToken: session.refreshToken,
-    user: formatUserForClient(user)
-  }
-}
-
-export const loginUser = async ({ email, password }) => {
-  const user = await User.findByEmail(email).select('+password')
-
-  if (!user) {
-    throw new ApiError(401, 'Invalid email or password')
+  if (!user.isEmailVerified) {
+    // Send a fresh code; ignore "please wait" if one was sent a moment ago
+    await sendVerificationCode(user).catch((error) => {
+      if (error.code !== "OTP_COOLDOWN") throw error;
+    });
+    throw new ApiError(403, "Please verify your email. We sent you a code.", {
+      code: "EMAIL_NOT_VERIFIED",
+    });
   }
 
-  if (user.status !== 'active') {
-    throw new ApiError(403, 'Your account is not active')
+  user.lastLoginAt = new Date();
+  await user.save({ validateModifiedOnly: true });
+  return issueTokens(user, req);
+};
+
+export const refresh = async (refreshToken, req) => {
+  if (!refreshToken) throw new ApiError(401, "Please log in", { code: "NO_SESSION" });
+
+  const result = await rotateSession(refreshToken, req);
+  if (!result) throw new ApiError(401, "Session expired. Please log in again.", { code: "NO_SESSION" });
+
+  const user = await User.findById(result.session.user);
+  if (!user || user.status !== "active") {
+    await result.session.deleteOne();
+    throw new ApiError(401, "Session expired. Please log in again.", { code: "NO_SESSION" });
   }
 
-  if (!user.password) {
-    throw new ApiError(401, 'Invalid email or password')
-  }
+  return { user: toClientUser(user), accessToken: signAccessToken(user), refreshToken: result.token };
+};
 
-  const passwordMatches = await bcrypt.compare(password, user.password)
+export const logout = async (refreshToken) => {
+  if (refreshToken) await deleteSession(refreshToken);
+};
 
-  if (!passwordMatches) {
-    throw new ApiError(401, 'Invalid email or password')
-  }
+export const logoutAll = (userId) => deleteAllSessions(userId);
 
-  return completeLoginForUser(user)
-}
-
-const createGoogleUser = async googleProfile => {
-  const emailUser = await User.findByEmail(googleProfile.email)
-
-  if (emailUser) {
-    throw new ApiError(
-      409,
-      'An account with this email already exists. Please sign in with your email and password'
-    )
-  }
-
-  let name = googleProfile.name.trim().slice(0, 80)
-
-  if (!name) {
-    name = googleProfile.email.split('@')[0]
-  }
+// ---------------- Forgot / reset password ----------------
+export const forgotPassword = async (email) => {
+  const user = await User.findOne({ email });
+  if (!user || user.status !== "active") return; // same answer either way
 
   try {
-    const user = await User.create({
-      name,
-      email: googleProfile.email,
-      googleId: googleProfile.googleId
-    })
-
-    return user
+    const code = await createOtp(user._id, OTP_PURPOSE.RESET_PASSWORD);
+    await sendMail({ to: user.email, ...resetPasswordMail(user.name, code) });
   } catch (error) {
-    if (error.code !== 11000) {
-      throw error
-    }
-
-    const user = await User.findOne({ googleId: googleProfile.googleId })
-
-    if (!user) {
-      throw new ApiError(409, 'An account with this email already exists')
-    }
-
-    return user
+    if (error.code !== "OTP_COOLDOWN") throw error;
   }
-}
+};
 
-export const googleLoginUser = async ({ credential }) => {
-  const googleProfile = await verifyGoogleToken(credential)
+export const resetPassword = async ({ email, otp, password }) => {
+  const user = await User.findOne({ email });
+  if (!user) throw new ApiError(400, "Code expired. Please request a new one.");
 
-  let user = await User.findOne({ googleId: googleProfile.googleId })
+  await verifyOtp(user._id, OTP_PURPOSE.RESET_PASSWORD, otp);
 
-  if (!user) {
-    user = await createGoogleUser(googleProfile)
+  await setPassword(user, password);
+  user.isEmailVerified = true; // the code proved they own the inbox
+  await user.save({ validateModifiedOnly: true });
+
+  await deleteAllSessions(user._id); // log out every device
+};
+
+export const changePassword = async (userId, { currentPassword, newPassword }, currentToken) => {
+  const user = await User.findById(userId).select("+password");
+  if (!user || !(await checkPassword(user, currentPassword))) {
+    throw new ApiError(400, "Current password is wrong", {
+      errors: [{ field: "currentPassword", message: "Current password is wrong" }],
+    });
   }
+  await setPassword(user, newPassword);
+  await user.save({ validateModifiedOnly: true });
 
-  if (user.status !== 'active') {
-    throw new ApiError(403, 'Your account is not active')
-  }
+  // Keep this device logged in, log out the others
+  await deleteAllSessions(user._id, currentToken);
 
-  return completeLoginForUser(user)
-}
+  // Old access tokens stop working after a password change, so send a new one
+  return { user: toClientUser(user), accessToken: signAccessToken(user) };
+};
 
-export const refreshUserSession = async refreshToken => {
-  const tokenHash = hashRefreshToken(refreshToken)
+// ---------------- Devices (sessions) ----------------
+export const listSessions = async (userId, currentToken) => {
+  const currentHash = currentToken ? hashToken(currentToken) : null;
+  const sessions = await Session.find({ user: userId }).sort({ lastUsedAt: -1 }).lean();
+  return sessions.map((s) => ({
+    id: s._id,
+    userAgent: s.userAgent,
+    ip: s.ip,
+    createdAt: s.createdAt,
+    lastUsedAt: s.lastUsedAt,
+    isCurrent: s.tokenHash === currentHash,
+  }));
+};
 
-  const oldSession = await Session.findOne({
-    refreshTokenHash: tokenHash
-  }).select('+refreshTokenHash')
-
-  if (!oldSession) {
-    throw new ApiError(401, 'Invalid refresh token')
-  }
-
-  if (oldSession.revokedAt) {
-    const graceResponse = await tryGracePeriodRefresh(oldSession)
-
-    if (graceResponse) {
-      return graceResponse
-    }
-
-    await revokeAllActiveSessionsForUser(oldSession.user)
-    throw new ApiError(401, 'Refresh token reuse detected. Please log in again')
-  }
-
-  if (oldSession.expiresAt <= new Date()) {
-    throw new ApiError(401, 'Refresh token has expired')
-  }
-
-  const claimedSession = await Session.findOneAndUpdate(
-    {
-      _id: oldSession._id,
-      revokedAt: null,
-      expiresAt: mongoose.trusted({ $gt: new Date() })
-    },
-    { $set: { revokedAt: new Date() } },
-    { new: false }
-  )
-
-  if (!claimedSession) {
-    const sessionAfterRace = await Session.findById(oldSession._id).select(
-      'revokedAt replacedBy user'
-    )
-
-    const graceResponse = await tryGracePeriodRefresh(sessionAfterRace)
-
-    if (graceResponse) {
-      return graceResponse
-    }
-
-    throw new ApiError(401, 'Refresh token is no longer valid')
-  }
-
-  const tokenBundle = await issueTokensForUser(oldSession.user)
-
-  await Session.findByIdAndUpdate(oldSession._id, {
-    $set: { replacedBy: tokenBundle.sessionId }
-  })
-
-  return toLoginOrRefreshPayload(tokenBundle)
-}
-
-export const logoutUser = async refreshToken => {
-  const tokenHash = hashRefreshToken(refreshToken)
-
-  await Session.findOneAndUpdate(
-    { refreshTokenHash: tokenHash, revokedAt: null },
-    { $set: { revokedAt: new Date() } }
-  )
-}
-
-const findPasswordResetUser = async email => {
-  const user = await User.findByEmail(email).select(
-    '+password +passwordResetOtp +passwordResetExpires'
-  )
-
-  if (!user) {
-    throw new ApiError(404, 'This email is not registered with ORLA')
-  }
-
-  if (user.status !== 'active') {
-    throw new ApiError(403, 'Your account is not active')
-  }
-
-  if (!user.password) {
-    throw new ApiError(
-      400,
-      'This account signs in with Google and has no password to reset'
-    )
-  }
-
-  return user
-}
-
-const assertValidResetOtp = (user, otp) => {
-  if (!user.passwordResetOtp || !user.passwordResetExpires) {
-    throw new ApiError(400, 'No password reset OTP was requested')
-  }
-
-  if (user.passwordResetExpires.getTime() < Date.now()) {
-    throw new ApiError(400, 'OTP has expired. Please request a new one')
-  }
-
-  if (user.passwordResetOtp !== hashOtp(otp)) {
-    throw new ApiError(400, 'Invalid OTP')
-  }
-}
-
-export const requestPasswordReset = async ({ email }) => {
-  const user = await findPasswordResetUser(email)
-  const otp = generateOtp()
-
-  user.passwordResetOtp = hashOtp(otp)
-  user.passwordResetExpires = new Date(Date.now() + OTP_TTL_MS)
-  await user.save({ validateModifiedOnly: true })
-
-  const subject = 'Your ORLA password reset code'
-  const content = renderEmail({
-    subject,
-    heading: 'Reset your password',
-    message:
-      'Use this one-time code to reset the password on your ORLA account. It expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email — your password will stay the same.',
-    code: otp,
-    footer:
-      'You received this because a password reset was requested for your ORLA account.'
-  })
-
-  const result = await deliverEmail([user.email], {
-    subject,
-    ...content
-  })
-
-  if (result.failed) {
-    throw new ApiError(502, 'Could not send the OTP email. Please try again')
-  }
-
-  return { email: user.email }
-}
-
-export const verifyPasswordResetOtp = async ({ email, otp }) => {
-  const user = await findPasswordResetUser(email)
-  assertValidResetOtp(user, otp)
-  return { email: user.email, verified: true }
-}
-
-export const resetPasswordWithOtp = async ({ email, otp, password }) => {
-  const user = await findPasswordResetUser(email)
-  assertValidResetOtp(user, otp)
-
-  user.password = await bcrypt.hash(password, PASSWORD_SALT_ROUNDS)
-  user.passwordResetOtp = null
-  user.passwordResetExpires = null
-  await user.save({ validateModifiedOnly: true })
-
-  await revokeAllActiveSessionsForUser(user._id)
-
-  return { email: user.email }
-}
+export const revokeSession = async (userId, sessionId) => {
+  const result = await Session.deleteOne({ _id: sessionId, user: userId });
+  if (!result.deletedCount) throw new ApiError(404, "Session not found");
+};

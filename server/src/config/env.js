@@ -29,7 +29,11 @@ const envSchema = z.object({
   MAIL_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   MAIL_PASSWORD: z.string().min(1).optional(),
   MAIL_FROM_EMAIL: z.string().email().optional(),
-  MAIL_FROM_NAME: z.string().min(1).optional(),
+  MAIL_FROM_NAME: z.string().min(1).default("ORLA"),
+  // true = print emails (OTP codes) in the terminal instead of sending them
+  MAIL_LOG_ONLY: z.stringbool().default(false),
+  // How long an email verification / password reset code works
+  OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
   // Razorpay optional — payment APIs need both when used
   RAZORPAY_KEY_ID: z.preprocess(
     (value) =>
@@ -51,3 +55,4 @@ if (!parsedEnv.success) {
 }
 
 export const env = parsedEnv.data;
+export const isProduction = env.NODE_ENV === "production";

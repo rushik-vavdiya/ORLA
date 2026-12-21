@@ -1,5 +1,5 @@
 import { Server } from "socket.io";
-import jwt from "jsonwebtoken";
+import { verifyAccessToken } from "../modules/auth/token.service.js";
 import { env } from "./env.js";
 import { logger } from "./logger.js";
 import User from "../modules/user/user.model.js";
@@ -42,16 +42,17 @@ export const sendLive = (room, data) => {
  * Returns: User document (role + status)
  */
 const getUserFromToken = async (token) => {
-  const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-    algorithms: ["HS256"],
-    issuer: "markethub-api",
-    audience: "markethub-client",
-  });
+  // Same check as the HTTP auth middleware (Auth starter token format)
+  const decoded = verifyAccessToken(token);
 
-  const user = await User.findById(decoded.sub).select("role status");
+  const user = await User.findById(decoded.sub).select("role status passwordChangedAt");
 
   if (!user || user.status !== "active") {
     throw new Error("Account is unavailable");
+  }
+
+  if (user.passwordChangedAt && Math.floor(user.passwordChangedAt / 1000) > decoded.iat) {
+    throw new Error("Password was changed");
   }
 
   return user;

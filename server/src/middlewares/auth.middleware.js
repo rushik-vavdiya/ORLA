@@ -1,84 +1,61 @@
-import jwt from "jsonwebtoken";
-import { env } from "../config/env.js";
-import User from "../modules/user/user.model.js";
+// Copied from the Auth starter (middlewares/auth.middleware.js).
+// ORLA's routes use the names `authenticate` / `authorizeRoles` and read
+// req.auth = { userId, role }, so both names and req.auth are kept.
 import { ApiError } from "../utils/ApiError.js";
+import { verifyAccessToken } from "../modules/auth/token.service.js";
+import User from "../modules/user/user.model.js";
 
-/**
- * Requires a valid Bearer access token.
- * On success sets: req.auth = { userId, role }
- */
-export const authenticate = async (req, res, next) => {
+// Checks "Authorization: Bearer <accessToken>" and puts the user on req.user
+// (and req.auth). code TOKEN_EXPIRED tells the frontend to refresh and try again.
+export const protect = async (req, res, next) => {
   try {
-    // Step 1: read Authorization header
-    const authorization = req.headers.authorization;
+    const header = req.get("authorization") || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+    if (!token) throw new ApiError(401, "Please log in", { code: "NO_TOKEN" });
 
-    if (!authorization || !authorization.startsWith("Bearer ")) {
-      throw new ApiError(401, "Authentication required");
+    let payload;
+    try {
+      payload = verifyAccessToken(token);
+    } catch (error) {
+      const expired = error.name === "TokenExpiredError";
+      throw new ApiError(401, expired ? "Token expired" : "Invalid token", {
+        code: expired ? "TOKEN_EXPIRED" : "INVALID_TOKEN",
+      });
     }
 
-    const token = authorization.split(" ")[1];
-
-    if (!token) {
-      throw new ApiError(401, "Authentication token is missing");
-    }
-
-    // Step 2: verify JWT signature, issuer, audience, expiry
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-      algorithms: ["HS256"],
-      issuer: "markethub-api",
-      audience: "markethub-client",
-    });
-
-    if (!decoded.sub) {
-      throw new ApiError(401, "Invalid authentication token");
-    }
-
-    // Step 3: load current role/status from MongoDB (not only from the token)
-    const user = await User.findById(decoded.sub).select("role status");
-
+    const user = await User.findById(payload.sub);
     if (!user || user.status !== "active") {
-      throw new ApiError(401, "Account is unavailable");
+      throw new ApiError(401, "Please log in", { code: "INVALID_TOKEN" });
     }
 
-    req.auth = {
-      userId: user._id.toString(),
-      role: user.role,
-    };
+    // A token made before the last password change is no longer valid
+    if (user.passwordChangedAt && Math.floor(user.passwordChangedAt / 1000) > payload.iat) {
+      throw new ApiError(401, "Password was changed. Please log in again.", {
+        code: "INVALID_TOKEN",
+      });
+    }
 
+    req.user = user;
+    req.auth = { userId: user._id.toString(), role: user.role };
     next();
   } catch (error) {
-    if (error instanceof ApiError) {
-      return next(error);
-    }
-
-    if (
-      error instanceof jwt.TokenExpiredError ||
-      error instanceof jwt.JsonWebTokenError ||
-      error instanceof jwt.NotBeforeError
-    ) {
-      return next(new ApiError(401, "Invalid or expired authentication token"));
-    }
-
     next(error);
   }
 };
 
-/**
- * Allows only users whose role is in the given list.
- * Must run after authenticate (needs req.auth).
- *
- * Example: authorizeRoles("admin", "seller")
- */
-export const authorizeRoles = (...allowedRoles) => {
-  return (req, res, next) => {
+// Use after protect: allowRoles("admin") or allowRoles("seller", "admin")
+export const allowRoles =
+  (...roles) =>
+  (req, res, next) => {
     if (!req.auth) {
-      return next(new ApiError(401, "Authentication required"));
+      return next(new ApiError(401, "Please log in", { code: "NO_TOKEN" }));
     }
-
-    if (!allowedRoles.includes(req.auth.role)) {
-      return next(new ApiError(403, "You do not have permission"));
+    if (!roles.includes(req.auth.role)) {
+      return next(new ApiError(403, "You do not have permission to do this", { code: "FORBIDDEN" }));
     }
-
     next();
   };
-};
+
+// ORLA names (used by every module's routes)
+export const authenticate = protect;
+export const authorizeRoles = allowRoles;

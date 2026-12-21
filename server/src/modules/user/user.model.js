@@ -40,10 +40,35 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    // Old Google sign-in id (Google login was replaced by the Auth starter's
+    // email + password flow; kept so existing records stay valid)
     googleId: {
       type: String,
       trim: true,
       select: false,
+    },
+
+    // Fields added with the Auth starter
+    phone: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Access tokens issued before this time are rejected
+    passwordChangedAt: {
+      type: Date,
+      default: null,
     },
 
     role: {
@@ -91,6 +116,15 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ email: 1 }, { unique: true, name: "uniq_users_email" });
+
+userSchema.index(
+  { phone: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { phone: { $type: "string" } },
+    name: "uniq_users_phone",
+  }
+);
 
 userSchema.index(
   { googleId: 1 },

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { FiCheck, FiEye, FiEyeOff, FiLock, FiLogOut, FiMail } from 'react-icons/fi'
-import { changePassword } from '@shared/api/auth.api.js'
+import { FiCheck, FiEye, FiEyeOff, FiLock, FiLogOut, FiMail, FiMonitor, FiSmartphone } from 'react-icons/fi'
+import { changePassword, getSessions, logoutAllDevices, revokeSession } from '@shared/api/auth.api.js'
 import { logoutThunk } from '@shared/redux/thunks/auth.thunk.js'
 
 const emptyForm = { currentPassword: '', newPassword: '', confirmPassword: '' }
@@ -59,6 +59,114 @@ const PasswordField = ({ label, name, value, onChange, autoComplete, hint, hintT
   )
 }
 
+// "Chrome on Windows" from a user agent string
+const deviceName = (agent = '') => {
+  const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Chrome\//.test(agent) ? 'Chrome'
+    : /Firefox\//.test(agent) ? 'Firefox' : /Safari\//.test(agent) ? 'Safari' : 'Browser'
+  const system = /Android/.test(agent) ? 'Android' : /iPhone|iPad/.test(agent) ? 'iOS' : /Windows/.test(agent) ? 'Windows'
+    : /Mac OS/.test(agent) ? 'macOS' : /Linux/.test(agent) ? 'Linux' : 'unknown device'
+  return { label: `${browser} on ${system}`, mobile: /Android|iPhone|iPad|Mobile/.test(agent) }
+}
+
+const formatDate = value =>
+  new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+// Devices logged in to this account (Auth starter sessions)
+const Devices = () => {
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const [sessions, setSessions] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const response = await getSessions()
+      setSessions(response.data.data.sessions)
+    } catch {
+      setError('Could not load your devices.')
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const logOutDevice = async id => {
+    setBusy(id)
+    try {
+      await revokeSession(id)
+      setSessions(current => current.filter(session => session.id !== id))
+    } catch {
+      setError('Could not log out that device.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const logOutEverywhere = async () => {
+    setBusy('all')
+    // Leave the protected page first, so the login popup does not open over it
+    navigate('/', { replace: true })
+    try {
+      await logoutAllDevices()
+    } catch {
+      // the local logout below still ends this device
+    }
+    await dispatch(logoutThunk())
+  }
+
+  return (
+    <section className='rounded-2xl border border-line bg-white p-5 sm:p-6'>
+      <div className='flex items-center justify-between gap-3'>
+        <h3 className='text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>Logged-in devices</h3>
+        {sessions?.length > 0 && (
+          <button
+            type='button'
+            onClick={logOutEverywhere}
+            disabled={Boolean(busy)}
+            className='text-xs font-semibold text-bad underline-offset-4 hover:underline disabled:opacity-40'
+          >
+            {busy === 'all' ? 'Logging out…' : 'Log out everywhere'}
+          </button>
+        )}
+      </div>
+
+      {error && <p role='alert' className='mt-3 text-xs text-bad'>{error}</p>}
+      {!sessions && !error && <p className='mt-4 text-sm text-ink-soft'>Loading…</p>}
+
+      <ul className='mt-4 grid gap-3'>
+        {sessions?.map(session => {
+          const device = deviceName(session.userAgent)
+          const Icon = device.mobile ? FiSmartphone : FiMonitor
+          return (
+            <li key={session.id} className='flex items-center gap-3 text-sm'>
+              <span className='grid size-10 shrink-0 place-items-center rounded-full bg-ivory'>
+                <Icon aria-hidden='true' className='size-4' />
+              </span>
+              <div className='min-w-0 flex-1'>
+                <p className='truncate font-medium'>
+                  {device.label}
+                  {session.isCurrent && <span className='ml-2 text-xs font-semibold text-ok'>This device</span>}
+                </p>
+                <p className='text-xs text-ink-soft'>Last active {formatDate(session.lastUsedAt)}</p>
+              </div>
+              {!session.isCurrent && (
+                <button
+                  type='button'
+                  onClick={() => logOutDevice(session.id)}
+                  disabled={Boolean(busy)}
+                  className='text-xs font-semibold text-ink-soft underline-offset-4 hover:text-ink hover:underline disabled:opacity-40'
+                >
+                  {busy === session.id ? '…' : 'Log out'}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 const Security = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -96,8 +204,8 @@ const Security = () => {
 
       // Every session was ended on the server, so sign in again with the new password
       setTimeout(async () => {
+        navigate('/?auth=login', { replace: true })
         await dispatch(logoutThunk())
-        navigate('/login', { replace: true })
       }, 2500)
     } catch (err) {
       setError(getError(err))
@@ -229,6 +337,8 @@ const Security = () => {
               After you update your password you will be signed out everywhere and asked to sign in again.
             </p>
           </section>
+
+          <Devices />
         </div>
       </div>
     </div>

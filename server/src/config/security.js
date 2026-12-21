@@ -68,7 +68,27 @@ export const apiLimiter = rateLimit({
 });
 
 /**
- * Stricter rate limiter for login / Google / refresh (failed attempts only).
+ * OTP and email routes (verify email, resend code, forgot / reset password):
+ * stops code guessing and email spam. Counts every request.
+ */
+export const otpLimiter = rateLimit({
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (req, res) => {
+    res.status(429).json({
+      success: false,
+      statusCode: 429,
+      code: "TOO_MANY_REQUESTS",
+      message: "Too many requests. Please try again later.",
+      requestId: req.id,
+    });
+  },
+});
+
+/**
+ * Stricter rate limiter for login / register / refresh (failed attempts only).
  */
 export const authLimiter = rateLimit({
   windowMs: RATE_LIMIT_WINDOW_MS,

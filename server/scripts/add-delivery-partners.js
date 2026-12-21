@@ -77,7 +77,7 @@ try {
 
     if (!user) {
       const createdAt = new Date(Date.now() - randomNumber(20, 120) * DAY)
-      user = await User.create({ name: entry.name, email, password: passwordHash, role: 'delivery', status: 'active', createdAt, updatedAt: createdAt })
+      user = await User.create({ name: entry.name, email, password: passwordHash, role: 'delivery', status: 'active', isEmailVerified: true, createdAt, updatedAt: createdAt })
     }
 
     let partner = await DeliveryPartner.findOne({ user: user._id })

@@ -5,7 +5,6 @@ import {
   clearAccessToken,
   clearPersistedAuth,
   getAccessToken,
-  googleLoginUser,
   isSessionEnded,
   loginUser,
   logoutUser,
@@ -15,12 +14,23 @@ import {
   removeProfilePhoto,
   setAccessToken,
   updateProfileDetails,
-  updateProfilePhoto
+  updateProfilePhoto,
+  verifyEmail
 } from '../../api/auth.api.js'
 import { accessTokenNeedsRefresh, readPersistedAuth } from '../../api/client.js'
 
 const getErrorMessage = (error) =>
   error.response?.data?.message || error.message || 'Request failed'
+
+// Extra error info for the auth popup (e.g. code "EMAIL_NOT_VERIFIED",
+// field errors). Sent in action.meta.details; state.error stays a string.
+const errorDetails = (error) => ({
+  details: {
+    code: error.response?.data?.code,
+    errors: error.response?.data?.errors,
+    offline: !error.response && Boolean(error.request)
+  }
+})
 
 export const registerThunk = createAsyncThunk(
   'auth/register',
@@ -44,23 +54,24 @@ export const loginThunk = createAsyncThunk(
       persistAuth({ accessToken: result.accessToken, user: result.user })
       return result
     } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
+      return rejectWithValue(getErrorMessage(error), errorDetails(error))
     }
   }
 )
 
-// Same result shape and side effects as loginThunk, for Google sign-in
-export const googleLoginThunk = createAsyncThunk(
-  'auth/googleLogin',
-  async (credential, { rejectWithValue }) => {
+// Email code from sign-up: a correct code logs the user in (same result
+// shape and side effects as loginThunk)
+export const verifyEmailThunk = createAsyncThunk(
+  'auth/verifyEmail',
+  async (body, { rejectWithValue }) => {
     try {
-      const response = await googleLoginUser(credential)
+      const response = await verifyEmail(body)
       const result = response.data.data
       setAccessToken(result.accessToken)
       persistAuth({ accessToken: result.accessToken, user: result.user })
       return result
     } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
+      return rejectWithValue(getErrorMessage(error), errorDetails(error))
     }
   }
 )

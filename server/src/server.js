@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { refreshPaths } from "./modules/category/category-path.js";
 import { startSocketServer } from "./config/socket.js";
+import { migrateAuthData } from "./modules/auth/auth.migrate.js";
 
 /**
  * Warms the in-memory catalogue cache so the first visitor is faster.
@@ -31,6 +32,9 @@ const startServer = async () => {
   try {
     // Step 1: connect to MongoDB
     await connectDB();
+
+    // Step 1b: move older users / sessions to the Auth starter format
+    await migrateAuthData();
 
     // Step 2: fill missing category paths for older documents
     await refreshPaths();

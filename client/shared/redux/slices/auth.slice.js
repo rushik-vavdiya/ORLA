@@ -6,14 +6,14 @@ import {
   setAccessToken
 } from '../../api/client.js'
 import {
-  googleLoginThunk,
   loginThunk,
   logoutThunk,
   refreshThunk,
   registerThunk,
   removeProfilePhotoThunk,
   updateProfileDetailsThunk,
-  updateProfilePhotoThunk
+  updateProfilePhotoThunk,
+  verifyEmailThunk
 } from '../thunks/auth.thunk.js'
 
 // Restore the last known session instantly from localStorage so the UI
@@ -78,17 +78,17 @@ const authSlice = createSlice({
         state.error = action.payload || action.error.message
       })
 
-      .addCase(googleLoginThunk.pending, (state) => {
+      .addCase(verifyEmailThunk.pending, (state) => {
         state.loading = true
         state.error = null
       })
-      .addCase(googleLoginThunk.fulfilled, (state, action) => {
+      .addCase(verifyEmailThunk.fulfilled, (state, action) => {
         state.loading = false
         state.initialized = true
         state.user = action.payload.user
         state.accessToken = action.payload.accessToken
       })
-      .addCase(googleLoginThunk.rejected, (state, action) => {
+      .addCase(verifyEmailThunk.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload || action.error.message
       })

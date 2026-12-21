@@ -6,7 +6,7 @@ import {
   updateAddressThunk
 } from '../thunks/address.thunk.js'
 import {
-  googleLoginThunk,
+  verifyEmailThunk,
   loginThunk,
   logoutThunk,
   refreshThunk
@@ -49,7 +49,7 @@ const addressSlice = createSlice({
       })
       // Addresses are private: never keep them when the user changes or leaves
       .addMatcher(
-        isAnyOf(loginThunk.fulfilled, googleLoginThunk.fulfilled, logoutThunk.fulfilled),
+        isAnyOf(loginThunk.fulfilled, verifyEmailThunk.fulfilled, logoutThunk.fulfilled),
         () => initialState
       )
       .addMatcher(refreshThunk.rejected, (state, action) =>

@@ -1,53 +1,43 @@
-import { Router } from 'express'
-import {
-  login,
-  googleLogin,
-  refresh,
-  logout,
-  forgotPassword,
-  verifyResetOtp,
-  resetPassword
-} from './auth.controller.js'
-import {
-  loginSchema,
-  googleLoginSchema,
-  forgotPasswordSchema,
-  verifyResetOtpSchema,
-  resetPasswordSchema
-} from './auth.validation.js'
-import { validate } from '../../middlewares/validate.middleware.js'
-import { authLimiter } from '../../config/security.js'
-import { requireFrontendOrigin } from '../../middlewares/requireFrontendOrigin.middleware.js'
+// Copied from the Auth starter (modules/auth/auth.routes.js).
+// ORLA extras kept: requireFrontendOrigin on refresh/logout, and ORLA's
+// own upload + rate-limit middleware.
+import { Router } from "express";
+import * as auth from "./auth.controller.js";
+import * as schema from "./auth.validation.js";
+import { validate } from "../../middlewares/validate.middleware.js";
+import { authenticate } from "../../middlewares/auth.middleware.js";
+import { upload, validateImageFile } from "../../middlewares/upload.middleware.js";
+import { authLimiter, otpLimiter } from "../../config/security.js";
+import { requireFrontendOrigin } from "../../middlewares/requireFrontendOrigin.middleware.js";
 
-const router = Router()
+const router = Router();
 
-router.post('/login', authLimiter, validate(loginSchema), login)
+// The profile photo on sign-up is optional: only check it when one was sent
+const optionalImage = (req, res, next) => (req.file ? validateImageFile(req, res, next) : next());
 
-router.post('/google', authLimiter, validate(googleLoginSchema), googleLogin)
-
-router.post('/refresh', authLimiter, requireFrontendOrigin, refresh)
-
-router.post('/logout', requireFrontendOrigin, logout)
-
+// Public
 router.post(
-  '/forgot-password',
+  "/register",
   authLimiter,
-  validate(forgotPasswordSchema),
-  forgotPassword
-)
+  upload.single("avatar"),
+  optionalImage,
+  validate(schema.registerSchema),
+  auth.register
+);
+router.post("/login", authLimiter, validate(schema.loginSchema), auth.login);
+router.post("/refresh", authLimiter, requireFrontendOrigin, auth.refresh);
+router.post("/logout", requireFrontendOrigin, auth.logout);
 
-router.post(
-  '/verify-reset-otp',
-  authLimiter,
-  validate(verifyResetOtpSchema),
-  verifyResetOtp
-)
+router.post("/verify-email", otpLimiter, validate(schema.verifyEmailSchema), auth.verifyEmail);
+router.post("/resend-verification", otpLimiter, validate(schema.emailOnlySchema), auth.resendVerification);
+router.post("/forgot-password", otpLimiter, validate(schema.emailOnlySchema), auth.forgotPassword);
+router.post("/reset-password", otpLimiter, validate(schema.resetPasswordSchema), auth.resetPassword);
 
-router.post(
-  '/reset-password',
-  authLimiter,
-  validate(resetPasswordSchema),
-  resetPassword
-)
+// Logged in
+router.get("/me", authenticate, auth.getMe);
+router.post("/change-password", authenticate, validate(schema.changePasswordSchema), auth.changePassword);
+router.post("/logout-all", authenticate, auth.logoutAll);
+router.get("/sessions", authenticate, auth.listSessions);
+router.delete("/sessions/:id", authenticate, auth.revokeSession);
 
-export default router
+export default router;

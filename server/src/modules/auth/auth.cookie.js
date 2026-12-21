@@ -1,20 +1,20 @@
-import { env } from '../../config/env.js'
+import { env, isProduction } from "../../config/env.js";
 
-export const refreshTokenCookieName = 'refreshToken'
+export const REFRESH_COOKIE = "refreshToken";
 
-const refreshCookieOptions = {
+// httpOnly: JavaScript in the browser cannot read it (safe from XSS).
+// path: the browser only sends it to /api/v1/auth, not to every request.
+const cookieOptions = {
   httpOnly: true,
-  secure: env.NODE_ENV === 'production' || env.COOKIE_SAME_SITE === 'none',
+  secure: isProduction || env.COOKIE_SAME_SITE === "none",
   sameSite: env.COOKIE_SAME_SITE,
-  path: '/api/v1/auth',
-  maxAge: env.REFRESH_TOKEN_EXPIRES_DAYS * 24 * 60 * 60 * 1000
-}
+  path: "/api/v1/auth",
+};
 
-export const setRefreshTokenCookie = (res, refreshToken) => {
-  res.cookie(refreshTokenCookieName, refreshToken, refreshCookieOptions)
-}
+export const setRefreshCookie = (res, token) =>
+  res.cookie(REFRESH_COOKIE, token, {
+    ...cookieOptions,
+    maxAge: env.REFRESH_TOKEN_EXPIRES_DAYS * 24 * 60 * 60 * 1000,
+  });
 
-export const clearRefreshTokenCookie = res => {
-  const { maxAge, ...clearOptions } = refreshCookieOptions
-  res.clearCookie(refreshTokenCookieName, clearOptions)
-}
+export const clearRefreshCookie = (res) => res.clearCookie(REFRESH_COOKIE, cookieOptions);

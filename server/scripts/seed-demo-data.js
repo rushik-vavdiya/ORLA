@@ -183,6 +183,7 @@ const buildUsers = passwordHash => {
       password: passwordHash,
       role: 'customer',
       status: 'active',
+      isEmailVerified: true, // demo accounts can log in without an email code
       profileImage: { url: hasPhoto ? portrait : null, publicId: null },
       createdAt,
       updatedAt: createdAt

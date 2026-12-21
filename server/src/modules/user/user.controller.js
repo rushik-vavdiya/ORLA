@@ -1,7 +1,6 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import {
-  createCustomer,
   getUserById,
   changeUserStatus,
   getUsers,
@@ -10,19 +9,6 @@ import {
   updateProfilePhoto,
   removeProfilePhoto,
 } from "./user.service.js";
-
-/**
- * POST /users/register — create a customer account.
- */
-export const register = asyncHandler(async (req, res) => {
-  const user = await createCustomer(req.validated.body);
-  const safeUser = user.toObject();
-  delete safeUser.password;
-
-  sendResponse(req, res, 201, "Account created successfully", {
-    user: safeUser,
-  });
-});
 
 /**
  * GET /users/me — current signed-in profile.

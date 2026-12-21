@@ -1,6 +1,5 @@
 import { Router } from "express";
 import {
-  register,
   getMe,
   block,
   unblock,
@@ -11,7 +10,6 @@ import {
   removeProfilePhotoController,
 } from "./user.controller.js";
 import {
-  registerUserSchema,
   userIdSchema,
   getUsersQuerySchema,
   changePasswordSchema,
@@ -30,8 +28,7 @@ import {
 
 const router = Router();
 
-// Public: customer registration
-router.post("/register", validate(registerUserSchema), register);
+// Sign-up is POST /auth/register (auth module)
 
 // Private: current user profile
 router.get("/me", authenticate, getMe);

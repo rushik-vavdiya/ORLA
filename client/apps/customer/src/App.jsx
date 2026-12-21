@@ -7,7 +7,9 @@ import useCurrency from '@shared/utils/useCurrency.js'
 import LeaveApp from '@shared/components/common/LeaveApp.jsx'
 import ScrollToTop from '@shared/components/common/ScrollToTop.jsx'
 import CartInitializer from './components/cart/CartInitializer.jsx'
-import GuestRoute from './routes/GuestRoute.jsx'
+import { Toaster } from 'react-hot-toast'
+import AuthModal from './components/auth/AuthModal.jsx'
+import AuthRedirect from './components/auth/AuthRedirect.jsx'
 import ProtectedRoute from './routes/ProtectedRoute.jsx'
 import WishlistInitializer from './components/wishlist/WishlistInitializer.jsx'
 import { SiteBrandingProvider } from '@shared/providers/SiteBrandingProvider.jsx'
@@ -20,8 +22,6 @@ const Addresses = lazyPage(() => import('./pages/account/Addresses.jsx'))
 const ProfileDetails = lazyPage(() => import('./pages/account/ProfileDetails.jsx'))
 const ProfileOverview = lazyPage(() => import('./pages/account/ProfileOverview.jsx'))
 const MyReviews = lazyPage(() => import('./pages/account/MyReviews.jsx'))
-const LoginPage = lazyPage(() => import('./pages/account/Login.jsx'))
-const ForgotPasswordPage = lazyPage(() => import('./pages/account/ForgotPassword.jsx'))
 const NotFoundPage = lazyPage(() => import('./pages/store/NotFound.jsx'))
 const ProductPage = lazyPage(() => import('./pages/store/Product.jsx'))
 const Orders = lazyPage(() => import('./pages/account/Orders.jsx'))
@@ -30,7 +30,6 @@ const Payments = lazyPage(() => import('./pages/account/Payments.jsx'))
 const Security = lazyPage(() => import('./pages/account/Security.jsx'))
 const Following = lazyPage(() => import('./pages/account/Following.jsx'))
 const ProfilePage = lazyPage(() => import('./pages/account/Profile.jsx'))
-const RegisterPage = lazyPage(() => import('./pages/account/Register.jsx'))
 const DeliverWithOrla = lazyPage(() => import('./pages/info/DeliverWithOrla.jsx'))
 const SellOnOrla = lazyPage(() => import('./pages/info/SellOnOrla.jsx'))
 const PlaceOrder = lazyPage(() => import('./pages/account/PlaceOrder.jsx'))
@@ -53,6 +52,9 @@ const App = () => {
         <CurrencySwitcher />
         <CartInitializer />
         <WishlistInitializer />
+        {/* Login, sign-up, email code and password reset: one popup (?auth=login) */}
+        <AuthModal />
+        <Toaster position='top-center' toastOptions={{ style: { borderRadius: 0, fontSize: 14 } }} />
         <Suspense fallback={<Loader className='min-h-screen' />}>
           <Routes>
           <Route path='/' element={<Home />} />
@@ -97,30 +99,9 @@ const App = () => {
             <Route path='addresses' element={<Addresses />} />
             <Route path='reviews' element={<MyReviews />} />
           </Route>
-          <Route
-            path='/login'
-            element={
-              <GuestRoute>
-                <LoginPage />
-              </GuestRoute>
-            }
-          />
-          <Route
-            path='/forgot-password'
-            element={
-              <GuestRoute>
-                <ForgotPasswordPage />
-              </GuestRoute>
-            }
-          />
-          <Route
-            path='/register'
-            element={
-              <GuestRoute>
-                <RegisterPage />
-              </GuestRoute>
-            }
-          />
+          <Route path='/login' element={<AuthRedirect view='login' />} />
+          <Route path='/forgot-password' element={<AuthRedirect view='forgot' />} />
+          <Route path='/register' element={<AuthRedirect view='register' />} />
           <Route path='*' element={<NotFoundPage />} />
           </Routes>
         </Suspense>

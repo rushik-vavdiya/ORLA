@@ -8,7 +8,7 @@ import {
   updateCartItemThunk
 } from '../thunks/cart.thunk.js'
 import {
-  googleLoginThunk,
+  verifyEmailThunk,
   loginThunk,
   logoutThunk,
   refreshThunk
@@ -128,7 +128,7 @@ const cartSlice = createSlice({
       })
       // addMatcher must come after every addCase
       .addMatcher(
-        isAnyOf(loginThunk.fulfilled, googleLoginThunk.fulfilled),
+        isAnyOf(loginThunk.fulfilled, verifyEmailThunk.fulfilled),
         state => {
           resetCart(state)
         }
