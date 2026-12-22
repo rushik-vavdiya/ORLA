@@ -80,12 +80,12 @@ const SectionCard = ({ id, number, icon: Icon, title, description, children }) =
   <section
     id={id}
     aria-labelledby={`${id}-heading`}
-    className='scroll-mt-28 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(var(--ink-rgb),0.04),0_12px_32px_-20px_rgba(var(--ink-rgb),0.14)]'
+    className='scroll-mt-28 overflow-hidden rounded-2xl border border-line bg-white'
   >
-    <header className='flex flex-wrap items-start gap-4 border-b border-line bg-ivory/40 px-5 py-5 sm:px-8 sm:py-6'>
+    <header className='flex flex-wrap items-start gap-4 border-b border-line px-5 py-5 sm:px-8 sm:py-7'>
       <span
         aria-hidden='true'
-        className='grid size-11 shrink-0 place-items-center rounded-full border border-clay/30 font-editorial text-xl italic text-clay'
+        className='font-editorial text-5xl italic leading-none text-clay/70 sm:text-6xl'
       >
         {number}
       </span>
@@ -96,7 +96,7 @@ const SectionCard = ({ id, number, icon: Icon, title, description, children }) =
           </span>
           <h2
             id={`${id}-heading`}
-            className='font-display text-xl font-semibold tracking-[-0.03em] sm:text-2xl'
+            className='font-display text-2xl font-semibold tracking-[-0.04em] sm:text-3xl'
           >
             {title}
           </h2>
@@ -106,7 +106,7 @@ const SectionCard = ({ id, number, icon: Icon, title, description, children }) =
         )}
       </div>
     </header>
-    <div className='px-5 py-6 sm:px-8 sm:py-8'>{children}</div>
+    <div className='bg-ivory/30 px-5 py-6 sm:px-8 sm:py-8'>{children}</div>
   </section>
 )
 
@@ -378,7 +378,7 @@ const SiteSettingsPage = () => {
 
   return (
     <div className='w-full'>
-      <header className='relative isolate overflow-hidden rounded-2xl border border-line bg-ink text-ivory'>
+      <header className='relative isolate overflow-hidden rounded-2xl border border-line bg-[#1c1a17] text-ivory'>
         <div className='absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(212,147,112,0.28),transparent_55%),linear-gradient(135deg,rgba(23,22,20,1)_0%,rgba(40,36,32,1)_100%)]' />
         <div className='relative px-6 py-10 sm:px-10 sm:py-14 lg:px-12'>
           <p className='mb-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory/75'>
@@ -426,21 +426,19 @@ const SiteSettingsPage = () => {
         </p>
       )}
 
-      <div className='mt-8 grid gap-6'>
-        <aside className='sticky top-20 z-30'>
+      <div className='mt-8 grid gap-8 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start'>
+        <aside className='sticky top-20 z-30 lg:top-24'>
           <div className='overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_24px_-18px_rgba(var(--ink-rgb),0.3)]'>
             <div className='flex items-center justify-between gap-4 border-b border-line px-4 py-3'>
               <FiList aria-hidden='true' className='size-4 text-clay' />
               <p className='mr-auto text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft'>
                 On this page
               </p>
-              <span className='hidden text-xs text-ink-soft sm:inline'>
-                Jump to a settings section
-              </span>
+              
             </div>
             <nav
               aria-label='Settings sections'
-              className='flex flex-wrap gap-2 p-3'
+              className='flex gap-2 overflow-x-auto p-3 lg:flex-col lg:overflow-visible'
             >
               {SECTIONS.map((section, index) => {
                 const isActive = activeSection === section.id
@@ -451,7 +449,7 @@ const SiteSettingsPage = () => {
                     key={section.id}
                     href={`#${section.id}`}
                     aria-current={isActive ? 'location' : undefined}
-                    className={`inline-flex min-h-10 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors lg:w-full ${
                       isActive
                         ? 'border-clay/30 bg-clay/[0.08] font-medium text-ink'
                         : 'border-transparent text-ink-soft hover:border-line hover:bg-ivory hover:text-ink'

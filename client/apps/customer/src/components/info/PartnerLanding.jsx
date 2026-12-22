@@ -146,7 +146,7 @@ const PartnerLanding = ({
       <Navbar />
       <main id='main'>
         {/* 1. Hero */}
-        <PartnerHero crumb={crumb} eyebrow={eyebrow} title={title} intro={intro} actions={apply('black')} />
+        <PartnerHero crumb={crumb} eyebrow={eyebrow} title={title} intro={intro} actions={apply('light')} />
 
         {/* 2. Quick points */}
         {quickPoints?.length > 0 && (

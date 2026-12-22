@@ -152,7 +152,7 @@ const SellOnOrla = () => {
           eyebrow='For independent labels'
           title={<>Sell on <Accent>ORLA.</Accent></>}
           intro='Open your own store, keep your name and prices, and reach shoppers who love independent fashion.'
-          actions={<ApplyButton type='black' />}
+          actions={<ApplyButton type='light' />}
           glance={quickPoints}
         />
 

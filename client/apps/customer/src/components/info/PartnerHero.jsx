@@ -1,53 +1,60 @@
 import { Link } from 'react-router-dom'
 import Container from '../common/Container.jsx'
-import { Eyebrow } from '../../layouts/InfoPage.jsx'
 
-// Image-free hero for the partner pages (Sell / Deliver): ruled paper, soft brand glow,
-// big title on the left and an optional "at a glance" panel on the right.
+// Dark rounded banner card for the partner pages (Sell / Deliver), same style as PageHero,
+// with an optional "at a glance" list on the right.
 const PartnerHero = ({ crumb, eyebrow, title, intro, actions, glance }) => (
-  <section className='relative isolate overflow-hidden border-b border-line bg-ivory text-ink'>
-    <div
-      aria-hidden='true'
-      className='absolute inset-0 -z-10 opacity-60 [background-image:linear-gradient(to_right,rgba(var(--ink-rgb),.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(var(--ink-rgb),.07)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,#000,transparent_95%)]'
-    />
-    <div aria-hidden='true' className='absolute -right-24 -top-32 -z-10 size-[420px] rounded-full bg-clay/25 blur-3xl sm:size-[560px]' />
-    <div aria-hidden='true' className='absolute -bottom-40 left-1/4 -z-10 size-[320px] rounded-full bg-clay-light/30 blur-3xl' />
+  <section className='relative isolate overflow-hidden bg-[#1c1a17] text-ivory'>
+        <div aria-hidden='true' className='pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_100%_0%,rgba(var(--clay-rgb),.42)_0%,rgba(var(--clay-rgb),.14)_38%,transparent_70%)]' />
+        <div aria-hidden='true' className='pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(115deg,#141210_0%,transparent_60%)]' />
+    <Container>
+      <div className='py-12 sm:py-16 lg:py-20'>
 
-    <Container className='grid min-h-[480px] items-end gap-10 pb-12 pt-16 sm:pb-16 lg:min-h-[560px] lg:gap-16 lg:pb-20 lg:[&:has(aside)]:grid-cols-[minmax(0,1fr)_400px]'>
-      <div className='min-w-0'>
-        <nav aria-label='Breadcrumb' className='mb-10 flex items-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-soft'>
-          <Link to='/' className='transition-colors hover:text-ink'>Home</Link>
-          <span aria-hidden='true' className='mx-3 text-clay'>/</span>
-          <span className='text-ink'>{crumb}</span>
-        </nav>
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <h1 className='max-w-[12ch] font-display text-[clamp(46px,8.5vw,112px)] font-semibold leading-[0.93] tracking-[-0.05em] [&_em]:font-editorial [&_em]:font-normal [&_em]:text-clay'>
-          {title}
-        </h1>
-        <p className='mt-6 max-w-[42ch] text-base leading-relaxed text-ink-soft sm:text-lg'>{intro}</p>
-        <div className='mt-9 flex flex-wrap items-center gap-x-7 gap-y-4'>
-          {actions}
-          <a href='#how-it-works' className='border-b border-ink/50 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink transition-colors hover:border-clay hover:text-clay'>
-            How it works
-          </a>
+        <div className={`grid items-end gap-10 ${glance?.length ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16' : ''}`}>
+          <div className='min-w-0'>
+            <nav aria-label='Breadcrumb' className='mb-8 flex items-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/60'>
+              <Link to='/' className='transition-colors hover:text-ivory'>Home</Link>
+              <span aria-hidden='true' className='mx-3 text-clay'>/</span>
+              <span className='text-ivory'>{crumb}</span>
+            </nav>
+            <p className='mb-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory/75'>
+              <span aria-hidden='true' className='h-px w-10 bg-clay' />
+              {eyebrow}
+            </p>
+            <h1 className='max-w-[12ch] font-display text-[clamp(42px,7vw,96px)] font-semibold leading-[0.96] tracking-[-0.05em] [&_em]:font-editorial [&_em]:font-normal [&_em]:text-clay'>
+              {title}
+            </h1>
+            <p className='mt-5 max-w-[42ch] text-[15px] leading-relaxed text-ivory/75 sm:text-lg'>{intro}</p>
+            <div className='mt-8 flex flex-wrap items-center gap-x-7 gap-y-4'>
+              {actions}
+              <a href='#how-it-works' className='border-b border-ivory/50 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:border-clay hover:text-clay'>
+                How it works
+              </a>
+            </div>
+          </div>
+
+          {glance?.length > 0 && (
+            <aside aria-label='At a glance' className='rounded-2xl border border-white/15 bg-white/[0.04] p-6 backdrop-blur-sm sm:p-7'>
+              <p className='text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/60'>At a glance</p>
+              <ul className='mt-5 grid gap-4'>
+                {glance.map(({ icon: Icon, text }) => (
+                  <li key={text} className='flex items-center gap-3.5'>
+                    {Icon && (
+                      <span className='grid size-10 shrink-0 place-items-center rounded-full bg-clay text-ivory'>
+                        <Icon aria-hidden='true' className='size-[18px]' strokeWidth={1.7} />
+                      </span>
+                    )}
+                    <span className='text-sm font-medium leading-snug'>{text}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className='mt-6 border-t border-white/10 pt-5 text-xs leading-relaxed text-ivory/60'>
+                Four short application steps. Our team reviews every label before its store opens.
+              </p>
+            </aside>
+          )}
         </div>
       </div>
-
-      {glance?.length > 0 && (
-        <aside aria-label='At a glance' className='bg-ink p-6 text-ivory shadow-[10px_10px_0_0_var(--clay)] sm:p-8'>
-          <p className='text-[11px] font-semibold uppercase tracking-[0.18em] text-clay-light'>At a glance</p>
-          <ul className='mt-6 grid gap-5'>
-            {glance.map(({ icon: Icon, text }, i) => (
-              <li key={text} className='flex items-center gap-4 border-b border-white/10 pb-5 last:border-b-0 last:pb-0'>
-                <span className='font-mono text-xs text-ivory/50'>{String(i + 1).padStart(2, '0')}</span>
-                {Icon && <Icon aria-hidden='true' className='size-5 shrink-0 text-clay-light' strokeWidth={1.7} />}
-                <span className='text-sm font-medium leading-snug'>{text}</span>
-              </li>
-            ))}
-          </ul>
-          <p className='mt-6 text-xs leading-relaxed text-ivory/60'>Four short application steps. Our team reviews every label before its store opens.</p>
-        </aside>
-      )}
     </Container>
   </section>
 )
