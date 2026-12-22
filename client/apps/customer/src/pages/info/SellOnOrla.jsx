@@ -18,6 +18,7 @@ import Navbar from '../../components/layout/Navbar.jsx'
 import Footer from '../../components/layout/Footer.jsx'
 import Container from '../../components/common/Container.jsx'
 import Button from '../../components/common/Button.jsx'
+import PartnerHero from '../../components/info/PartnerHero.jsx'
 import PartnerApplyGate from '../../components/info/PartnerApplyGate.jsx'
 import SellerApplication from '../../components/account/SellerApplication.jsx'
 import { Accent, Eyebrow } from '../../layouts/InfoPage.jsx'
@@ -71,7 +72,7 @@ const ApplyButton = ({ type = 'light' }) => {
     return (
       <a
         href='/seller'
-        className='inline-flex h-14 w-fit items-center gap-2 bg-clay px-8 text-[12px] font-semibold uppercase tracking-[.1em] text-ivory transition-colors hover:bg-ivory hover:text-ink'
+        className='inline-flex h-14 w-fit items-center gap-2 bg-clay px-8 text-[12px] font-semibold uppercase tracking-[.1em] text-ivory transition-colors hover:bg-ink hover:text-ivory'
       >
         Open seller dashboard
         <FiArrowRight aria-hidden='true' className='size-4' />
@@ -146,63 +147,14 @@ const SellOnOrla = () => {
       <Navbar />
       <main id='main'>
         {/* 1. Hero */}
-        <section className='relative isolate overflow-hidden bg-ink text-ivory'>
-          <img
-            src={siteImages['boutique-interior']}
-            alt='Independent fashion boutique interior with rails of clothing and natural light'
-            fetchPriority='high'
-            decoding='async'
-            className='absolute inset-0 -z-20 size-full object-cover'
-          />
-          <div
-            aria-hidden='true'
-            className='absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(var(--ink-rgb),0.92)_0%,rgba(var(--ink-rgb),0.7)_48%,rgba(var(--ink-rgb),0.35)_100%)] max-lg:bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0.55)_0%,rgba(var(--ink-rgb),0.9)_70%)]'
-          />
-
-          <Container className='grid min-h-[600px] items-end gap-10 pb-12 pt-24 sm:pb-16 lg:min-h-[660px] lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16 lg:pb-20'>
-            <div className='min-w-0'>
-              <nav aria-label='Breadcrumb' className='mb-8 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/70'>
-                <Link to='/' className='transition-colors hover:text-ivory'>Home</Link>
-                <span aria-hidden='true' className='text-clay'>/</span>
-                <span className='text-ivory'>Sell on ORLA</span>
-              </nav>
-              <Eyebrow light>For independent labels</Eyebrow>
-              <h1 className='max-w-[11ch] font-display text-[clamp(44px,8vw,92px)] font-semibold leading-[0.94] tracking-[-0.05em]'>
-                Sell on <Accent>ORLA.</Accent>
-              </h1>
-              <p className='mt-6 max-w-[42ch] text-[15px] leading-relaxed text-ivory/85 sm:text-lg'>
-                Open your own store, keep your name and prices, and reach shoppers who love independent fashion.
-              </p>
-              <div className='mt-9 flex flex-wrap items-center gap-x-7 gap-y-4'>
-                <ApplyButton />
-                <a
-                  href='#how-it-works'
-                  className='border-b border-ivory/55 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:border-clay hover:text-clay'
-                >
-                  How it works
-                </a>
-              </div>
-            </div>
-
-            {/* At a glance */}
-            <div className='rounded-2xl border border-white/15 bg-ink/55 p-6 backdrop-blur-md sm:p-7'>
-              <p className='text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/60'>At a glance</p>
-              <ul className='mt-5 grid gap-4'>
-                {quickPoints.map(({ icon: Icon, text }) => (
-                  <li key={text} className='flex items-center gap-3.5'>
-                    <span className='grid size-10 shrink-0 place-items-center rounded-full bg-clay text-ivory'>
-                      <Icon aria-hidden='true' className='size-[18px]' strokeWidth={1.7} />
-                    </span>
-                    <span className='text-sm font-medium leading-snug'>{text}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className='mt-6 border-t border-white/10 pt-5 text-xs leading-relaxed text-ivory/65'>
-                Four short application steps. Our team reviews every label before its store opens.
-              </p>
-            </div>
-          </Container>
-        </section>
+        <PartnerHero
+          crumb='Sell on ORLA'
+          eyebrow='For independent labels'
+          title={<>Sell on <Accent>ORLA.</Accent></>}
+          intro='Open your own store, keep your name and prices, and reach shoppers who love independent fashion.'
+          actions={<ApplyButton type='black' />}
+          glance={quickPoints}
+        />
 
         {/* 2. Benefits */}
         <section aria-labelledby='benefits-heading' className='border-b border-line bg-ivory'>
@@ -214,9 +166,6 @@ const SellOnOrla = () => {
                   Everything your label <Accent>needs.</Accent>
                 </h2>
               </div>
-              <p className='max-w-[38ch] text-sm leading-7 text-ink-soft sm:text-[15px]'>
-                A store of your own, the tools to run it, and shoppers who come for independent fashion.
-              </p>
             </div>
 
             <ul className='mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
@@ -356,26 +305,23 @@ const SellOnOrla = () => {
         </section>
 
         {/* 6. Closing call to action */}
-        <section className='relative isolate overflow-hidden bg-ink text-ivory'>
-          <img
-            src={siteImages['collection-category-banner']}
-            alt=''
-            loading='lazy'
-            decoding='async'
-            className='absolute inset-0 -z-20 size-full object-cover opacity-30'
-          />
-          <div aria-hidden='true' className='absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/85 to-ink/50' />
-          <Container className='flex flex-col items-start justify-between gap-8 py-14 sm:py-16 lg:flex-row lg:items-end'>
-            <div className='max-w-xl'>
-              <Eyebrow light>Ready?</Eyebrow>
-              <h2 className={heading}>
-                Open your store <Accent>on ORLA.</Accent>
-              </h2>
-              <p className='mt-4 max-w-[44ch] text-sm leading-7 text-ivory/75 sm:text-base'>
-                The application has four short steps. Sign in, tell us about your label and our team will review it.
-              </p>
+        <section aria-labelledby='sell-cta-heading' className='bg-ivory'>
+          <Container className='py-14 sm:py-20'>
+            <div className='relative isolate overflow-hidden bg-clay p-8 text-ivory sm:p-12 lg:p-16'>
+              <span aria-hidden='true' className='pointer-events-none absolute -right-6 -top-10 -z-10 select-none font-editorial text-[clamp(14rem,30vw,26rem)] italic leading-none text-ivory/10'>O</span>
+              <div className='flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-end'>
+                <div className='max-w-2xl'>
+                  <p className='mb-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-ivory/80'>Ready?</p>
+                  <h2 id='sell-cta-heading' className='font-display text-[clamp(38px,6vw,84px)] font-semibold leading-[0.95] tracking-[-0.05em] [&_em]:font-editorial [&_em]:font-normal [&_em]:text-ink'>
+                    Open your store <Accent>on ORLA.</Accent>
+                  </h2>
+                  <p className='mt-6 max-w-[44ch] text-sm leading-7 text-ivory/85 sm:text-base'>
+                    The application has four short steps. Sign in, tell us about your label and our team will review it.
+                  </p>
+                </div>
+                <ApplyButton type='light' />
+              </div>
             </div>
-            <ApplyButton />
           </Container>
         </section>
       </main>

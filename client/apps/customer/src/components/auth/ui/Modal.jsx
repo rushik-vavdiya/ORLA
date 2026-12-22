@@ -50,9 +50,12 @@ export default function Modal({ open, onClose, labelledBy, children, width = "ma
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto">
+    <div className="fixed inset-0 z-[300] overflow-y-auto overscroll-contain">
       <div className="fixed inset-0 animate-fade-in bg-stone-950/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex min-h-full items-end justify-center p-0 sm:items-center sm:p-6">
+      <div
+        className="relative flex min-h-full items-end justify-center p-0 sm:items-center sm:p-6"
+        onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      >
         <div
           ref={panelRef}
           role="dialog"

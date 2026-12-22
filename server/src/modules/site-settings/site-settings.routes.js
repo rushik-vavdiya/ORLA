@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware.js'
 import { upload, validateImageFile } from '../../middlewares/upload.middleware.js'
+import { cacheResponse } from '../../middlewares/cache.middleware.js'
 import { validate } from '../../middlewares/validate.middleware.js'
 import {
   getSiteSettingsController,
@@ -17,7 +18,7 @@ import {
 
 const router = Router()
 
-router.get('/', getSiteSettingsController)
+router.get('/', cacheResponse, getSiteSettingsController)
 
 router.patch(
   '/',

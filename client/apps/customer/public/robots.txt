@@ -3,4 +3,11 @@ Allow: /
 Disallow: /admin/
 Disallow: /seller/
 Disallow: /delivery/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /profile
+Disallow: /order
+Disallow: /*?auth=
+
 Sitemap: https://orla-store.vercel.app/sitemap.xml

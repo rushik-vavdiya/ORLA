@@ -69,6 +69,9 @@ export const appConfig = (app, { base = '/', proxy = {}, plugins = [] } = {}) =>
   },
   preview: { proxy: apiProxy },
   build: {
+    target: 'es2022',
+    cssMinify: true,
+    reportCompressedSize: false,
     outDir: `${clientDir}dist${base}`,
     // The customer app is built first and clears dist/; the others go inside it
     emptyOutDir: true,
@@ -76,7 +79,11 @@ export const appConfig = (app, { base = '/', proxy = {}, plugins = [] } = {}) =>
       output: {
         // Libraries change rarely, so returning visitors keep them cached
         codeSplitting: {
-          groups: [{ name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|react-redux|@reduxjs|axios|scheduler)[\\/]/ }],
+          groups: [
+            { name: 'motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
+            { name: 'charts', test: /node_modules[\\/](recharts|d3-[a-z-]+|victory-vendor)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|react-redux|@reduxjs|axios|scheduler)[\\/]/ }
+          ],
         },
       },
     },

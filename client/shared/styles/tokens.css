@@ -1,0 +1,299 @@
+/* ============================================================
+   ORLA design tokens — "Cobalt & Chalk"
+   Direction: modern-minimal premium. Chalk paper, near-black ink, one electric
+   cobalt, one acid-lime highlight. Pill buttons, large soft radii, hairline
+   borders, flat surfaces (depth comes from contrast, not shadow).
+   Semantic tokens (canvas, surface, fg…) flip in dark mode; Tailwind sees them
+   through @theme inline below. Legacy names (ivory, ink, clay, stone) live in
+   index.css and point at these values.
+   ============================================================ */
+
+:root {
+  /* Brand: electric cobalt (600 is the legacy --clay, admin-editable) */
+  --brand-50: #eef0ff;
+  --brand-100: #dde1ff;
+  --brand-200: #bcc4ff;
+  --brand-300: #939fff;
+  --brand-400: #6574ff;
+  --brand-500: #3f50ff;
+  --brand-600: var(--clay, #2b3dff);
+  --brand-700: #1f2dd1;
+  --brand-800: #1a24a3;
+  --brand-900: #141b73;
+
+  /* Accent: acid lime, for highlights, badges and marquees (always with ink text) */
+  --accent-50: #f9ffe3;
+  --accent-100: #f0ffb5;
+  --accent-300: #e2ff6b;
+  --accent-500: #d4fb3a;
+  --accent-700: #7d9a00;
+
+  /* Cool chalk neutrals (500 is AA on the page colour) */
+  --neutral-0: #ffffff;
+  --neutral-50: #f9f9f7;
+  --neutral-100: var(--ivory, #f1f1ed);
+  --neutral-200: #e6e6e0;
+  --neutral-300: var(--stone, #d3d3cb);
+  --neutral-400: #a6a69d;
+  --neutral-500: #6a6a63;
+  --neutral-600: #5a5a54;
+  --neutral-700: #3d3d39;
+  --neutral-800: #232321;
+  --neutral-900: var(--ink, #0c0c0e);
+  --neutral-950: #08080a;
+
+  /* Status */
+  --success-50: #e9f8ef;
+  --success-500: #12803f;
+  --success-700: #0c5c2d;
+  --warning-50: #fff5df;
+  --warning-500: #a86400;
+  --warning-700: #764500;
+  --danger-50: #ffecea;
+  --danger-500: #cf2e1f;
+  --danger-700: #96200f;
+  --info-50: #e9f1ff;
+  --info-500: #1f5fd6;
+  --info-700: #17479e;
+
+  /* Semantic (light) */
+  --canvas: var(--neutral-100);
+  --surface: var(--neutral-0);
+  --surface-2: var(--neutral-50);
+  --surface-sunken: var(--neutral-200);
+  --fg: var(--neutral-900);
+  --fg-muted: var(--neutral-600);
+  --fg-subtle: var(--neutral-500);
+  --fg-on-brand: #ffffff;
+  --border: color-mix(in srgb, var(--neutral-900) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--neutral-900) 22%, transparent);
+  --ring: var(--brand-500);
+  --primary: var(--brand-600);
+  --primary-hover: var(--brand-700);
+  --primary-soft: var(--brand-50);
+
+  /* Type: Bricolage Grotesque (display) + Hanken Grotesk (body) + JetBrains Mono (labels) */
+  --font-heading-stack: "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif;
+  --text-xs: clamp(0.72rem, 0.7rem + 0.1vw, 0.78rem);
+  --text-sm: clamp(0.84rem, 0.82rem + 0.1vw, 0.92rem);
+  --text-base: clamp(0.95rem, 0.93rem + 0.1vw, 1.02rem);
+  --text-lg: clamp(1.08rem, 1rem + 0.3vw, 1.25rem);
+  --text-xl: clamp(1.3rem, 1.1rem + 0.8vw, 1.75rem);
+  --text-2xl: clamp(1.7rem, 1.2rem + 1.8vw, 2.6rem);
+  --text-3xl: clamp(2.1rem, 1.3rem + 3vw, 3.75rem);
+  --text-4xl: clamp(2.6rem, 1.3rem + 5vw, 5.5rem);
+  --text-hero: clamp(3.2rem, 1rem + 9vw, 9.5rem);
+
+  /* Radius: soft and large */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 28px;
+
+  /* Elevation: flat by default, one real shadow for floating layers */
+  --shadow-1: 0 0 0 1px rgb(12 12 14 / 0.04);
+  --shadow-2: 0 1px 2px rgb(12 12 14 / 0.05), 0 4px 12px rgb(12 12 14 / 0.05);
+  --shadow-3: 0 10px 30px rgb(12 12 14 / 0.1);
+  --shadow-4: 0 24px 64px rgb(12 12 14 / 0.2);
+  --shadow-glow: 0 0 0 1px rgb(43 61 255 / 0.2), 0 10px 36px rgb(43 61 255 / 0.32);
+  --glass-bg: rgb(244 244 241 / 0.78);
+  --glass-border: rgb(12 12 14 / 0.08);
+
+  /* Gradients and texture: lime + cobalt light, no purple */
+  --gradient-brand: linear-gradient(135deg, var(--brand-500), var(--brand-700));
+  --gradient-mesh:
+    radial-gradient(at 12% 18%, rgb(43 61 255 / 0.5) 0, transparent 48%),
+    radial-gradient(at 88% 12%, rgb(212 251 58 / 0.4) 0, transparent 46%),
+    radial-gradient(at 72% 90%, rgb(43 61 255 / 0.3) 0, transparent 52%);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --duration-slow: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Layout */
+  --container-max: 1560px;
+}
+
+/* Dark mode: set data-theme="dark" on <html> */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #09090c;
+  --surface: #131318;
+  --surface-2: #191920;
+  --surface-sunken: #0e0e12;
+  --fg: #f3f3ef;
+  --fg-muted: #a8a8a0;
+  --fg-subtle: #83837c;
+  --border: rgb(243 243 239 / 0.11);
+  --border-strong: rgb(243 243 239 / 0.24);
+  --ring: var(--accent-500);
+  --primary: var(--brand-400);
+  --primary-hover: var(--brand-300);
+  --fg-on-brand: #ffffff;
+  --primary-soft: rgb(101 116 255 / 0.16);
+  --success-50: rgb(18 128 63 / 0.2);
+  --warning-50: rgb(168 100 0 / 0.22);
+  --danger-50: rgb(207 46 31 / 0.2);
+  --info-50: rgb(31 95 214 / 0.22);
+  --success-500: #4cc680;
+  --warning-500: #f0b04a;
+  --danger-500: #ff7a6b;
+  --info-500: #7fb0ff;
+  --shadow-1: 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 10px 28px rgb(0 0 0 / 0.55);
+  --shadow-4: 0 24px 60px rgb(0 0 0 / 0.65);
+  --glass-bg: rgb(19 19 24 / 0.78);
+  --glass-border: rgb(243 243 239 / 0.09);
+}
+
+@theme inline {
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-accent-50: var(--accent-50);
+  --color-accent-100: var(--accent-100);
+  --color-accent-300: var(--accent-300);
+  --color-accent-500: var(--accent-500);
+  --color-accent-700: var(--accent-700);
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-800: var(--neutral-800);
+  --color-neutral-900: var(--neutral-900);
+  --color-success-50: var(--success-50);
+  --color-success-500: var(--success-500);
+  --color-success-700: var(--success-700);
+  --color-warning-50: var(--warning-50);
+  --color-warning-500: var(--warning-500);
+  --color-warning-700: var(--warning-700);
+  --color-danger-50: var(--danger-50);
+  --color-danger-500: var(--danger-500);
+  --color-danger-700: var(--danger-700);
+  --color-info-50: var(--info-50);
+  --color-info-500: var(--info-500);
+  --color-info-700: var(--info-700);
+
+  /* Semantic: bg-canvas, bg-surface, text-fg, text-fg-muted, border-border, bg-primary */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-fg-on-brand: var(--fg-on-brand);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+
+  --font-heading: var(--font-heading-stack);
+  --text-fluid-xs: var(--text-xs);
+  --text-fluid-sm: var(--text-sm);
+  --text-fluid-base: var(--text-base);
+  --text-fluid-lg: var(--text-lg);
+  --text-fluid-xl: var(--text-xl);
+  --text-fluid-2xl: var(--text-2xl);
+  --text-fluid-3xl: var(--text-3xl);
+  --text-fluid-4xl: var(--text-4xl);
+  --text-fluid-hero: var(--text-hero);
+
+  --radius-ui-sm: var(--radius-sm);
+  --radius-ui-md: var(--radius-md);
+  --radius-ui-lg: var(--radius-lg);
+  --radius-ui-xl: var(--radius-xl);
+
+  --shadow-elev-1: var(--shadow-1);
+  --shadow-elev-2: var(--shadow-2);
+  --shadow-elev-3: var(--shadow-3);
+  --shadow-elev-4: var(--shadow-4);
+  --shadow-brand-glow: var(--shadow-glow);
+
+  --ease-ui: var(--ease-out);
+  --breakpoint-xs: 30rem;
+}
+
+/* ---------- Utilities ---------- */
+@utility container-ui {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+  @media (min-width: 640px) { padding-inline: 2rem; }
+  @media (min-width: 1024px) { padding-inline: 3rem; }
+}
+@utility glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+@utility glow { box-shadow: var(--shadow-glow); }
+@utility bg-brand-gradient { background-image: var(--gradient-brand); }
+@utility bg-mesh { background-image: var(--gradient-mesh); }
+@utility bg-noise {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--noise);
+    opacity: 0.05;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+}
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+@utility transition-ui {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: var(--duration-base);
+  transition-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0.01ms; --duration-base: 0.01ms; --duration-slow: 0.01ms; }
+}
+
+/* dark: variant follows data-theme="dark" instead of the OS setting */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Hero / decorative motion */
+@keyframes aurora {
+  0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); }
+  50% { transform: translate3d(4%, 3%, 0) scale(1.12); }
+}
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes scroll-dot {
+  0% { transform: translateY(0); opacity: 1; }
+  80%, 100% { transform: translateY(14px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe-anim { animation: none !important; }
+}

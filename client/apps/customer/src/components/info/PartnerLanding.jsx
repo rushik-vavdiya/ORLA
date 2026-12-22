@@ -5,6 +5,7 @@ import AnnouncementBar from '../layout/AnnouncementBar.jsx'
 import Navbar from '../layout/Navbar.jsx'
 import Footer from '../layout/Footer.jsx'
 import Container from '../common/Container.jsx'
+import PartnerHero from './PartnerHero.jsx'
 import { Accent, Eyebrow } from '../../layouts/InfoPage.jsx'
 
 const SectionTitle = ({ eyebrow, children, intro, center = false }) => (
@@ -99,7 +100,6 @@ const PartnerLanding = ({
   intro,
   image,
   imageAlt,
-  imagePosition = 'center',
   faqImage,
   faqImageAlt,
   quickPoints,
@@ -146,55 +146,7 @@ const PartnerLanding = ({
       <Navbar />
       <main id='main'>
         {/* 1. Hero */}
-        <section className='relative isolate min-h-[78svh] overflow-hidden bg-ink text-ivory sm:min-h-[560px] lg:min-h-[640px]'>
-          <img
-            src={image}
-            alt={imageAlt}
-            fetchPriority='high'
-            decoding='async'
-            className='absolute inset-0 -z-20 size-full object-cover'
-            style={{ objectPosition: imagePosition }}
-          />
-          <div
-            aria-hidden='true'
-            className='absolute inset-0 -z-10 bg-[linear-gradient(105deg,rgba(var(--ink-rgb),0.9)_0%,rgba(var(--ink-rgb),0.64)_45%,rgba(var(--ink-rgb),0.28)_100%)] max-sm:bg-[linear-gradient(180deg,rgba(var(--ink-rgb),0.45)_0%,rgba(var(--ink-rgb),0.82)_58%,rgba(var(--ink-rgb),0.94)_100%)]'
-          />
-
-          <Container className='relative flex min-h-[78svh] flex-col justify-end pb-10 pt-24 sm:min-h-[560px] sm:pb-14 sm:pt-28 lg:min-h-[640px] lg:pb-16'>
-            <nav
-              aria-label='Breadcrumb'
-              className='mb-6 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory/70 sm:mb-8'
-            >
-              <Link to='/' className='transition-colors hover:text-ivory'>
-                Home
-              </Link>
-              <span aria-hidden='true' className='text-clay'>
-                /
-              </span>
-              <span className='text-ivory'>{crumb}</span>
-            </nav>
-
-            <Eyebrow light>{eyebrow}</Eyebrow>
-
-            <h1 className='mt-1 max-w-[11ch] font-display text-[clamp(42px,9vw,88px)] font-semibold leading-[0.94] tracking-[-0.05em]'>
-              {title}
-            </h1>
-
-            <p className='mt-5 max-w-[40ch] text-[15px] leading-relaxed text-ivory/85 sm:mt-6 sm:text-lg'>
-              {intro}
-            </p>
-
-            <div className='mt-8 flex flex-wrap items-center gap-x-7 gap-y-4 sm:mt-10'>
-              {apply('light')}
-              <a
-                href='#how-it-works'
-                className='border-b border-ivory/55 pb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ivory transition-colors hover:border-clay hover:text-clay'
-              >
-                How it works
-              </a>
-            </div>
-          </Container>
-        </section>
+        <PartnerHero crumb={crumb} eyebrow={eyebrow} title={title} intro={intro} actions={apply('black')} />
 
         {/* 2. Quick points */}
         {quickPoints?.length > 0 && (
