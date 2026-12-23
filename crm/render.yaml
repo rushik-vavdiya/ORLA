@@ -14,6 +14,8 @@ services:
         value: production
       - key: TRUST_PROXY
         value: "true"
+      - key: CRM_CROSS_SITE      # web app and API are on different addresses
+        value: "true"
       - key: MONGO_DB_NAME
         value: orla_crm
       - key: MONGO_URI          # your own MongoDB (Atlas) connection string: you paste this one

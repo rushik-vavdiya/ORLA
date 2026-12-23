@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, "..", "");
   const apiPort = env.CRM_PORT || 5100;
   return {
-    envDir: "..",
+    envDir: ".", // VITE_* settings live in client/.env
     plugins: [react(), tailwindcss()],
     server: {
       port: Number(env.CRM_CLIENT_PORT || 5200),

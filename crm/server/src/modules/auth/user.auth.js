@@ -12,8 +12,8 @@ export const signSession = (user) =>
 
 export const sessionCookieOptions = {
   httpOnly: true,
-  sameSite: "lax",
-  secure: env.nodeEnv === "production",
+  sameSite: env.crossSite ? "none" : "lax",
+  secure: env.crossSite || env.nodeEnv === "production",
   maxAge: 7 * 24 * 3600 * 1000,
   path: "/",
 };

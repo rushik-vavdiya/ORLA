@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { useGet, useSend } from "../../api/api.js";
 import { Badge, Button, Card, CardHead, Empty, Field, Input, Table, Tabs, Time } from "../../components/ui.jsx";
 import { Pager, usePager } from "../../components/Pager.jsx";
+import { API_URL } from "../../api/api.js";
 
 const base = () => `${location.origin}/api/crm/v1`;
 const SNIPPETS = (b) => ({
@@ -21,7 +22,7 @@ curl -X POST ${b}/orders \\
   -d '{"externalId":"1001","status":"paid","total":2499,"contact":{"email":"asha@example.com"},"items":[{"sku":"SHIRT-1","name":"Linen shirt","qty":1,"price":2499}]}'`,
   node: `import { OrlaCRM } from "orla-crm-sdk";
 
-const crm = new OrlaCRM({ apiKey: process.env.CRM_API_KEY, baseUrl: "${location.origin}" });
+const crm = new OrlaCRM({ apiKey: process.env.CRM_API_KEY, baseUrl: "${API_URL || location.origin}" });
 
 await crm.contacts.upsert({ email: "asha@example.com", firstName: "Asha", tags: ["newsletter"] });
 await crm.events.track({ type: "wishlist_added", contact: { email: "asha@example.com" }, properties: { sku: "SHIRT-1" } });
@@ -44,7 +45,7 @@ requests.post(f"{BASE}/events", timeout=5, headers={**H, "Idempotency-Key": "evt
   browser: `<!-- Publishable key (orla_pub_...) only: it can send events and upsert contacts, and only from your allowed origins. -->
 <script type="module">
   import { OrlaCRM } from "${location.origin}/sdk/index.js";
-  const crm = new OrlaCRM({ apiKey: "orla_pub_xxxxxxxx_xxxxxxxx", baseUrl: "${location.origin}" });
+  const crm = new OrlaCRM({ apiKey: "orla_pub_xxxxxxxx_xxxxxxxx", baseUrl: "${API_URL || location.origin}" });
   crm.events.track({ type: "page_view", contact: { email: currentUserEmail }, properties: { path: location.pathname } });
 </script>`,
   webhook: `import { verifyWebhook } from "orla-crm-sdk/webhooks";

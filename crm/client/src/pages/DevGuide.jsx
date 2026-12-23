@@ -4,8 +4,9 @@ import { ArrowRight, Check, Copy } from "lucide-react";
 import toast from "react-hot-toast";
 import { PageHeader, Segmented } from "../components/ui.jsx";
 import { highlight } from "../lib/highlight.jsx";
+import { API_URL } from "../api/api.js";
 
-const origin = () => location.origin;
+const origin = () => API_URL || location.origin;
 
 /* ------------------------------------------------------------------ snippets */
 

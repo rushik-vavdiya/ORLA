@@ -6,6 +6,9 @@ import { createApi } from "@reduxjs/toolkit/query/react";
  *   useSend()  -> send({ url, method, body, invalidates: ["Contacts"], optimistic: {...} })
  * Errors always arrive as { status, code, message, details }.
  */
+/** Full address of the backend, from client/.env (VITE_API_URL). Empty means same address as the page (dev proxy). */
+export const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 export class ApiError extends Error {
   constructor({ status, code, message, details }) { super(message); this.status = status; this.code = code; this.details = details; }
 }
@@ -20,7 +23,7 @@ const qs = (p) => {
 export async function request({ url, method = "GET", params, body, raw, headers }) {
   let res;
   try {
-    res = await fetch(`/api/crm${url}${qs(params)}`, { method, credentials: "include", headers: { ...(body !== undefined && !raw && { "Content-Type": "application/json" }), ...headers }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
+    res = await fetch(`${API_URL}/api/crm${url}${qs(params)}`, { method, credentials: "include", headers: { ...(body !== undefined && !raw && { "Content-Type": "application/json" }), ...headers }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
   } catch { throw new ApiError({ status: 0, code: "network", message: "Cannot reach the server. Check your connection." }); }
   if (res.status === 204) return { data: null };
   const ct = res.headers.get("content-type") ?? "";

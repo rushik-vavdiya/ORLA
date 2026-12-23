@@ -8,6 +8,8 @@ export const env = {
   mongoUri: process.env.MONGO_URI || "",
   mongoDataDir: process.env.MONGO_DATA_DIR || ".data/mongo",
   mongoDbName: process.env.MONGO_DB_NAME || "orla_crm",
+  // true when the web app and the API are on different sites (e.g. Vercel + Render): the login cookie must then be SameSite=None
+  crossSite: process.env.CRM_CROSS_SITE === "true",
   trustProxy: process.env.TRUST_PROXY === "true" ? 1 : false,
   jwtSecret: process.env.JWT_SECRET || "dev-only-secret",
   allowPrivateTargets: process.env.ALLOW_PRIVATE_TARGETS === "true" || (process.env.NODE_ENV || "development") !== "production",
