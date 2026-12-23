@@ -9,6 +9,7 @@ let uriFile = null;
 
 /** Connects to MONGO_URI, or starts an embedded MongoDB when none is configured. */
 export async function connectDb(uri = env.mongoUri) {
+  if (!uri && env.nodeEnv === "production") throw new Error("MONGO_URI is not set. In production the CRM needs a real MongoDB connection string (for example MongoDB Atlas): add it in your host's environment settings.");
   if (!uri) {
     const { MongoMemoryServer } = await import("mongodb-memory-server");
     const dbPath = path.resolve(env.mongoDataDir);
