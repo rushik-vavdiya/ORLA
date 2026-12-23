@@ -1,0 +1,28 @@
+# Render Blueprint for the ORLA CRM API. In Render: New > Blueprint, choose this repo,
+# and set "Blueprint file path" to crm/render.yaml.
+services:
+  - type: web
+    name: orla-crm-api
+    runtime: node
+    rootDir: crm/server
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/crm/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: MONGO_DB_NAME
+        value: orla_crm
+      - key: MONGO_URI          # your own MongoDB (Atlas) connection string: you paste this one
+        sync: false
+      - key: CRM_CLIENT_URL     # the Vercel address of the web app, e.g. https://orla-crm.vercel.app
+        sync: false
+      - key: CRM_PUBLIC_URL     # this API's own address, e.g. https://orla-crm-api.onrender.com
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SECRETS_KEY
+        generateValue: true
