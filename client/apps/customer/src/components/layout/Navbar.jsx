@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { dashboardFor } from '../../utils/roleDashboard.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
@@ -45,6 +45,8 @@ const Navbar = () => {
   const [cartOpen, setCartOpen] = useState(false)
   const [stuck, setStuck] = useState(false)
   const [logoutLoading, setLogoutLoading] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const accountRef = useRef(null)
   const [logoutError, setLogoutError] = useState('')
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -52,6 +54,21 @@ const Navbar = () => {
   const wishlistCount = useSelector((state) => state.wishlist.items.length)
   const cartCount = useSelector((state) => state.cart.totalItems)
   const categories = useSelector((state) => state.category.categories)
+
+  // Account popup: closes on an outside click, Escape, or when a menu item is chosen
+  useEffect(() => {
+    if (!accountOpen) return undefined
+    const onDown = (event) => { if (!accountRef.current?.contains(event.target)) setAccountOpen(false) }
+    const onKey = (event) => { if (event.key === 'Escape') setAccountOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('touchstart', onDown, { passive: true })
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('touchstart', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [accountOpen])
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > 10)
@@ -195,14 +212,15 @@ const Navbar = () => {
             <button type="button" onClick={() => setSearchOpen((open) => !open)} aria-label={searchOpen ? 'Close search' : 'Search'} aria-expanded={searchOpen} className="max-[600px]:hidden inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="search" /><span className="max-[1100px]:hidden">Search</span></button>
             {user ? (
               <>
-                <div className="group relative max-[600px]:hidden">
-                  <Link to={profilePath} aria-label="My profile" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]">
+                <div ref={accountRef} className="group relative max-[600px]:hidden">
+                  <button type="button" onClick={() => setAccountOpen((open) => !open)} aria-label="Account menu" aria-expanded={accountOpen} aria-haspopup="menu" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]">
                     <Icon name="account" />
                     <span className="max-[1100px]:hidden">Profile</span>
-                  </Link>
-                  <div className="invisible absolute right-0 top-full z-[101] w-48 translate-y-2 border border-[var(--line)] bg-[var(--ivory)] p-2 text-[13px] opacity-0 shadow-lg transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                  </button>
+                  <div role="menu" className={`absolute right-0 top-full z-[101] w-48 border border-[var(--line)] bg-[var(--ivory)] p-2 text-[13px] shadow-lg transition-all duration-200 ${accountOpen ? 'visible translate-y-0 opacity-100' : 'invisible translate-y-2 opacity-0 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100'}`}>
                     <Link
                       to={profilePath}
+                      onClick={() => setAccountOpen(false)}
                       className="block px-3 py-2.5 transition-colors hover:bg-[var(--stone)]"
                     >
                       My profile
@@ -228,7 +246,7 @@ const Navbar = () => {
                 </div>
               </>
             ) : (
-              <Link to="/login" aria-label="Account" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)] max-[1100px]:hidden"><Icon name="account" /><span>Account</span></Link>
+              <Link to="/login" aria-label="Account" className="inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)] max-[600px]:hidden"><Icon name="account" /><span className="max-[1100px]:hidden">Account</span></Link>
             )}
             <button type="button" onClick={openWishlist} aria-label={`Wishlist${wishlistCount ? `, ${wishlistCount} saved` : ''}`} aria-expanded={wishlistOpen} aria-controls="wishlist-drawer" className="relative inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="heart" /><span className="max-[1100px]:hidden">Wishlist</span><span className={`absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--clay)] px-1 text-[10px] text-white transition-transform ${wishlistCount ? 'scale-100' : 'scale-0'}`}>{wishlistCount > 99 ? '99+' : wishlistCount}</span></button>
             <button type="button" onClick={openCart} aria-label={`Open cart${cartCount ? `, ${cartCount} items` : ''}`} aria-expanded={cartOpen} aria-controls="cart-drawer" className="relative inline-flex items-center gap-2 p-2.5 font-[Inter,system-ui,sans-serif] text-[13px] font-medium tracking-normal transition-colors hover:text-[var(--clay)]"><Icon name="bag" /><span className="max-[1100px]:hidden">Cart</span><span className={`absolute right-0 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--clay)] px-1 text-[10px] text-white transition-transform ${cartCount ? 'scale-100' : 'scale-0'}`}>{cartCount > 99 ? '99+' : cartCount}</span></button>
