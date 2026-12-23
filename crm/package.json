@@ -1,0 +1,20 @@
+{
+  "name": "orla-crm",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ORLA CRM: standalone, API-first, multi-tenant CRM",
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c \"#9A4E32,#171614\" \"npm run server\" \"npm run client\"",
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "seed": "npm --prefix server run seed",
+    "test": "npm --prefix server test && npm --prefix packages/orla-crm-sdk test && npm --prefix examples/connect-orla test",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install && npm --prefix packages/orla-crm-sdk install && npm --prefix examples/connect-orla install && npm --prefix examples/connect-any-express install",
+    "proof": "npm --prefix examples/connect-any-express run proof"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

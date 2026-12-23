@@ -3,6 +3,7 @@ import {
   FiBriefcase,
   FiCreditCard,
   FiGrid,
+  FiLink2,
   FiImage,
   FiLayout,
   FiMail,
@@ -49,6 +50,7 @@ export const adminNavigation = [
       { label: 'Newsletter signups', to: `${ADMIN_BASE_PATH}/newsletter`, icon: FiSend },
       { label: 'Email templates', to: `${ADMIN_BASE_PATH}/email-templates`, icon: FiLayout },
       { label: 'Reviews', to: `${ADMIN_BASE_PATH}/reviews`, icon: FiStar },
+      { label: 'CRM connection', to: `${ADMIN_BASE_PATH}/crm`, icon: FiLink2 },
       { label: 'Settings', to: `${ADMIN_BASE_PATH}/settings`, icon: FiSettings }
     ]
   }

@@ -1,0 +1,29 @@
+{
+  "name": "orla-crm-sdk",
+  "version": "0.1.0",
+  "description": "Zero-dependency client for the ORLA CRM Integration API (Node 18+ and browsers)",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    },
+    "./webhooks": {
+      "types": "./src/webhooks.d.ts",
+      "import": "./src/webhooks.js"
+    },
+    "./resilient": {
+      "types": "./src/resilient.d.ts",
+      "import": "./src/resilient.js"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "license": "MIT"
+}

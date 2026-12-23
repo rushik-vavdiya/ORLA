@@ -5,11 +5,13 @@ import DeliveryPartner from '../delivery/delivery.model.js'
 import { areaRoom, sendLive } from '../../config/socket.js'
 import { logger } from '../../config/logger.js'
 import Order from './order.model.js'
+import { crmSyncOrder } from '../crm/crm.service.js'
 
 // Call this AFTER an order was saved. It tells everyone who looks at the order:
 // the customer, the sellers, the admins, the assigned rider, and partners in that area.
 // A live message that fails must never break the real request, so errors are only logged.
 export const announceOrder = async order => {
+  crmSyncOrder(order) // CRM: fire and forget, never throws
   try {
     const message = {
       orderId: String(order._id),

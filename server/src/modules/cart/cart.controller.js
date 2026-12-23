@@ -1,5 +1,6 @@
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendResponse } from "../../utils/sendResponse.js";
+import { crmSyncCart } from "../crm/crm.service.js";
 
 import {
   addToCart,
@@ -23,6 +24,7 @@ export const addToCartController = asyncHandler(async (req, res) => {
     ...req.validated.body,
   });
 
+  crmSyncCart(req.auth.userId, cart);
   return sendResponse(req, res, 200, "Item added to cart", cart);
 });
 
@@ -34,6 +36,7 @@ export const updateCartItemController = asyncHandler(async (req, res) => {
     quantity: req.validated.body.quantity,
   });
 
+  crmSyncCart(req.auth.userId, cart);
   return sendResponse(req, res, 200, "Cart item updated", cart);
 });
 
@@ -44,6 +47,7 @@ export const removeCartItemController = asyncHandler(async (req, res) => {
     itemId: req.validated.params.itemId,
   });
 
+  crmSyncCart(req.auth.userId, cart);
   return sendResponse(req, res, 200, "Cart item removed", cart);
 });
 
@@ -51,5 +55,6 @@ export const removeCartItemController = asyncHandler(async (req, res) => {
 export const clearCartController = asyncHandler(async (req, res) => {
   const cart = await clearCart(req.auth.userId);
 
+  crmSyncCart(req.auth.userId, cart);
   return sendResponse(req, res, 200, "Cart cleared successfully", cart);
 });

@@ -1,0 +1,24 @@
+
+> Create a throwaway workspace and a connection key
+  key orla_live_3b975ae7... (6 scopes)
+
+> Open the CRM's live socket as the web app would
+  connected
+
+> Start the example shop and drive it
+  POST /signup    201
+  POST /cart      200
+  POST /checkout  201
+  POST /contact   202
+
+> Wait for the CRM to announce them
+  live  contact.created
+  live  event.received
+  live  order.placed
+  live  ticket.created
+
+> Check the stored records through the CRM API
+  contact buyer-mxzqklc4@example.test  lifetime value 3200  orders 1  stage customer
+  timeline: Ticket #1: Sizing question | Order o-mxzqklc4 placed | signup | Contact created
+
+PROOF OK: contact, order, event and ticket arrived live and are stored.

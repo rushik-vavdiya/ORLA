@@ -1,0 +1,18 @@
+{
+  "name": "connect-any-express",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A tiny Express shop wired to ORLA CRM. Copy the crm.js lines into your own app.",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "proof": "node proof.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "orla-crm-sdk": "file:../../packages/orla-crm-sdk"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

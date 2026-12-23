@@ -1,4 +1,5 @@
 import { asyncHandler } from '../../utils/asyncHandler.js'
+import { crmContactForm } from '../crm/crm.service.js'
 import { sendResponse } from '../../utils/sendResponse.js'
 import {
   countUnanswered,
@@ -10,6 +11,7 @@ import {
 /** POST /api/v1/contacts — public contact form */
 export const createContactController = asyncHandler(async (req, res) => {
   const contact = await createContact(req.validated.body)
+  crmContactForm({ ...req.validated.body, _id: contact?._id })
   return sendResponse(req, res, 201, 'Your message was sent successfully', contact)
 })
 

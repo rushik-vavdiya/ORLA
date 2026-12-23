@@ -19,6 +19,7 @@ const ComingSoonPage = lazyPage(() => import('../pages/AdminComingSoonPage.jsx')
 const AdminOrdersPage = lazyPage(() => import('../pages/AdminOrdersPage.jsx'))
 const AdminPaymentsPage = lazyPage(() => import('../pages/AdminPaymentsPage.jsx'))
 const SiteSettingsPage = lazyPage(() => import('../pages/SiteSettingsPage.jsx'))
+const CrmConnectionPage = lazyPage(() => import('../pages/CrmConnectionPage.jsx'))
 
 // Everything under /admin. Add a page: create it in ./pages, add a <Route>
 // below, and add its link to ./config/navigation.js.
@@ -46,6 +47,7 @@ const AdminRoutes = () => (
       <Route path='sellers/:sellerId' element={<SellerReview />} />
       <Route path='delivery' element={<GetAllDeliveryPartners />} />
       <Route path='settings' element={<SiteSettingsPage />} />
+      <Route path='crm' element={<CrmConnectionPage />} />
       <Route path='*' element={<ComingSoonPage />} />
     </Route>
   </Routes>

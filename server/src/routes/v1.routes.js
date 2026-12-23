@@ -20,6 +20,7 @@ import newsletterRoutes from "../modules/newsletter/newsletter.routes.js";
 import paymentRoutes from "../modules/payment/payment.routes.js";
 import locationRoutes from "../modules/location/location.routes.js";
 import siteSettingsRoutes from "../modules/site-settings/site-settings.routes.js";
+import crmRoutes from "../modules/crm/crm.routes.js";
 import siteSeoRoutes from "../modules/site-seo/site-seo.routes.js";
 
 const router = Router();
@@ -44,6 +45,7 @@ router.use("/payments", paymentRoutes);
 router.use("/addresses", addressRoutes);
 router.use("/locations", locationRoutes);
 router.use("/site-settings", siteSettingsRoutes);
+router.use("/crm", crmRoutes);
 router.use("/seo", siteSeoRoutes);
 router.use("/newsletter", newsletterRoutes);
 router.use("/contacts", contactRoutes);

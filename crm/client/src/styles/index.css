@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --ivory: #F6F2EB;
+  --white: #FFFFFF;
+  --ink: #171614;
+  --stone: #DDD4C7;
+  --clay: #9A4E32;
+  --clay-light: #D49370;
+  --status-success: #3F6B4E;
+  --status-warning: #A9741F;
+  --status-danger: #A23B2C;
+  --ink-soft: color-mix(in srgb, var(--ink) 62%, transparent);
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Dark mode flips the same tokens */
+[data-theme="dark"] {
+  --ivory: #141311;
+  --white: #1C1A17;
+  --ink: #F1ECE3;
+  --stone: #3A352E;
+  --clay: #D49370;
+  --clay-light: #9A4E32;
+  --status-success: #6FA583;
+  --status-warning: #D9A64E;
+  --status-danger: #D87463;
+}
+
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, serif;
+  --color-ivory: var(--ivory);
+  --color-white: var(--white);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-stone: var(--stone);
+  --color-clay: var(--clay);
+  --color-clay-light: var(--clay-light);
+  --color-line: var(--line);
+  --color-ok: var(--status-success);
+  --color-warn: var(--status-warning);
+  --color-bad: var(--status-danger);
+  --ease-orla: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  background: var(--ivory);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+}
+
+html { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: var(--stone) transparent; }
+::selection { background: color-mix(in srgb, var(--clay) 28%, transparent); }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+.tnum { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); font-weight: 500; }
+
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.skeleton { border-radius: 6px; background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--ink) 6%, transparent) 50%, var(--line) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.anim-slide { animation: slide-in 0.28s var(--ease-orla); }
+.anim-fade { animation: fade-in 0.18s ease-out; }
+.anim-rise { animation: rise 0.22s var(--ease-orla); }
+@media (prefers-reduced-motion: reduce) { .anim-slide, .anim-fade, .anim-rise, .skeleton { animation: none; } }
+
+/* Dense ledger table. Under 768px each row becomes a labelled card. */
+.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ledger th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--white); z-index: 1; }
+.ledger td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ledger tbody tr { transition: background 0.12s; }
+.ledger tbody tr:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.ledger tbody tr[data-active="true"] { background: color-mix(in srgb, var(--clay) 8%, transparent); }
+@media (max-width: 767px) {
+  .ledger thead { display: none; }
+  .ledger, .ledger tbody, .ledger tr, .ledger td { display: block; width: 100%; }
+  .ledger tr { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; padding: 6px 4px; background: var(--white); }
+  .ledger td { border: 0; padding: 5px 10px; display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .ledger td::before { content: attr(data-label); color: var(--ink-soft); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; flex-shrink: 0; padding-top: 2px; }
+  .ledger td[data-label=""]::before, .ledger td:not([data-label])::before { content: none; }
+}
+.prose-email { font-size: 14px; line-height: 1.6; }
+.prose-email p { margin: 0 0 10px; }
+.prose-email a { color: var(--clay); text-decoration: underline; }

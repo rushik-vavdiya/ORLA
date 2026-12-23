@@ -1,0 +1,82 @@
+$ ORLA_MONGODB_URI=<read-only uri> node backfill-orla.js --dry-run
+
+
+DRY RUN (nothing is sent)  since=the beginning  limit=none  concurrency=4
+  users... 5 read, 3 would be sent
+  newsletter... 3 read, 2 would be sent
+  orders... 6 read, 4 would be sent
+  contacts... 1 read, 1 would be sent
+
+Summary
+  users       read      5   to send      3   failed 0   skipped: 1 blocked account, 1 no email
+  newsletter  read      3   to send      2   failed 0   skipped: 1 duplicate email
+  orders      read      6   to send      4   failed 0   skipped: 1 customer missing or without email, 1 no items
+  contacts    read      1   to send      1   failed 0
+
+Sample users payload:
+{
+  "externalId": "6b2b61325b4bc5d6e1b788d9",
+  "email": "ann@example.test",
+  "firstName": "Ann",
+  "lastName": "Lee",
+  "phone": "+919800000001",
+  "source": "orla",
+  "lifecycleStage": "lead"
+}
+
+Sample newsletter payload:
+{
+  "email": "news@example.test",
+  "source": "newsletter",
+  "tags": [
+    "newsletter"
+  ],
+  "consent": {
+    "marketing": true
+  }
+}
+
+Sample orders payload:
+{
+  "externalId": "6b2b61325b4bc5d6e1b788ea",
+  "number": "MH-1",
+  "contact": {
+    "externalId": "6b2b61325b4bc5d6e1b788d9",
+    "email": "ann@example.test",
+    "firstName": "Ann",
+    "lastName": "Lee"
+  },
+  "status": "delivered",
+  "currency": "INR",
+  "subtotal": 3200,
+  "shipping": 50,
+  "total": 3250,
+  "items": [
+    {
+      "sku": "SH-1",
+      "productId": "6b2b61325b4bc5d6e1b788df",
+      "name": "Linen Shirt",
+      "qty": 1,
+      "price": 3200
+    }
+  ],
+  "placedAt": "2026-11-23T05:50:42.892Z",
+  "source": "orla"
+}
+
+Sample contacts payload:
+{
+  "subject": "Order: Where is my parcel?",
+  "description": "Where is my parcel?",
+  "contact": {
+    "email": "dee@example.test",
+    "firstName": "Dee",
+    "lastName": "Q",
+    "phone": "+919800000009"
+  },
+  "channel": "contact-form",
+  "externalId": "6b2b61325b4bc5d6e1b788f3"
+}
+
+Done in 0.0s. Run again with --apply to send.
+

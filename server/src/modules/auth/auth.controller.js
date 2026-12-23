@@ -4,6 +4,7 @@ import { asyncHandler } from "../../utils/asyncHandler.js";
 import { sendResponse } from "../../utils/sendResponse.js";
 import User from "../user/user.model.js";
 import * as authService from "./auth.service.js";
+import { crmSyncUser } from "../crm/crm.service.js";
 import { REFRESH_COOKIE, setRefreshCookie, clearRefreshCookie } from "./auth.cookie.js";
 
 const body = (req) => req.validated?.body ?? req.body;
@@ -23,6 +24,7 @@ export const register = asyncHandler(async (req, res) => {
 
 export const verifyEmail = asyncHandler(async (req, res) => {
   const result = await authService.verifyEmail(body(req), req);
+  if (result.user?.role === "customer") crmSyncUser({ ...result.user, _id: result.user.id }); // CRM: fire and forget, never throws
   sendLogin(req, res, "Email verified. Welcome!", result);
 });
 

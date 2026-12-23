@@ -1,0 +1,19 @@
+{
+  "name": "connect-orla",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Copy-ready files that connect the Orla store to ORLA CRM. Nothing here edits Orla.",
+  "scripts": {
+    "backfill": "node backfill-orla.js",
+    "backfill:dry": "node backfill-orla.js --dry-run",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "mongodb": "^7.0.0",
+    "orla-crm-sdk": "file:../../packages/orla-crm-sdk"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.1.0"
+  }
+}
