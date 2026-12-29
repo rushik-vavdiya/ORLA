@@ -1,3 +1,4 @@
+import { RATES } from '@shared/utils/formatPrice.js'
 import useCurrency from '@shared/utils/useCurrency.js'
 import { useLayoutEffect, useRef } from 'react'
 
@@ -7,7 +8,8 @@ const DURATION = 900
 const AnimatedNumber = ({ value, format }) => {
   const textRef = useRef(null)
   const shownRef = useRef(0) // the number on screen right now
-  const currency = useCurrency() // money is written again when it changes
+  const currency = useCurrency()
+  const rate = RATES[currency] // money is written again when the currency or its rate changes
 
   useLayoutEffect(() => {
     const element = textRef.current
@@ -37,7 +39,7 @@ const AnimatedNumber = ({ value, format }) => {
 
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
-  }, [value, format, currency])
+  }, [value, format, currency, rate])
 
   // Screen readers get the final number, not the counting
   return (
