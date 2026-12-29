@@ -25,6 +25,12 @@ export const getAllCategoriesThunk = createAsyncThunk(
                 error.response?.data || error.message || 'Request failed'
             );
         }
+    },
+    {
+      condition: (force, { getState }) => {
+        if (force) return true
+        return !getState().category.loading
+      }
     }
 );
 

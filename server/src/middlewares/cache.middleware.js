@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gzip } from "node:zlib";
 
 /**
  * In-memory cache for public catalogue GET responses.
@@ -18,6 +18,32 @@ let cacheVersion = 0; // bumps on every clear
 const clearCache = () => {
   cacheEntries.clear();
   cacheVersion += 1;
+};
+
+const sendCached = (req, res, cachedEntry) => {
+  res.vary("Accept-Encoding");
+  res.type("application/json");
+  res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+
+  if (!req.acceptsEncodings("gzip")) {
+    return res.send(cachedEntry.json);
+  }
+
+  res.set("Content-Encoding", "gzip");
+  return res.send(cachedEntry.gzip);
+};
+
+const storeCacheEntry = (cacheKey, json, gzipBuffer) => {
+  if (cacheEntries.size >= MAX_ENTRIES) {
+    const oldestKey = cacheEntries.keys().next().value;
+    cacheEntries.delete(oldestKey);
+  }
+
+  cacheEntries.set(cacheKey, {
+    json,
+    gzip: gzipBuffer,
+    savedAt: Date.now(),
+  });
 };
 
 /**
@@ -43,22 +69,9 @@ export const cacheResponse = (req, res, next) => {
   const cacheKey = req.originalUrl;
   const cachedEntry = cacheEntries.get(cacheKey);
 
-  const setPublicCacheHeaders = () => {
-    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-  };
-
   // Step 1: return cached body if still fresh
   if (cachedEntry && Date.now() - cachedEntry.savedAt < MAX_AGE_MS) {
-    res.vary("Accept-Encoding");
-    res.type("application/json");
-    setPublicCacheHeaders();
-
-    if (!req.acceptsEncodings("gzip")) {
-      return res.send(cachedEntry.json);
-    }
-
-    res.set("Content-Encoding", "gzip");
-    return res.send(cachedEntry.gzip);
+    return sendCached(req, res, cachedEntry);
   }
 
   // Step 2: wrap res.json so a successful 200 response is stored
@@ -69,23 +82,28 @@ export const cacheResponse = (req, res, next) => {
     const responseIsOk = res.statusCode === 200;
     const cacheWasNotCleared = versionWhenStarted === cacheVersion;
 
-    if (responseIsOk && cacheWasNotCleared) {
-      const json = JSON.stringify(body);
-
-      if (cacheEntries.size >= MAX_ENTRIES) {
-        const oldestKey = cacheEntries.keys().next().value;
-        cacheEntries.delete(oldestKey);
-      }
-
-      cacheEntries.set(cacheKey, {
-        json,
-        gzip: gzipSync(json),
-        savedAt: Date.now(),
-      });
-      setPublicCacheHeaders();
+    if (!responseIsOk || !cacheWasNotCleared) {
+      return originalSendJson(body);
     }
 
-    return originalSendJson(body);
+    const json = JSON.stringify(body);
+
+    gzip(json, (error, gzipBuffer) => {
+      if (res.headersSent) return;
+
+      if (!error && versionWhenStarted === cacheVersion) {
+        storeCacheEntry(cacheKey, json, gzipBuffer);
+      }
+
+      if (error) {
+        originalSendJson(body);
+        return;
+      }
+
+      sendCached(req, res, { json, gzip: gzipBuffer });
+    });
+
+    return res;
   };
 
   next();

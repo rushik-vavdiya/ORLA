@@ -3,8 +3,8 @@ import Container from "../common/Container.jsx";
 import { siteImages } from '@shared/assets/cloudImages.js'
 import { motion, useReducedMotion } from 'framer-motion'
 
-// Highest-quality delivery: no width cap beyond the file's own size, q_95 instead of q_auto
-const sharp = (url, width) => url.replace(/\/image\/upload\//, `/image/upload/f_auto,q_95,c_limit,w_${width}/`)
+// Same campaign photo, sized for the screen. q_auto keeps the look while loading faster.
+const sharp = (url, width) => url.replace(/\/image\/upload\//, `/image/upload/f_auto,q_auto,c_limit,w_${width}/`)
 const EASE = [0.22, 1, 0.36, 1]
 
 const desktopHeroImage = sharp(siteImages['orla-campaign-desktop-wide-faces'], 1920)
@@ -43,7 +43,7 @@ const Hero = () => {
     style={{ height: "max(620px, min(calc(100svh - 123px), 42.64vw, 819px))" }}
   >
     <style>{`@media (max-width: 600px) { #hero picture img { object-fit: cover; object-position: center; } }`}</style>
-    <motion.picture className="absolute inset-0 block" initial={reduce ? false : { scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 2.4, ease: EASE }}>
+    <motion.picture className="absolute inset-0 block will-change-transform" initial={reduce ? false : { scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 2.4, ease: EASE }}>
       <source media="(max-width: 600px)" srcSet={mobileHeroImage} />
       <source
         media="(min-width: 601px) and (max-width: 860px)"

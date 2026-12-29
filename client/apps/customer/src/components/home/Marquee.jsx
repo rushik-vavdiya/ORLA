@@ -34,7 +34,7 @@ const Marquee = ({ items = DEFAULT_ITEMS, speed = 40, label = 'Our promises' }) 
     >
       <div
         style={{ animationDuration: `${speed}s` }}
-        className="flex w-max animate-marquee group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+        className="flex w-max animate-marquee will-change-transform [transform:translateZ(0)] group-hover:[animation-play-state:paused] motion-reduce:animate-none"
       >
         {/* two identical copies: the track moves by 50% and loops seamlessly */}
         <Group items={items} />

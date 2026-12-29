@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gzip } from "node:zlib";
 
 const MIN_BYTES_TO_COMPRESS = 1024;
 
@@ -23,10 +23,21 @@ export const compressMiddleware = (req, res, next) => {
       return originalSendJson(body);
     }
 
-    res.vary("Accept-Encoding");
-    res.set("Content-Encoding", "gzip");
-    res.type("application/json");
-    return res.send(gzipSync(json));
+    gzip(json, (error, buffer) => {
+      if (res.headersSent) return;
+
+      if (error) {
+        originalSendJson(body);
+        return;
+      }
+
+      res.vary("Accept-Encoding");
+      res.set("Content-Encoding", "gzip");
+      res.type("application/json");
+      res.send(buffer);
+    });
+
+    return res;
   };
 
   next();

@@ -43,6 +43,10 @@ const PRIOR_RATING = 3.5
 
 const MIN_REVIEWS_TO_RANK = 5
 
+const QUERY_CACHE_MS = 60 * 1000
+let ratingsCache = { savedAt: 0, map: null }
+let categoryCache = { savedAt: 0, rows: null }
+
 // Builds a MongoDB $in filter from an array of ids (trusted for driver safety).
 const buildMongoInFilter = values => {
   return mongoose.trusted({ $in: values })
@@ -87,6 +91,42 @@ const findSellerProduct = async (productId, sellerId) => {
   return product
 }
 
+const getAllRatingsMap = async () => {
+  if (ratingsCache.map && Date.now() - ratingsCache.savedAt < QUERY_CACHE_MS) {
+    return ratingsCache.map
+  }
+
+  const aggregationResults = await ProductReview.aggregate([
+    { $match: VISIBLE_REVIEW_FILTER },
+    RATING_GROUP
+  ])
+
+  const ratingsByProductId = new Map()
+
+  for (const row of aggregationResults) {
+    ratingsByProductId.set(String(row._id), {
+      rating: Math.round(row.average * 10) / 10,
+      reviewCount: row.count
+    })
+  }
+
+  ratingsCache = { savedAt: Date.now(), map: ratingsByProductId }
+  return ratingsByProductId
+}
+
+const getActiveCategoryRows = async () => {
+  if (categoryCache.rows && Date.now() - categoryCache.savedAt < QUERY_CACHE_MS) {
+    return categoryCache.rows
+  }
+
+  const rows = await Category.find()
+    .select('_id path slug name status')
+    .lean()
+
+  categoryCache = { savedAt: Date.now(), rows }
+  return rows
+}
+
 // Aggregates average rating and review count per product id.
 const getRatingsByProductId = async productIds => {
   const ratingsByProductId = new Map()
@@ -95,17 +135,14 @@ const getRatingsByProductId = async productIds => {
     return ratingsByProductId
   }
 
-  const aggregationResults = await ProductReview.aggregate([
-    { $match: { productId: buildMongoInFilter(productIds) } },
-    { $match: VISIBLE_REVIEW_FILTER },
-    RATING_GROUP
-  ])
+  const allRatings = await getAllRatingsMap()
 
-  for (const row of aggregationResults) {
-    ratingsByProductId.set(String(row._id), {
-      rating: Math.round(row.average * 10) / 10,
-      reviewCount: row.count
-    })
+  for (const productId of productIds) {
+    const summary = allRatings.get(String(productId))
+
+    if (summary) {
+      ratingsByProductId.set(String(productId), summary)
+    }
   }
 
   return ratingsByProductId
@@ -329,11 +366,16 @@ export const getPublicProductBySlug = async slug => {
     throw new ApiError(404, 'Product not found')
   }
 
+  const variantsPromise = attachVariants([product])
+
   if (product.seller) {
-    await attachSellerPageStats(product.seller)
+    await Promise.all([
+      attachSellerPageStats(product.seller),
+      variantsPromise
+    ])
   }
 
-  const productsWithVariants = await attachVariants([product])
+  const productsWithVariants = await variantsPromise
 
   return productsWithVariants[0]
 }
@@ -823,30 +865,21 @@ export const getBestSellers = async ({ limit = 10 } = {}) => {
 
 // Expands category ids to include all active descendant categories by path.
 const expandCategoryIdsWithDescendants = async categoryIds => {
-  const selectedCategories = await Category.find({ _id: buildMongoInFilter(categoryIds) })
-    .select('path')
-    .lean()
-
-  const pathMatchers = []
-
-  for (const category of selectedCategories) {
-    if (category.path) {
-      pathMatchers.push({ path: new RegExp(`^${escapeRegex(category.path)}/`) })
-    }
-  }
-
-  let childCategories = []
-
-  if (pathMatchers.length) {
-    childCategories = await Category.find({ status: 'active', $or: pathMatchers })
-      .select('_id')
-      .lean()
-  }
-
+  const rows = await getActiveCategoryRows()
+  const selectedIds = new Set(categoryIds.map(id => String(id)))
+  const selectedCategories = rows.filter(category => selectedIds.has(String(category._id)))
   const allCategoryIds = [...categoryIds]
 
-  for (const child of childCategories) {
-    allCategoryIds.push(child._id)
+  for (const category of selectedCategories) {
+    if (!category.path) continue
+
+    const prefix = `${category.path}/`
+
+    for (const row of rows) {
+      if (row.status === 'active' && row.path?.startsWith(prefix)) {
+        allCategoryIds.push(row._id)
+      }
+    }
   }
 
   return buildMongoInFilter(allCategoryIds)
@@ -856,18 +889,18 @@ const expandCategoryIdsWithDescendants = async categoryIds => {
 const resolveCategoryFilter = async categoryQuery => {
   const path = categoryQuery.toLowerCase()
   const slug = lastSlugFromPath(path)
+  const rows = await getActiveCategoryRows()
 
-  const searchActiveCategories = async where =>
-    Category.find({ status: 'active', ...where }).select('_id').lean()
+  const activeRows = rows.filter(category => category.status === 'active')
 
-  let matches = await searchActiveCategories({ path })
+  let matches = activeRows.filter(category => category.path === path)
 
   if (!matches.length) {
-    matches = await searchActiveCategories({ slug })
+    matches = activeRows.filter(category => category.slug === slug)
   }
 
   if (!matches.length) {
-    matches = await searchActiveCategories({ name: categoryQuery })
+    matches = activeRows.filter(category => category.name === categoryQuery)
   }
 
   const matchIds = []
@@ -965,14 +998,10 @@ const buildProductListFilter = async options => {
 
 // Returns one page of products sorted by weighted rating score.
 const fetchProductsSortedByRating = async (filter, page, limit) => {
-  const matchingProducts = await Product.find(filter).select('_id publishedAt').lean()
-  const productIds = []
-
-  for (const product of matchingProducts) {
-    productIds.push(product._id)
-  }
-
-  const ratingsByProductId = await getRatingsByProductId(productIds)
+  const [matchingProducts, ratingsByProductId] = await Promise.all([
+    Product.find(filter).select('_id publishedAt').lean(),
+    getAllRatingsMap()
+  ])
   const scoredProducts = []
 
   for (const product of matchingProducts) {

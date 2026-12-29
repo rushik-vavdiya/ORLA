@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getFlagUrl } from '../../utils/locationData.js'
+import { getFlagUrl } from '../../utils/flagUrl.js'
 
 /**
  * Renders a country flag from Express `/flags/{iso}.svg` (flag-icons).

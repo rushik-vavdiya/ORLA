@@ -309,11 +309,13 @@ body {
     opacity 900ms var(--ease-orla),
     transform 900ms var(--ease-orla);
   transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
 }
 
 .reveal[data-visible='true'] {
   opacity: 1;
   transform: none;
+  will-change: auto;
 }
 
 @keyframes page-hero-zoom {

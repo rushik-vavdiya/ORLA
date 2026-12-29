@@ -71,10 +71,21 @@ const Navbar = () => {
   }, [accountOpen])
 
   useEffect(() => {
-    const onScroll = () => setStuck(window.scrollY > 10)
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const next = window.scrollY > 10
+        setStuck(previous => (previous === next ? previous : next))
+      })
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
   }, [])
 
   useEffect(() => {

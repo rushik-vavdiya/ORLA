@@ -12,7 +12,7 @@ import { installImageFallback } from './utils/imageFallback.js'
 import { reloadOnOldFiles } from './utils/reloadOnOldFiles.js'
 import { preloadPages } from './utils/lazyPage.js'
 import ErrorBoundary from './components/common/ErrorBoundary.jsx'
-import { loadRates } from './utils/formatPrice.js'
+import { hydrateRates, loadRates } from './utils/formatPrice.js'
 import { keepSocketInStepWithLogin } from './utils/socket.js'
 
 // Every app (customer, seller, admin) starts the same way
@@ -59,8 +59,9 @@ export const startApp = async App => {
     field.form?.setAttribute('autocomplete', 'off')
   })
 
-  // Prices need today's exchange rate before they are first shown
-  await loadRates()
+  // Saved rates paint immediately; a missing cache fills in after first paint
+  hydrateRates()
+  loadRates()
 
   createRoot(document.getElementById('root')).render(
     <StrictMode>

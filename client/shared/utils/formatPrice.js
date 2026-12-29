@@ -27,6 +27,7 @@ export const currencyName = currency => nameList.of(currency)
 // before the app renders. USD 85 is only used when no rate could ever be loaded.
 export const RATES = { INR: 1, USD: 85 }
 let hasRates = false
+let ratesTick = 0
 
 // Without real rates only rupees can be typed, so no price is saved with a guess
 export const availableCurrencies = () => (hasRates ? allCurrencies() : ['INR'])
@@ -50,6 +51,7 @@ const applyRates = rates => {
   }
 
   hasRates = true
+  ratesTick += 1
   return true
 }
 
@@ -77,18 +79,32 @@ const fetchRates = async () => {
   return null
 }
 
+const notifyRateListeners = () => {
+  listeners.forEach(listener => listener())
+}
+
+// Use saved rates immediately so the first paint is not blocked on the network.
+export const hydrateRates = () => {
+  const cached = readCache()
+  return applyRates(cached?.rates)
+}
+
 // Runs once when the app starts, so the rate stays the same while a page is open.
-// Only a first visit waits for the rates. Later visits use the saved ones at once
-// and fetch newer ones for next time.
+// Saved rates are applied at once. Fresh rates load in the background and prices
+// redraw when they arrive.
 export const loadRates = async () => {
   const cached = readCache()
 
   if (applyRates(cached?.rates)) {
-    if (Date.now() - cached.savedAt >= CACHE_TIME) fetchRates()
+    if (Date.now() - cached.savedAt >= CACHE_TIME) {
+      fetchRates().then(rates => {
+        if (applyRates(rates)) notifyRateListeners()
+      })
+    }
     return
   }
 
-  applyRates(await fetchRates())
+  if (applyRates(await fetchRates())) notifyRateListeners()
 }
 
 // Saved paise -> the text for a price field in that currency
@@ -114,6 +130,9 @@ export const getCurrency = () => {
   const saved = globalThis.localStorage?.getItem(CHOICE_KEY)
   return saved && RATES[saved] ? saved : 'USD'
 }
+
+// Snapshot for React: currency plus a rates tick so prices redraw after loadRates
+export const getCurrencySnapshot = () => `${getCurrency()}|${ratesTick}`
 
 const listeners = new Set()
 

@@ -1,4 +1,7 @@
 import { Country, State } from 'country-state-city'
+import { getFlagUrl } from './flagUrl.js'
+
+export { getFlagUrl }
 
 const countries = Country.getAllCountries()
 const cityCache = new Map()
@@ -14,28 +17,6 @@ const STATE_ALIASES = {
     'Andaman and Nicobar Islands',
     'Andaman & Nicobar'
   ]
-}
-
-/**
- * SVG flag URL from Express `/flags` (flag-icons 4x3).
- * Uses the API origin when VITE_API_URL is absolute; otherwise same-origin `/flags`.
- */
-export const getFlagUrl = isoCode => {
-  const code = String(isoCode || '')
-    .trim()
-    .toLowerCase()
-  if (!code || code.length !== 2) return ''
-
-  const apiUrl = import.meta.env.VITE_API_URL || ''
-  if (typeof apiUrl === 'string' && /^https?:\/\//i.test(apiUrl)) {
-    try {
-      return `${new URL(apiUrl).origin}/flags/${code}.svg`
-    } catch {
-      // fall through
-    }
-  }
-
-  return `/flags/${code}.svg`
 }
 
 /** Sorted once for searchable dial-code / country lists. */

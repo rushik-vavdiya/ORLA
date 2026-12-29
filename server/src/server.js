@@ -13,11 +13,19 @@ import { migrateAuthData } from "./modules/auth/auth.migrate.js";
 const warmCatalogueCache = () => {
   const paths = [
     "categories",
+    "site-settings",
     "products/featured",
     "products/best-sellers",
     "products/featured-sellers",
     "products/offers",
     "products/sellers",
+    "products/all?page=1&limit=8&category=women&sortBy=publishedAt&order=desc",
+    "products/all?page=1&limit=8&category=men&sortBy=publishedAt&order=desc",
+    "products/all?page=1&limit=1&sortBy=publishedAt&order=desc",
+    "products/all?page=1&limit=12&sortBy=rating",
+    "products/all?page=1&limit=12&category=women&sortBy=rating&order=desc",
+    "products/all?page=1&limit=12&category=women",
+    "products/all?page=1&limit=10",
   ];
 
   for (const path of paths) {

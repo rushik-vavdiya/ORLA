@@ -1,6 +1,7 @@
-import { Api, multipartConfig } from './client.js'
+import { Api, cachedGet, multipartConfig } from './client.js'
 
-export const getPublicSiteSettings = () => Api.get('/site-settings')
+export const getPublicSiteSettings = () =>
+  cachedGet('/site-settings', { maxAge: 10 * 60 * 1000 })
 
 export const updateSiteTheme = theme =>
   Api.patch('/site-settings', { theme })

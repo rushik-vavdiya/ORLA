@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import {
@@ -190,8 +190,17 @@ const ProductCard = ({
   const lastImage = photos.filter(url => url.startsWith(colourPrefix)).at(-1)
   // A hover photo that fails to load is dropped, so it never covers a good one
   const [brokenImage, setBrokenImage] = useState('')
+  const [canHover, setCanHover] = useState(false)
   const hoverImage =
     lastImage !== image && lastImage !== brokenImage ? lastImage : undefined
+
+  useEffect(() => {
+    const media = window.matchMedia('(hover: hover) and (pointer: fine)')
+    const update = () => setCanHover(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const productId = product._id || product.id
   const variants = Array.isArray(product.variants) ? product.variants : []
   const availableVariants = variants.filter(variant => Number(variant.stock) > 0)
@@ -356,7 +365,7 @@ const ProductCard = ({
               />
 
               {/* Second photo: waits just off the right edge and slides in on hover (mouse devices only) */}
-              {hoverImage && (
+              {hoverImage && canHover && (
                 <img
                   src={resizedImage(hoverImage, 700)}
                   srcSet={imageSrcSet(hoverImage, [360, 540, 700])}

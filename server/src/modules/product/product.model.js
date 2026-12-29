@@ -171,6 +171,7 @@ productSchema.index({
 productSchema.index({ status: 1, publishedAt: -1, _id: -1 })
 productSchema.index({ status: 1, pricePaise: 1, _id: -1 })
 productSchema.index({ categories: 1, status: 1, publishedAt: -1 })
+productSchema.index({ slug: 1, status: 1 })
 
 const Product = mongoose.model('Product', productSchema)
 

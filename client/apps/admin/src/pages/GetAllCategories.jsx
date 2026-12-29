@@ -47,7 +47,7 @@ const GetAllCategories = () => {
     categories.find(category => category._id === parentId)?.name
 
   // Reload so the list stays sorted by name after a save
-  const handleSaved = () => dispatch(getAllCategoriesThunk())
+  const handleSaved = () => dispatch(getAllCategoriesThunk(true))
 
   const handleDelete = async category => {
     const confirmed = await confirm({

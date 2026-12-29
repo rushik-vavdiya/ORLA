@@ -27,7 +27,11 @@ const DeferredMount = ({
     <div
       ref={ref}
       className={className}
-      style={ready ? undefined : { minHeight }}
+      style={
+        ready
+          ? { contentVisibility: 'auto' }
+          : { minHeight, contentVisibility: 'auto', containIntrinsicSize: `auto ${minHeight}px` }
+      }
     >
       {ready ? children : fallback}
     </div>

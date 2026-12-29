@@ -89,7 +89,7 @@ const CategoryTile = ({ category, layoutIndex }) => {
         <img
           src={resizedImage(image, 900)}
           alt={category.name}
-          loading='lazy'
+          loading={layoutIndex < 2 ? 'eager' : 'lazy'}
           className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(.22,.61,.36,1)] group-hover:scale-[1.05] ${imagePosition}`}
         />
       )}
@@ -197,9 +197,9 @@ const CategoryShowcase = () => {
         title='Begin with what '
         emphasis='you need.'
       />
-      {loading ? (
+      {loading && categories.length === 0 ? (
         <CategoryShowcaseSkeleton />
-      ) : error ? (
+      ) : error && categories.length === 0 ? (
         <p role='alert'>
           {typeof error === 'string'
             ? error
