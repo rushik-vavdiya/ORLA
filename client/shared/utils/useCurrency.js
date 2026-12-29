@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { getCurrencySnapshot, subscribeCurrency } from './formatPrice.js'
+import { getCurrency, getCurrencySnapshot, subscribeCurrency } from './formatPrice.js'
 
-// The chosen currency. The component is drawn again when it changes,
+// The chosen currency code. The component is drawn again when it changes,
 // and again when live exchange rates arrive.
 export default function useCurrency() {
-  return useSyncExternalStore(subscribeCurrency, getCurrencySnapshot)
+  useSyncExternalStore(subscribeCurrency, getCurrencySnapshot)
+  return getCurrency()
 }
